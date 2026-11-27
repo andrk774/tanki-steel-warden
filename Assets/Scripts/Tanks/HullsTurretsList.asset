@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3053895080f58da41b108bb025d97ab3, type: 3}
+  m_Name: HullsTurretsList
+  m_EditorClassIdentifier: 
+  allHulls:
+  - {fileID: 11400000, guid: a6f90ca75eb48db41ba8a76152dc65be, type: 2}
+  - {fileID: 11400000, guid: 33ea55048071ec24686bb836f9d5dce3, type: 2}
+  - {fileID: 11400000, guid: 6ae095d1428ad2c45ade4ebcde8f8a9f, type: 2}
+  - {fileID: 11400000, guid: bec5a487a989fd64eb50686dced13a63, type: 2}
+  - {fileID: 11400000, guid: 38987aaf222ebd5418b14329caaf2f00, type: 2}
+  - {fileID: 11400000, guid: a539c60280a1b64478d9168c207d1670, type: 2}
+  - {fileID: 11400000, guid: 91693ed0353c1a3428455b3e812b8440, type: 2}
+  - {fileID: 11400000, guid: ad93dfff7abde174cbccf0172d99c056, type: 2}
+  - {fileID: 11400000, guid: f8d3398f04320f341a9e4fb2e2c6ba25, type: 2}
+  - {fileID: 11400000, guid: 1b2360283a84c4b42af8036d44b3f959, type: 2}
+  - {fileID: 11400000, guid: e2674a4441439ae41a6d440784e2f6ec, type: 2}
+  - {fileID: 11400000, guid: 8befd2c4b670823408fe7ba805e5a2df, type: 2}
+  - {fileID: 11400000, guid: 27711733e084f3d4ca9d4e17bc38f7c1, type: 2}
+  allTurrets:
+  - {fileID: 11400000, guid: aa46699136c8c7146a6d08fe79abaade, type: 2}
+  - {fileID: 11400000, guid: e85f8d3877507c5418dbfc9e41b00f9c, type: 2}
+  - {fileID: 11400000, guid: 96b5ba0a49cc07147a8b4dd7c8ecd43e, type: 2}
+  - {fileID: 11400000, guid: adc15052f538f614a91faefd273f8c19, type: 2}
+  - {fileID: 11400000, guid: 381919c3018173941a44e49859a45c26, type: 2}
+  - {fileID: 11400000, guid: 33c14f90c9e40944c9a2a15a9990fd4e, type: 2}
+  - {fileID: 11400000, guid: 9d378a5991980e14e8af5eebf57b7cb0, type: 2}
+  - {fileID: 11400000, guid: eb6ed084dd448e142b2a8b414a43ca7d, type: 2}
+  - {fileID: 11400000, guid: 16fef670806b8414c88ebe7850a6b581, type: 2}
+  - {fileID: 11400000, guid: c62b4221e00872d4f89ebf0d108905aa, type: 2}
+  - {fileID: 11400000, guid: e188b8be5c4096449affbc0ecc327bcc, type: 2}
+  unlockedHulls:
+  - {fileID: 11400000, guid: a6f90ca75eb48db41ba8a76152dc65be, type: 2}
+  unlockedTurrets:
+  - {fileID: 11400000, guid: aa46699136c8c7146a6d08fe79abaade, type: 2}
+  - {fileID: 11400000, guid: e85f8d3877507c5418dbfc9e41b00f9c, type: 2}

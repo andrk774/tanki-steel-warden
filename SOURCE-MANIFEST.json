@@ -1,0 +1,93 @@
+{
+  "created": "2026-11-21",
+  "sources": [
+    {
+      "repository": "https://github.com/FV214Hardiel/TankiXDD.git",
+      "commit": "4bfa9b8e3ae68f23f9813f6355494fd004331c7b",
+      "path": ".",
+      "files": 3899
+    },
+    {
+      "repository": "https://github.com/C6OI/TankiX-client-code.git",
+      "commit": "af4c5f1d190c8e464d41df711877bf2c9b914704",
+      "path": "ReferenceSources/C6OI",
+      "files": 6806
+    },
+    {
+      "repository": "https://github.com/radiomonter/Tanki_X.git",
+      "commit": "e4c180329b47eb1bc5398bdf6b2a5d68d023ac41",
+      "path": "ReferenceSources/radiomonter",
+      "files": 7244
+    }
+  ],
+  "integration": {
+    "runtimePort": "Assets/TankiIntegration/Runtime/SimpleValueSmoother.cs",
+    "runtimeConsumer": "Assets/Scripts/Movement/PlayerMove.cs",
+    "sandbox": "Assets/TankiIntegration/Sandbox/sandbox.json",
+    "editorImporter": "Assets/TankiIntegration/Editor/SandboxImporter.cs",
+    "referenceSourcesCompiled": false,
+    "unityVersion": "2021.3.21f1",
+    "unityBuildVerified": true,
+    "changes": [
+      "PlayerMove: Tanki X smoothing, Rigidbody rotation, arrow-key braking, input cleanup",
+      "Remove unused UnityEditor imports from GunSelectButton and TankSelectButton",
+      "Separate local save identity: LocalTankiProject / Tanki Unity",
+      "Sandbox importer: original geometry, transforms and colliders; adapted materials",
+      "WebGL 2 build, HTTP launcher, explicit Texture2D import, separate non-realtime lighting settings for game scenes",
+      "Reference-inspired garage, Russian UI, equipped tank preview, workshop navigation and full-window WebGL template",
+      "WeaponAI: defer attack until weapon initialization; guard early attack/cease requests",
+      "GameInfoSaver: persist equipped hull, turret, paint and tiers; validate saved selections against owned equipment"
+    ],
+    "browserBuild": "Builds/WebGL",
+    "garage": {
+      "scene": "Assets/Scenes/Garage.unity",
+      "runtime": "Assets/TankiIntegration/Runtime/GarageMenu.cs",
+      "template": "Assets/WebGLTemplates/TankiGarage",
+      "reference": "User-provided Tanki X garage screenshot and local Tanki X_ 10 Years Later.mp4 (05:53–05:57); custom procedural environment",
+      "details": "Assets/TankiIntegration/Runtime/GarageDetails.cs",
+      "armorShader": "Assets/TankiIntegration/Runtime/GarageArmor.shader",
+      "tankImporter": "Assets/TankiIntegration/Editor/GarageTankImporter.cs",
+      "tankProvenance": "Assets/TankiIntegration/TankPresentation/provenance.json",
+      "scope": "All 7 catalog hulls and 5 catalog turrets use native Tanki X M0 geometry in the garage and Sandbox mission. Original Level 1/2 gameplay prefabs remain unchanged.",
+      "servicePit": "Open 14 x 18 unit service pit, 4 units deep, catwalks, lift supports, localized lights and satin armor",
+      "equipment": "GarageEquipment.cs: hull, turret and paint catalogs with previews, explicit install, purchase confirmation, keyboard navigation and persistent loadout",
+      "workshop": "Assets/TankiIntegration/Runtime/GarageWorkshop.cs: perforated deck, hatches, diagonal fascia stripes, trolley, charging rack and overhead hoist; lowered manipulators and adjusted work lights",
+      "paintCatalog": [
+        "Factory (no skin)",
+        "Snowflake",
+        "Defender",
+        "Forest",
+        "Sparks"
+      ],
+      "textureCompression": "1024px DXT5 for desktop WebGL; original source PNG files retained",
+      "nativeMount": "Titan mount_point restored from original m0_0d4b2553 prefab bundle; source hashes recorded in provenance.json",
+      "animation": "GarageRotor.cs: three independently rotating fans, separate local-space mesh batches; Resources/GarageLight.shader: luminous fixtures and subtle blue accent modulation"
+    },
+    "sandboxBattle": {
+      "scene": "Assets/Scenes/SandboxBattle.unity",
+      "runtime": [
+        "Assets/TankiIntegration/Runtime/SandboxBattle.cs",
+        "Assets/TankiIntegration/Runtime/BattleTank.cs"
+      ],
+      "installer": "Assets/TankiIntegration/Editor/SandboxBattleInstaller.cs",
+      "map": "Imported original Sandbox geometry and 2036 colliders",
+      "navigation": "Baked NavMesh with four connected ground-level spawns",
+      "rules": "3 bots, 300 second time limit, one life, 150 crystals per victory, no reward on defeat or abort",
+      "loadout": "Equipped garage hull, turret and paint; native detailed visuals; standalone arcade weapon profiles",
+      "scope": "Single-player mission. NavMesh movement, not original suspension or network simulation. Desktop WebGL.",
+      "chassis": {
+        "runtime": "Assets/TankiIntegration/Runtime/BattleChassis.cs",
+        "tracks": "Assets/TankiIntegration/Runtime/Resources/TrackGeometry/provenance.json",
+        "description": "Per-hull native repeating-UV track groups separated on runtime mesh clones; independent belt travel from real translation and yaw. Arcade acceleration, braking, reverse and visual ground alignment. Smoothed camera with final-position obstruction check and wheel zoom."
+      }
+    }
+  },
+  "unityArena": {
+    "server": "network/arena.cjs",
+    "client": "Assets/TankiIntegration/Runtime/BattleNetwork.cs",
+    "bridge": "Assets/Plugins/WebGL/TankiArena.jslib",
+    "geometry": "Builds/arena-geometry.json",
+    "dependency": "ws 8.23.0",
+    "notes": "Independent local Unity WebSocket protocol. Original TXServer Three.js arena unchanged."
+  }
+}

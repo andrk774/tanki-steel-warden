@@ -1,0 +1,87 @@
+using System.Linq;
+using UnityEngine;
+
+namespace TankiIntegration
+{
+    // Visual suspension and real left/right belt geometry; shared imported assets stay unchanged.
+    [DefaultExecutionOrder(100)]
+    public sealed class BattleChassis : MonoBehaviour
+    {
+        [System.Serializable] class TrackRange { public int start,count,vertices; }
+        BattleTank tank;
+        Transform visual;
+        Mesh trackMesh;
+        Material trackMaterial;
+        Renderer trackRenderer;
+        MaterialPropertyBlock block;
+        WardenTracks[] wardenTracks;
+        Vector3 lastPosition,baseLocalPosition;
+        float lastYaw,lastSpeed;
+        readonly Vector3[] supportPoints=new Vector3[4];
+        public float ForwardSpeed {get;private set;}
+        public float TurnRate {get;private set;}
+        public float LeftTravel {get;private set;}
+        public float RightTravel {get;private set;}
+        public Vector3 GroundNormal {get;private set;}=Vector3.up;
+        public float Pitch=>visual?Mathf.DeltaAngle(0,visual.localEulerAngles.x):0;
+
+        public void Configure(BattleTank owner,Transform body,string hullName)
+        {
+            tank=owner;visual=body;baseLocalPosition=visual.localPosition;
+            wardenTracks=body.GetComponentsInChildren<WardenTracks>();
+            if(wardenTracks.Length>0){ResetMotion();return;}
+            var data=Resources.Load<TextAsset>("TrackGeometry/"+hullName);
+            if(!data)throw new System.InvalidOperationException("Track geometry missing for "+hullName);
+            var range=JsonUtility.FromJson<TrackRange>(data.text);
+            var mf=body.GetComponentsInChildren<MeshFilter>().First(m=>m.sharedMesh.vertexCount==range.vertices);
+            var original=mf.sharedMesh;var indices=original.triangles;
+            if(range.start+range.count>indices.Length)throw new System.InvalidOperationException("Invalid track geometry range");
+            trackMesh=Instantiate(original);trackMesh.name=hullName+" animated belts";trackMesh.subMeshCount=2;
+            trackMesh.SetTriangles(indices.Take(range.start).Concat(indices.Skip(range.start+range.count)).ToArray(),0);
+            trackMesh.SetTriangles(indices.Skip(range.start).Take(range.count).ToArray(),1);mf.sharedMesh=trackMesh;
+            trackRenderer=mf.GetComponent<Renderer>();trackMaterial=new Material(Resources.Load<Shader>("BattleTracks"));
+            trackRenderer.sharedMaterials=new[]{trackRenderer.sharedMaterial,trackMaterial};block=new MaterialPropertyBlock();
+            ResetMotion();Debug.Log("SANDBOX_TRACKS: "+hullName+"; triangles="+range.count/3);
+        }
+        public void ResetMotion(){lastPosition=transform.position;lastYaw=transform.eulerAngles.y;ForwardSpeed=lastSpeed=TurnRate=0;}
+        void LateUpdate()
+        {
+            if(!tank || !visual)return;
+            if(!tank.battle.Running || tank.dead){ResetMotion();return;}
+            float dt=Mathf.Max(.001f,Time.deltaTime);
+            Vector3 delta=transform.position-lastPosition;
+            float distance=Vector3.Dot(delta,transform.forward);
+            float turn=Mathf.DeltaAngle(lastYaw,transform.eulerAngles.y)*Mathf.Deg2Rad;
+            TurnRate=turn*Mathf.Rad2Deg/dt;
+            ForwardSpeed=Mathf.Lerp(ForwardSpeed,distance/dt,1-Mathf.Exp(-12*dt));
+            LeftTravel=Mathf.Repeat(LeftTravel+distance+turn*1.25f,32);
+            RightTravel=Mathf.Repeat(RightTravel+distance-turn*1.25f,32);
+            if(wardenTracks!=null && wardenTracks.Length>0){foreach(var belt in wardenTracks)belt.Move((distance+(belt.left?turn:-turn)*1.25f)/Mathf.Max(.001f,belt.transform.lossyScale.z));}
+            else if(trackRenderer){block.SetFloat("_LeftOffset",LeftTravel);block.SetFloat("_RightOffset",RightTravel);trackRenderer.SetPropertyBlock(block,1);}
+            lastPosition=transform.position;lastYaw=transform.eulerAngles.y;
+
+            Vector3 surfaceNormal=Vector3.zero;float surfaceHeight=0;int hits=0;
+            for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2)
+            {
+                Vector3 p=transform.TransformPoint(new Vector3(x*1.05f,0,z*1.55f));
+                if(!Physics.Raycast(p+Vector3.up*2,Vector3.down,out var hit,4.5f,1<<SandboxBattle.WorldLayer) || hit.normal.y<.65f || Mathf.Abs(hit.point.y-transform.position.y)>1.4f)continue;
+                supportPoints[hits++]=hit.point;surfaceNormal+=hit.normal;surfaceHeight+=hit.point.y;
+            }
+            // Keep suspension supported when a single corner crosses a ramp edge.
+            Vector3 normal=GroundNormal;float heave=visual.localPosition.y-baseLocalPosition.y;
+            if(hits>=3)
+            {
+                normal=BattleMotion.SupportNormal(supportPoints,hits,surfaceNormal);
+            }
+            else if(hits>0)normal=surfaceNormal.normalized;
+            if(hits>0)heave=Mathf.Clamp(surfaceHeight/hits-transform.position.y,-.18f,.24f);
+            GroundNormal=Vector3.Slerp(GroundNormal,normal,1-Mathf.Exp(-8*dt));
+            float acceleration=(ForwardSpeed-lastSpeed)/dt;lastSpeed=ForwardSpeed;
+            float pitch=Mathf.Clamp(-acceleration*.14f,-2.5f,2.5f),roll=Mathf.Clamp(-turn/dt*ForwardSpeed*.12f,-2,2);
+            var slope=Quaternion.FromToRotation(Vector3.up,transform.InverseTransformDirection(GroundNormal));
+            visual.localRotation=Quaternion.Slerp(visual.localRotation,slope*Quaternion.Euler(pitch,0,roll),1-Mathf.Exp(-7*dt));
+            visual.localPosition=Vector3.Lerp(visual.localPosition,baseLocalPosition+Vector3.up*heave,1-Mathf.Exp(-9*dt));
+        }
+        void OnDestroy(){if(trackMesh)Destroy(trackMesh);if(trackMaterial)Destroy(trackMaterial);}
+    }
+}

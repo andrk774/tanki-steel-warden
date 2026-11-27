@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a855e5fc56132674fbaf91304076cb45, type: 3}
+  m_Name: T05
+  m_EditorClassIdentifier: 
+  turretName: T05
+  turretPrice: 500
+  upgradePrice: 0
+  prefabOfTurret: {fileID: 825037221181460084, guid: 1e6294afc91c12648b7daff7cab1c4f6, type: 3}
+  modifications:
+  - {fileID: 11400000, guid: 60e002f5ceaeca5458517211a986e7f5, type: 2}
+  - {fileID: 11400000, guid: f55c4bf7bcb68264ab045ffe0f01c9c1, type: 2}
+  - {fileID: 11400000, guid: 0e2848c3e328f2a49a3c9e418f1558a2, type: 2}
+  - {fileID: 11400000, guid: 1ba600f9387d1414592ffef8a4a09a56, type: 2}

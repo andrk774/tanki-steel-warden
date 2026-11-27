@@ -1,0 +1,22 @@
+[Unit]
+Description=Tanki game HTTP and WebSocket backend
+After=network.target
+[Service]
+Type=simple
+User=tanki
+Group=tanki
+WorkingDirectory=/opt/tanki
+EnvironmentFile=/etc/tanki-game.env
+Environment=LOCALAPPDATA=/var/lib/tanki
+ExecStart=/usr/bin/node /opt/tanki/serve-webgl.cjs
+Restart=on-failure
+RestartSec=3
+StateDirectory=tanki
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/tanki
+[Install]
+WantedBy=multi-user.target

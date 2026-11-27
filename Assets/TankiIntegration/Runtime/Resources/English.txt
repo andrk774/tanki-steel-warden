@@ -1,0 +1,253 @@
+АНГАР|HANGAR
+РЕМКОМПЛЕКТ|REPAIR KIT
+ЗАРЯД ЩИТА|SHIELD CHARGE
+ФОРСАЖ|BOOST
+Мгновенно восстанавливает 35% брони. Перезарядка: 35 с.|Instantly repairs 35% armor. Cooldown: 35 s.
+Восстанавливает 60% щита. Перезарядка: 28 с.|Restores 60% shield. Cooldown: 28 s.
+Увеличивает скорость на 40% на 6 секунд. Перезарядка: 22 с.|Increases speed by 40% for 6 seconds. Cooldown: 22 s.
+ИГРАТЬ|PLAY
+ГАРАЖ|GARAGE
+БАШНИ|TURRETS
+БАШНЯ|TURRET
+БОЕВОЙ ВЫЕЗД|DEPLOYMENT
+БОЕВОЙ МОДУЛЬ|COMBAT MODULE
+БРОНЯ|ARMOR
+В АНГАР|HANGAR
+В БОЙ   >|BATTLE   >
+В НАЛИЧИИ|OWNED
+ВЕТЕРАН|VETERAN
+ВЫ|YOU
+ВЫСОКАЯ|HIGH
+ГОТОВО|DONE
+ГРАФИКА: |GRAPHICS: 
+ГУСЕНИЦЫ|TRACKS
+Гусеницы|Tracks
+ДВИГАТЕЛЬ|ENGINE
+ДОСТУПНО · ПРЕДПРОСМОТР|AVAILABLE · PREVIEW
+Двигатель|Engine
+ЕЩЁ БОЙ|PLAY AGAIN
+ЗАНОВО|RESTART
+ЗАРЯД |CHARGE 
+ЗАЧИСТКА|CLEARANCE
+ЗВУК|AUDIO
+Загрузка  |Loading  
+Загрузка полигона…|Loading arena…
+Загрузка профиля…|Loading profile…
+КАРЬЕР|QUARRY
+КОМАНДЫ|TEAMS
+КОРПУСА|HULLS
+КОРПУС|HULL
+КРИСТАЛЛЫ|CRYSTALS
+КРИСТАЛЛОВ|CRYSTALS
+КУПИТЬ И УСТАНОВИТЬ|BUY AND EQUIP
+Командир|Commander
+Командный бой|Team battle
+Комната (латиница):|Room name (Latin):
+Комната: |Room: 
+Комплектация сохранена|Loadout saved
+Купить |Buy 
+ЛИТЕЙНАЯ|FOUNDRY
+ЛИЧНЫЙ АНГАР|PERSONAL HANGAR
+МАКСИМУМ|MAXIMUM
+МИНА-ПАУК|SPIDER MINE
+МОДУЛЬ · F|MODULE · F
+Матч завершён|Match finished
+НАСТРОЙКИ|SETTINGS
+НАЧАТЬ БОЙ|START BATTLE
+НЕ ПРИОБРЕТЕНО\nЦена: |NOT OWNED\nPrice: 
+НЕВИДИМОСТЬ|INVISIBILITY
+НЕДОСТАТОЧНО КРИСТАЛЛОВ|NOT ENOUGH CRYSTALS
+НЕУЯЗВИМОСТЬ|INVULNERABILITY
+НИЗКАЯ|LOW
+НОВИЧОК|ROOKIE
+Нет ответа сервера…|Server is not responding…
+Нет связи с сервером|Cannot connect to the server
+ОБОРОНА|DEFENSE
+ОБЩАЯ|MASTER
+ОБЫЧНЫЙ|NORMAL
+ОКРАСКА КОМПЛЕКТА\n\nПрименяется к корпусу и башне.\n\nНе изменяет боевые характеристики.|LOADOUT PAINT\n\nApplied to the hull and turret.\n\nDoes not change combat statistics.
+ОКРАСКИ|PAINTS
+ОКРАСКА|PAINT
+ОПЕРАЦИЯ|OPERATION
+ОРУЖИЕ И ПОПАДАНИЯ|WEAPONS AND IMPACTS
+ОСНАЩЕНИЕ|EQUIPMENT
+Общая|Master
+Ожидание второго игрока…|Waiting for another player…
+Операция завершена.|Operation completed.
+Оружие|Weapons
+ПАУЗА|PAUSED
+ПО СЕТИ|ONLINE
+ПОБЕДА|VICTORY
+ПОДКЛЮЧИТЬСЯ|CONNECT
+ПОДТВЕРДИТЬ ПОКУПКУ|CONFIRM PURCHASE
+ПОЛИГОН 0|ARENA 0
+ПОРАЖЕНИЕ|DEFEAT
+ПРЕДПРОСМОТР КОМПЛЕКТАЦИИ|LOADOUT PREVIEW
+ПРОДОЛЖИТЬ|CONTINUE
+ПРОЕЗД|FREE DRIVE
+Подключение…|Connecting…
+Подкрепление через |Reinforcements in 
+Профиль синхронизируется. Повторите действие.|Profile is syncing. Please try again.
+РАДАР|RADAR
+РЕЗУЛЬТАТЫ МАТЧА|MATCH RESULTS
+СБРОСИТЬ ОБЗОР|RESET VIEW
+СЕКТОР 07   /   ПЛАТФОРМА 01|SECTOR 07   /   PLATFORM 01
+СРЕДНЯЯ|MEDIUM
+Свободный проезд · Без противников|Free drive · No enemies
+Сетевой бой · Уничтожено: |Online battle · Kills: 
+Сохранено в аккаунте|Saved to your account
+Сражение с ботами\nВыберите доступный полигон|Fight against bots\nSelect an available arena
+ТОЧКИ|POINTS
+ТРИ ВОЛНЫ|3 WAVES
+Техника готова|Tank ready
+Точки A / B / C|Points A / B / C
+УЛУЧШЕНИЯ SANDBOX|SANDBOX UPGRADES
+УЛУЧШЕНИЯ|UPGRADES
+УЛУЧШИТЬ · |UPGRADE · 
+УПРАВЛЕНИЕ|CONTROLS
+УСТАНОВИТЬ|EQUIP
+УСТАНОВЛЕНО НА ТАНК|EQUIPPED ON TANK
+УСТАНОВЛЕНО|EQUIPPED
+Удержание базы: |Base held: 
+Уничтожено: |Kills: 
+ШТАТНАЯ|FACTORY
+ЩИТ|SHIELD
+Броня: |Armor: 
+Щит: |Shield: 
+Скорость: |Speed: 
+Поворот: |Turning: 
+Урон: |Damage: 
+Дальность: |Range: 
+Перезарядка: |Reload: 
+УРОВЕНЬ |LEVEL 
+СКОРОСТЬ|SPEED
+Точность: |Accuracy: 
+Время: |Time: 
+Награда: |Reward: 
+Награда за победу: |Victory reward: 
+кристаллов?\nПовторное нажатие подтвердит покупку.|crystals?\nClick again to confirm your purchase.
+кристаллов|crystals
+Игроков: |Players: 
+Возрождение через |Respawn in 
+Возрождение: |Respawn: 
+Волна |Wave 
+До базы: |Base distance: 
+ГОТОВ|READY
+<  ВЕРНУТЬСЯ В АНГАР|<  RETURN TO HANGAR
+°/с|°/s
+ м/с| m/s
+ м| m
+ с| s
+ за | for 
+3 на 3 с ботами. Первая команда с 10 уничтожениями побеждает.|3 vs 3 with bots. First team to 10 kills wins.
+F — активация в бою. Один выбранный модуль.\nДоступен в одиночных боях и режиме «Проезд».|F — activate in battle. One selected module.\nAvailable in solo battles and Free drive.
+Q / E — категория   ·   ← / → — выбор   ·   Пробел — установить   ·   Esc — назад|Q / E — category   ·   ← / → — select   ·   Space — equip   ·   Esc — back
+Блокирует урон и отбрасывание на 4 секунды.\nОружие работает. Перезарядка: 30 с.|Blocks damage and knockback for 4 seconds.\nWeapons stay active. Cooldown: 30 s.
+Бой остановлен. Продолжить — Esc.|Battle paused. Press Esc to continue.
+В ангаре: перетаскивание — вращение, колесо — масштаб.|Hangar: drag to rotate, scroll to zoom.
+Ваш танк уничтожен|Your tank was destroyed
+Вместе с союзником удерживайте стартовую базу 90 секунд.\nРадиус базы — 18 м. Враг в зоне останавливает захват.|Hold the starting base with an ally for 90 seconds.\nBase radius: 18 m. Enemies in the zone stop capture.
+Возрождение — 5 с, защита после появления — 2 с.|Respawn: 5 s. Spawn protection: 2 s.
+Время вышло. Победного преимущества нет.|Time is up. No winning advantage.
+Время операции истекло|Operation time has expired
+Выбор карточки меняет только предпросмотр. Для боя нажмите «Установить».|Selecting a card changes the preview. Press Equip to use it in battle.
+Захватывайте A, B, C за 8 секунд. Удержание приносит очки.\nСпорная точка не приносит очков. Цель — 100 очков.|Capture A, B and C in 8 seconds. Hold them to earn points.\nContested points do not score. Target: 100 points.
+Имя: 1–24 латинских буквы, цифры, _ или -.|Name: 1–24 Latin letters, numbers, _ or -.
+Исследуйте Sandbox и испытайте выбранный танк.\nБез противников, ограничения времени и наград.\nEsc — настройки и возвращение в ангар.|Explore Sandbox and test your tank.\nNo enemies, time limit or rewards.\nEsc — settings and return to hangar.
+Команда противника набрала больше очков|The enemy team scored more points
+Мышь — поворот обзора  ·  Колесо — масштаб|Mouse — rotate view  ·  Scroll — zoom
+Награда сервера — в балансе аккаунта. Нужно 60 с активной игры и 2 участника.|Rewards go to your account. Requires 60 s of active play and 2 participants.
+Одна жизнь. Щит восстанавливается через 7 секунд без урона.|One life. Shield regenerates after 7 seconds without damage.
+Отразите три волны. Между волнами — 5 секунд, ремонт 25% и щит.|Survive three waves. Between waves: 5 seconds, 25% repairs and shield.
+Перетаскивание — поворот · Колесо — приближение|Drag — rotate · Scroll — zoom
+Преследует ближайшего врага до 15 секунд.\nВзрыв: до 100 урона, радиус 7 м. Перезарядка: 18 с.|Chases the nearest enemy for up to 15 seconds.\nExplosion: up to 100 damage, 7 m radius. Cooldown: 18 s.
+СТРЕЛКИ / WASD     Движение и поворот корпуса\nМЫШЬ                         Прицеливание\nПРОБЕЛ / ЛКМ             Огонь\nESC                              Пауза\nDELETE                         Вернуть перевёрнутый танк|ARROWS / WASD    Move and turn the hull\nMOUSE                       Aim\nSPACE / LMB              Fire\nESC                             Pause\nDELETE                        Recover an overturned tank
+Сетевой матч продолжается. Esc — вернуться.|The online match continues. Press Esc to return.
+Скрывает танк от ботов на 7 секунд.\nВыстрел и захват точки раскрывают танк. Перезарядка: 24 с.|Hides your tank from bots for 7 seconds.\nFiring or capturing reveals it. Cooldown: 24 s.
+Улучшается установленная техника. Уровни сохраняются\nдля каждой детали отдельно и действуют в операциях Sandbox.\nКорпус: +8% брони и +2% скорости за уровень.\nБашня: +6% урона за уровень. Максимум — 3 уровня.|Upgrade equipped parts. Levels are saved separately\nfor each part and apply to Sandbox operations.\nHull: +8% armor and +2% speed per level.\nTurret: +6% damage per level. Maximum: 3 levels.
+Уничтожьте три танка противника за 5 минут.|Destroy three enemy tanks in 5 minutes.
+↑ ↓ — движение   ← → — поворот   Мышь — прицел   Пробел / ЛКМ — огонь|↑ ↓ — move   ← → — turn   Mouse — aim   Space / LMB — fire
+2–8 разных аккаунтов · 3 минуты · возрождение через 3 с.\nБазовые характеристики и щит. Без модулей и улучшений.\nНаграда сервера: от 50 кристаллов за 60 с активной игры.\n|2–8 different accounts · 3 minutes · respawn in 3 s.\nBase statistics and shield. No modules or upgrades.\nServer reward: from 50 crystals for 60 s of active play.\n
+Профиль изменился. Повторите действие.|Profile changed. Please try again.
+Неверная комплектация|Invalid loadout
+Техника не приобретена|Equipment is not owned
+Максимальный уровень|Maximum level
+Недостаточно кристаллов|Not enough crystals
+Неизвестная деталь|Unknown part
+Войдите в аккаунт|Please sign in
+Не удалось обработать запрос|Unable to process the request
+ с\nДальность: | s\nRange: 
+ м\nПоворот: 155°/с| m\nTurning: 155°/s
+ с     Награда: | s     Reward: 
+
+ГЛАВНОЕ МЕНЮ|MAIN MENU
+Сражение с ботами|Battle against bots
+Выберите доступный полигон|Select an available arena
+ИГРАТЬ  >|PLAY  >
+Выбор режима перед боем|Choose a mode before battle
+
+БОЕВЫЕ МОДУЛИ|COMBAT MODULES
+Выберите один модуль для следующего боя|Choose one module for your next battle
+УСТАНОВЛЕН  /  F|EQUIPPED  /  F
+ВЫБРАТЬ|SELECT
+Перезарядка:|Cooldown:
+
+Мгновенно восстанавливает 35% брони.|Instantly repairs 35% armor.
+Восстанавливает 60% щита.|Restores 60% shield.
+Увеличивает скорость на 40% на 6 секунд.|Increases speed by 40% for 6 seconds.
+Блокирует урон и отбрасывание на 4 секунды.\nОружие работает.|Blocks damage and knockback for 4 seconds.\nWeapons stay active.
+Преследует ближайшего врага до 15 секунд.\nВзрыв: до 100 урона, радиус 7 м.|Chases the nearest enemy for up to 15 seconds.\nExplosion: up to 100 damage, 7 m radius.
+Скрывает танк от ботов на 7 секунд.\nВыстрел и захват точки раскрывают танк.|Hides your tank from bots for 7 seconds.\nFiring or capturing reveals it.
+
+ТУРБОСКОРОСТЬ|TURBO SPEED
+УСИЛЕННАЯ БРОНЯ|REINFORCED ARMOR
+УВЕЛИЧЕННЫЙ УРОН|DAMAGE BOOST
+МИНА|MINE
+ЭМИ|EMP
+СИЛОВОЕ ПОЛЕ|FORCE FIELD
+ДРОН-ТУРЕЛЬ|TURRET DRONE
+ЗАПАСНОЙ МАГАЗИН|EXTRA MAGAZINE
+ЛЕДЯНАЯ ЛОВУШКА|ICE TRAP
+СТАБИЛИЗАТОР|STABILIZER
+КОМПОЗИТНАЯ БРОНЯ|COMPOSITE ARMOR
+Снижает входящий урон на 40% на 8 с.|Reduces incoming damage by 40% for 8 s.
+Повышает урон на 30% на 8 с.|Increases damage by 30% for 8 s.
+Ставит мину на 25 с. Взрыв при приближении врага.|Places a mine for 25 s. Explodes near an enemy.
+На 10 с показывает врагов за укрытиями.|Reveals enemies behind cover for 10 s.
+В радиусе 18 м запрещает стрельбу врагам на 4 с.|Disables enemy weapons within 18 m for 4 s.
+На 7 с снижает урон союзникам рядом на 35%.|Reduces nearby allies' damage taken by 35% for 7 s.
+Турель атакует видимых врагов в радиусе 30 м в течение 15 с.|Turret attacks visible enemies within 30 m for 15 s.
+Сбрасывает перезарядку и ускоряет стрельбу на 6 с.|Resets reload and speeds up firing for 6 s.
+Ловушка замедляет врагов на 60% на 5 с.|Trap slows enemies by 60% for 5 s.
+Пассивно сокращает перезарядку на 5%.|Passively reduces reload time by 5%.
+Пассивно уменьшает получаемый урон на 5%.|Passively reduces incoming damage by 5%.
+МОДУЛИ И УЛУЧШЕНИЯ|MODULES AND UPGRADES
+ПУШКА · |TURRET · 
+ПУШКА · ПАССИВНЫЙ|TURRET · PASSIVE
+КОРПУС · ПАССИВНЫЙ|HULL · PASSIVE
+ПАССИВНЫЙ МОДУЛЬ|PASSIVE MODULE
+Чертежи: |Blueprints: 
+УСТАНОВИТЬ В СЛОТ|EQUIP IN SLOT
+МАКСИМАЛЬНЫЙ УРОВЕНЬ|MAXIMUM LEVEL
+5 ЧЕРТЕЖЕЙ · 100 КРИСТАЛЛОВ|5 BLUEPRINTS · 100 CRYSTALS
+Улучшение: +10% к силе или длительности; быстрее перезарядка.|Upgrade: +10% power or duration; faster cooldown.
+КРАСКИ И СКИНЫ|PAINTS AND SKINS
+1–4 — активные модули. Два пассивных работают автоматически. Работают в одиночных и сетевых боях.|1–4: active modules. Two automatic passives. Available in solo and online battles.
+Несовместимый слот модуля|Incompatible module slot
+Модуль уже установлен|Module already equipped
+Недостаточно чертежей или кристаллов|Not enough blueprints or crystals
+Сохранено|Saved
+РЕДКИЙ|RARE
+ЭПИЧЕСКИЙ|EPIC
+ЛЕГЕНДАРНЫЙ|LEGENDARY
+МОДУЛИ · 1–4|MODULES · 1–4
+
+НИЧЬЯ|DRAW
+Счёт:|Score:
+Следующая волна через|Next wave in
+Время боя истекло|Time limit reached
+Равный счёт.|Scores are tied.
+Достигнут лимит очков|Score limit reached
+Каждый за себя|Free for all
+завершённый бой|completed match
+Модули доступны; характеристики базовые.|Modules enabled; base equipment stats.

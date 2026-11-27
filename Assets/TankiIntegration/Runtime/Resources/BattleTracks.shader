@@ -1,0 +1,23 @@
+Shader "Tanki/Moving Tracks"
+{
+ Properties { _Color("Steel",Color)=(.17,.19,.2,1) _LeftOffset("Left belt",Float)=0 _RightOffset("Right belt",Float)=0 }
+ SubShader {
+  Tags {"RenderType"="Opaque"}
+  CGPROGRAM
+  #pragma surface surf Standard vertex:vert fullforwardshadows
+  #pragma target 3.0
+  struct Input {float2 beltUV;float side;};
+  half4 _Color;float _LeftOffset,_RightOffset;
+  void vert(inout appdata_full v,out Input o){UNITY_INITIALIZE_OUTPUT(Input,o);o.beltUV=v.texcoord.xy;o.side=step(0,v.vertex.x);}
+  void surf(Input i,inout SurfaceOutputStandard o){
+   float phase=frac((i.beltUV.x-lerp(_LeftOffset,_RightOffset,i.side))*3);
+   float rib=smoothstep(.08,.15,phase)*(1-smoothstep(.67,.75,phase));
+   float edge=1-smoothstep(.37,.48,abs(frac(i.beltUV.y)-.5));
+   float dirt=(1-rib)*.35;
+   o.Albedo=lerp(_Color.rgb*lerp(.35,1.35,rib)*lerp(.6,1,edge),float3(.27,.23,.17),dirt);
+   o.Metallic=lerp(.62,.2,dirt);o.Smoothness=lerp(.08,.28,rib);o.Occlusion=lerp(.5,1,rib);o.Alpha=1;
+  }
+  ENDCG
+ }
+ FallBack "Standard"
+}

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 44e2041781d068f4baa5093af507b96a, type: 3}
+  m_Name: M1
+  m_EditorClassIdentifier: 
+  tier: 1
+  baseHP: 320
+  hullSpeed: 10
+  hullRotation: 45
+  baseSP: 300
+  shieldRechargeRate: 50
+  shieldRechargeDelay: 6
+  lightmap: {fileID: 2800000, guid: a7f8f0f3f56a28f458f46dbec80ccd55, type: 3}
+  detailsmap: {fileID: 2800000, guid: cfdc00deae3cfe148bd667abab7c30ec, type: 3}

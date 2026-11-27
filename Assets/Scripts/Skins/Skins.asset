@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0d9ebf1bf66a3bc498b33607c00b422b, type: 3}
+  m_Name: Skins
+  m_EditorClassIdentifier: 
+  allSkins:
+  - {fileID: 11400000, guid: b49500b0e2d88174ba669306b1293e24, type: 2}
+  - {fileID: 11400000, guid: 525921358115de641916551d504037a7, type: 2}
+  - {fileID: 11400000, guid: b8b034ee709f1814fb2a1c8fc4aa91d0, type: 2}
+  - {fileID: 11400000, guid: 987238c32a57d29419a09bad8748c04e, type: 2}
+  - {fileID: 11400000, guid: 55c7618c70e8c75409fd1ddc9e16ff39, type: 2}
+  - {fileID: 11400000, guid: 43e6b577da2631944834919846052e6b, type: 2}
+  - {fileID: 11400000, guid: 33e2949eb3d6254418ec4947dc18a1fc, type: 2}
+  - {fileID: 11400000, guid: 82a8e0cf7fe1a9e45a5ac92e53cc6e8d, type: 2}
+  - {fileID: 11400000, guid: cbb035fb1c9dfa349ba337fb27bc5abd, type: 2}
+  - {fileID: 11400000, guid: c9eebc076bd951f46b615d9aa7836c1f, type: 2}
+  - {fileID: 11400000, guid: c3e985c6486bb3b48a97ad809623b6c7, type: 2}
+  - {fileID: 11400000, guid: 8c1c7ed947e085445b6ef7b5f404afcd, type: 2}
+  - {fileID: 11400000, guid: 70174eb0363328c40bbfa354116fffc3, type: 2}
+  - {fileID: 11400000, guid: ea5e9a8d9d66d9540967dd269faec120, type: 2}
+  - {fileID: 11400000, guid: f08270b99cef7c641b634bbe429ca62e, type: 2}
+  - {fileID: 11400000, guid: 12f11094cbbe6314899d6b00299d004f, type: 2}
+  - {fileID: 11400000, guid: f9d222b801b01054eae470c733b46f25, type: 2}
+  - {fileID: 11400000, guid: 45f403dbc27b64741a378bf49502c3b7, type: 2}
+  - {fileID: 11400000, guid: 3fa617a64fb83c0499a532e1632ed09e, type: 2}
+  - {fileID: 11400000, guid: cab41b687d95d2548b06b45cabb0e7fe, type: 2}
+  - {fileID: 11400000, guid: d036acef0af36394787bd6bfe25822c9, type: 2}
+  - {fileID: 11400000, guid: e4d4dbd52436f8d4995ae2e46369b098, type: 2}
+  - {fileID: 11400000, guid: 875df78af8dbe10469a33113bd3f08e1, type: 2}
+  - {fileID: 11400000, guid: bea46d6583161bd43891fc7202f11f08, type: 2}
+  - {fileID: 11400000, guid: ab59f05fa9923c648bf8a938e37626e0, type: 2}
+  - {fileID: 11400000, guid: 1333b9ee62e391d4984a2a12dafcdde8, type: 2}
+  - {fileID: 11400000, guid: 5ee25a688e58b1040868e7de56e58f70, type: 2}
+  - {fileID: 11400000, guid: c928ff84d10e2c34887324679f6752a3, type: 2}
+  - {fileID: 11400000, guid: 989d987204a3cfa469cbd03d528373fe, type: 2}
+  - {fileID: 11400000, guid: 21c2e0f8467e38d4292c95b4f592c288, type: 2}
+  unlockedSkins: []

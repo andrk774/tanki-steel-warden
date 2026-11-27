@@ -1,0 +1,144 @@
+{
+  "source": "C:\\Users\\andrk\\Downloads\\Tanki X NEW\\TankiX\\tankix_Data\\AssetBundlesCache\\StandaloneWindows",
+  "parts": [
+    {
+      "part": "Wasp",
+      "bundle": "m0_c1a6a5e4_ab807f45.bundle",
+      "sha256": "0841c6ef17918226cca7e1123db20dcf090a321859790cb15a7fbbdeae37187f",
+      "vertices": 6831,
+      "triangles": 6472,
+      "textureBundles": [],
+      "mountBundles": []
+    },
+    {
+      "part": "Hornet",
+      "bundle": "m0_1a0ec87a_a834a4d1.bundle",
+      "sha256": "2ee1b3d54ad10600ef75d5497dbd5b6f74e676285a982cd8c0db7629e94f0754",
+      "vertices": 6770,
+      "triangles": 6104,
+      "textureBundles": [],
+      "mountBundles": []
+    },
+    {
+      "part": "Viking",
+      "bundle": "m0_ef532f2a_54f274ff.bundle",
+      "sha256": "c67a6a85e2d05199c883e474cf72b845e542bc2d1f59ab9152bf2fa50508acb6",
+      "vertices": 5382,
+      "triangles": 5108,
+      "textureBundles": [],
+      "mountBundles": []
+    },
+    {
+      "part": "Smoky",
+      "bundle": "m0_eabaf93c_64f98930.bundle",
+      "sha256": "6a5613d762f47577835c7a79870d6ffecd09d30c5c72b369810391a4057274fa",
+      "vertices": 1876,
+      "triangles": 1670,
+      "textureBundles": [],
+      "mountBundles": []
+    },
+    {
+      "part": "Thunder",
+      "bundle": "m0_735438fe_14cc655c.bundle",
+      "sha256": "0d31606e2faf7328f25529c5e5ae72c1b65391f90830cd5bffd002451b5dae1d",
+      "vertices": 3266,
+      "triangles": 2927,
+      "textureBundles": [],
+      "mountBundles": []
+    },
+    {
+      "part": "Hunter",
+      "bundle": "m0_cd401096_5226cebd.bundle",
+      "sha256": "a60ff93cbd2a2313f3c98d0c9c04e9c9cb8b9d67a276dac9309fcd99b5b74973",
+      "vertices": 6220,
+      "triangles": 5421,
+      "textureBundles": [],
+      "mountBundles": []
+    },
+    {
+      "part": "Titan",
+      "bundle": "m0_9b5dc1c6_e8ddf527.bundle",
+      "sha256": "7295a556d1d4a3625d3e4294f534643537147d4b4a73e36695c3e54587c954dd",
+      "vertices": 7539,
+      "triangles": 6791,
+      "textureBundles": [],
+      "mountBundles": [
+        {
+          "file": "m0_0d4b2553_f40c7ad6.bundle",
+          "sha256": "cff288448f49bb9f27f6a7aecf3396dae98f0a37fc3a2635b57e8a22743e9415"
+        }
+      ]
+    },
+    {
+      "part": "Dictator",
+      "bundle": "m0_0ca010ae_5e08efbe.bundle",
+      "sha256": "31e1c350e762f793c7dbdffc32613848e9ceaf8391d934b964aa0051452076e0",
+      "vertices": 7177,
+      "triangles": 6438,
+      "textureBundles": [],
+      "mountBundles": []
+    },
+    {
+      "part": "Mammoth",
+      "bundle": "m0_84de6f8c_386a73e8.bundle",
+      "sha256": "abadc5a98af2d5b17aa02ac80979f5b701e9aa625c88467d6d3559ac80baec13",
+      "vertices": 8512,
+      "triangles": 7639,
+      "textureBundles": [],
+      "mountBundles": []
+    },
+    {
+      "part": "Firebird",
+      "bundle": "m0_d1a3c40e_68e6bffc.bundle",
+      "sha256": "fd7c1ab6a69ca63fb8ca3c933aa0bb78e549fee76cac425e0d758631e4f9ab3a",
+      "vertices": 3156,
+      "triangles": 3121,
+      "textureBundles": [
+        {
+          "file": "new_a61eb84c_ac89725b.bundle",
+          "sha256": "34621c70df1037f008d2e333b02cebf55625a0fcfdc832d421d9faa4998994ad"
+        }
+      ],
+      "mountBundles": []
+    },
+    {
+      "part": "Twins",
+      "bundle": "twins_42708f32_c3cf6402.bundle",
+      "sha256": "76fd87a9de846f9314d2be612b51927a5e804cf97fa801002f3d931737cb6da2",
+      "vertices": 3419,
+      "triangles": 3012,
+      "textureBundles": [
+        {
+          "file": "m0_68ef034c_aa56d2b3.bundle",
+          "sha256": "6c21f565d459d9a3397798d9c7511cddf5d07a1b2f2829cad6f549971480f83a"
+        }
+      ],
+      "mountBundles": []
+    },
+    {
+      "part": "Railgun",
+      "bundle": "railgunm0__9e122fbb_7ba3a841.bundle",
+      "sha256": "6fe422d476b78effd85e3fe03a5d12718a3f61f19dadf492a87f23f34ef1f90e",
+      "vertices": 2876,
+      "triangles": 2890,
+      "textureBundles": [
+        {
+          "file": "m0_7d4fb412_ed18119f.bundle",
+          "sha256": "460acb8cba95df962d94d466f24fd06ad444b6ab1717bd42177beeff88439ac1"
+        }
+      ],
+      "mountBundles": []
+    },
+    {
+      "part": "M65 Vulcan",
+      "bundle": "m0_68bb2654_e8eee78f.bundle",
+      "sha256": "37c51e255947b33bba167b2d9637095466eb881ca5fc4142cffb1781a3cee351",
+      "vertices": 3001,
+      "triangles": 2734,
+      "textureBundles": [],
+      "mountBundles": []
+    }
+  ],
+  "scope": "Garage presentation only; original gameplay prefabs and unlocks are preserved.",
+  "textures": "Original albedo, masks and MOHE; decoded DXT5nm normals. Adapted material, not original Tanki X shader."
+}

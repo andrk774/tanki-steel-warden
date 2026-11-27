@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b206e854b85a2f4d854b6dc22050c6c, type: 3}
+  m_Name: BattleAudio
+  m_EditorClassIdentifier: 
+  shots:
+  - {fileID: 8300000, guid: 674402c7a573e9f4fb9b0045d959b089, type: 3}
+  - {fileID: 8300000, guid: 518556caba355314bb8fe1c873f2a76e, type: 3}
+  - {fileID: 8300000, guid: 1fc4cec42ffa17a419704b37c0edbc41, type: 3}
+  - {fileID: 8300000, guid: 853da6c03ba1df04a89d8852a9bfec51, type: 3}
+  - {fileID: 8300000, guid: 56dd0f061d50088428ed67cb030b3e2e, type: 3}
+  - {fileID: 8300000, guid: 15dca37d4e93ee541b9ecacd266e28f1, type: 3}
+  engine: {fileID: 8300000, guid: eec2d8c0743ea544d976dcbafa59b170, type: 3}
+  impact: {fileID: 8300000, guid: f69a01525b4ac7047b69439c701f3d20, type: 3}
+  hitMarker: {fileID: 8300000, guid: b7c21a7e629bde84da8c797ecae5fb06, type: 3}
+  charge: {fileID: 8300000, guid: cb4078896881b31409e27223d7448946, type: 3}
+  shotGains:
+  - 0.7000213
+  - 0.5868515
+  - 0.7000213
+  - 0.65263355
+  - 0.7000213
+  - 0.7000213
+  engineGain: 1.2900788
+  impactGain: 0.7000213
+  hitMarkerGain: 0.8095433
+  chargeGain: 0.76138884

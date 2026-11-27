@@ -1,0 +1,74 @@
+Tanki local browser arena — protocol 2
+
+Run: node TankiUnity/serve-webgl.cjs
+Address: http://127.0.0.1:8090/; WebSocket /arena on the same origin.
+The service intentionally binds to loopback. This is a local multiplayer prototype,
+not an authenticated public Internet service or the native Tanki X protocol.
+
+Join (one per connection):
+{"type":"join","protocol":2,"map":"SandboxBattle","room":"sandbox","hull":"Wasp","gun":"Smoky"}
+Maps: SandboxBattle, FoundryBattle, QuarryBattle. A room cannot mix maps.
+Room names: 1–24 ASCII letters, digits, underscore or hyphen. Maximum 8 players.
+Allowed equipment and base stats: Builds/arena-rules.json, exported from BattleRules.
+All 35 muzzle layouts are exported from the actual hull/turret prefabs.
+
+Controls at 20 Hz:
+{"type":"input","drive":1,"turn":0,"aim":0,"pitch":0,"fire":false}
+drive/turn are clamped to [-1,1]. Aim is world yaw in radians (+Z = zero).
+Pitch is world elevation in radians, limited to [-0.6,0.6].
+Coordinates, health, shields, cooldowns, damage, upgrades and hit reports supplied
+by clients have no authority. Controls expire after 500 ms; idle connections after 15 s.
+Binary, malformed, non-object and out-of-schema messages disconnect the sender.
+
+State at 20 Hz: started, finished, remaining; players (position, yaw, aim, hp,
+maxHP, shield, maxShield, maxSpeed, speed, charge, kills, deaths, respawn);
+shots (id=shooter, gun, a, b, impact, launch, impactOnly); projectiles (id, position).
+Twins launch events play muzzle effects; projectile snapshots move pooled visuals;
+impactOnly plays impact effects without playing the firing sound a second time.
+Clients interpolate state and render effects. Server simulation owns all damage.
+
+Fixed server step: 50 ms; at most 250 ms catch-up after a scheduling stall.
+Match: 180 simulated seconds after the second player joins; respawn: 3 seconds.
+Base hull armor/speed/mass and 300 shield; shield recovery after 7 seconds.
+No account progression, modules or rewards in this mode.
+Physics is the game's arcade model on exported Unity navigation and colliders,
+not a headless Unity/PhysX instance. Cosmetic suspension/recoil are client-side.
+Twins: swept sphere, 55 m/s; Railgun: 0.65 s charge; Firebird: cone and distance falloff.
+
+Limits: 32 total connections; join deadline 5 s; payload 2048 bytes; token bucket
+40 messages/s with 60-message burst; slow consumers above 256 KiB disconnect;
+heartbeat 10 s; room/projectile state is bounded and empty rooms are discarded.
+Host must be loopback with the actual listening port. Browser Origin must match.
+Absent Origin is accepted for local native clients. No wildcard CORS or proxy trust.
+
+Rebuild maps/rules using TankiIntegration.Editor.ArenaExporter.Export, or the normal
+GarageInstaller.Build. Export covers mesh, box, sphere and capsule colliders;
+unsupported world collider types fail the export. Run .qa/check-arena-v2.cjs.
+After each WebGL build run node TankiUnity/pack-webgl.cjs (also patches Unity audio).
+
+Account update 2026-11-22: authenticated cookie required on the live server.
+One active battle per account. Joined hull/gun must belong to that account.
+/player/sync is read-only for currency; /player/action validates catalog prices,
+ownership and revision. Match rewards originate only in server settlement.
+TANKI_PUBLIC_ORIGIN enables an exact HTTPS Host/Origin policy and Secure cookie.
+The public admin path is blocked; private admin listens on loopback port 8091.
+See deploy/README.txt and templates. Domain/TLS deployment and external load testing
+remain to be completed before public hosting.
+Do not expose this loopback development server by simply binding it to 0.0.0.0.
+
+Modules: {"type":"module","slot":0} activates active slot 0..3.
+The server snapshots account module slots/levels on join. Client-supplied
+module IDs, levels, damage and cooldowns are not accepted as authority.
+Own player state includes moduleSlots (6), moduleCooldowns and moduleActive
+(4 remaining durations in seconds). Passive slots 4/5 apply automatically.
+Invisible opponents are omitted unless the viewer's radar is active.
+devices lists id, kind, x/y/z; shots with device=true originate at that device.
+Device limits: 64 per room, 8 per owner. Cooldowns survive respawns.
+New fields are additive to protocol 2; use the updated WebGL client for controls.
+
+Admin POST actions require the separate admin bearer key:
+ban/mute: id, revision, hours (0 removes; maximum 8760).
+inventory: id, revision, item, grant boolean (base Wasp/Smoky cannot be revoked).
+module-edit: id, revision, module 0..16, level 1..5, blueprints 0..1000000.
+backup creates a private account-store copy; backup-download takes its exact id.
+Ban revokes the session and is rechecked by the arena authentication loop.

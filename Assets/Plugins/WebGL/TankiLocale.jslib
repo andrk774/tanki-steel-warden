@@ -1,0 +1,26 @@
+mergeInto(LibraryManager.library, {
+ TankiMovementKeys: function() {
+  if(!window.tankiMovementKeysInstalled){
+   window.tankiMovementKeysInstalled=true;window.tankiMovementKeysPending=0;
+   window.addEventListener('keydown',function(e){
+    if(document.activeElement!==document.getElementById('unity-canvas')||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
+    var bit=e.code==='Period'?1:e.code==='Slash'?2:e.code==='F8'?4:0;
+    if(bit){window.tankiMovementKeysPending|=bit;e.preventDefault();}
+   });
+   window.addEventListener('blur',function(){window.tankiMovementKeysPending=0;});
+  }
+  var keys=window.tankiMovementKeysPending||0;window.tankiMovementKeysPending=0;return keys;
+ },
+ TankiCanvasFocused: function() {return document.activeElement===document.getElementById('unity-canvas')?1:0;},
+ TankiStartupStatus: function(state,message) {
+  window.dispatchEvent(new CustomEvent('tanki-startup',{detail:{state:UTF8ToString(state),message:UTF8ToString(message)}}));
+ },
+ TankiSceneChanged: function(scene) {
+  var name=UTF8ToString(scene);document.body.dataset.tankiScene=name;
+  window.dispatchEvent(new CustomEvent('tanki-scene',{detail:name}));
+ },
+ TankiLocaleGet: function() {
+  var language='ru';try {language=localStorage.getItem('tanki.language')==='en'?'en':'ru';}catch(e){}
+  var result=_malloc(lengthBytesUTF8(language)+1);stringToUTF8(language,result,lengthBytesUTF8(language)+1);return result;
+ }
+});

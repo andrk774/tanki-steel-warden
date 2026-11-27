@@ -1,0 +1,3380 @@
+{
+  "status": "PARTIALLY_VALIDATED",
+  "originalReferencesPreserved": 14050,
+  "baseFiles": 3899,
+  "intentionalBaseChanges": [
+    "Assets/Scenes/Level 1.unity",
+    "Assets/Scenes/Level 2.unity",
+    "Assets/Scenes/Mwnu.unity",
+    "Assets/Scripts/Movement/PlayerMove.cs",
+    "Assets/Scripts/UI/GameInfoSaver.cs",
+    "Assets/Scripts/UI/GunSelectButton.cs",
+    "Assets/Scripts/UI/TankSelectButton.cs",
+    "Assets/Scripts/Weapons/WeaponAI.cs",
+    "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF - Fallback.asset",
+    "ProjectSettings/EditorBuildSettings.asset",
+    "ProjectSettings/Packages/com.unity.probuilder/Settings.json",
+    "ProjectSettings/ProjectSettings.asset"
+  ],
+  "sandbox": {
+    "nodes": 7680,
+    "meshes": 97,
+    "renderers": 2971,
+    "colliders": 2036,
+    "unityPrefabImported": true
+  },
+  "uniqueAssetGuids": 2506,
+  "unityEditorBuild": "PASS",
+  "installedEditor": "C:/Program Files/Unity 2021.3.21f1/Editor/Unity.exe",
+  "webGLModuleInstalled": true,
+  "integrationApiCheck": {
+    "status": "PASS",
+    "errors": 0,
+    "warnings": 0,
+    "scope": "Core importer/build scripts and movement controller compiled against Unity assemblies; Garage and UI checked by the full Unity WebGL build"
+  },
+  "licenseActivated": true,
+  "editorImportLog": "../.qa/unity-licensed-import.log",
+  "scenesWithoutMissingScripts": [
+    "Assets/Scenes/Garage.unity",
+    "Assets/Scenes/Mwnu.unity",
+    "Assets/Scenes/Level 1.unity",
+    "Assets/Scenes/Level 2.unity"
+  ],
+  "editorGeneratedChanges": [
+    "TextMesh Pro fallback font refreshed by Unity",
+    "ProBuilder settings line endings normalized"
+  ],
+  "webGL": {
+    "result": "Succeeded",
+    "output": "C:\\Users\\andrk\\OneDrive\\Desktop\\GAME\\TankiUnity\\Builds\\WebGL",
+    "errors": 0,
+    "warnings": 14,
+    "bytes": 175013818,
+    "seconds": 245.7417231
+  },
+  "browserCheck": {
+    "browser": "Chrome headless / WebGL 2",
+    "status": "PASS",
+    "checks": [
+      "engine load",
+      "main menu",
+      "tank selection",
+      "level selection",
+      "Level 1 entry",
+      "ArrowUp movement",
+      "ArrowLeft hull rotation"
+    ],
+    "limitation": "Visual smoke test; multiplayer, all weapons and Level 2 gameplay not tested",
+    "screenshot": "../.qa/unity-level-turn.png"
+  },
+  "garageCheck": {
+    "status": "PASS",
+    "checks": [
+      "Russian UI and full-window canvas",
+      "tank preview without gameplay scripts or hit zones",
+      "drag rotation",
+      "help and settings dialogs",
+      "volume slider",
+      "level selection",
+      "launch Level 1",
+      "pause and return to garage",
+      "legacy workshop and return button"
+    ],
+    "screenshot": "../.qa/garage-menu.png",
+    "log": "../.qa/unity-garage-verified.log",
+    "scope": "Desktop Chrome visual and interaction smoke checks; mobile not tested"
+  },
+  "garageDetailCheck": {
+    "status": "PASS",
+    "date": "2026-11-21",
+    "parts": [
+      {
+        "name": "Wasp",
+        "vertices": 6831,
+        "triangles": 6472
+      },
+      {
+        "name": "Hornet",
+        "vertices": 6770,
+        "triangles": 6104
+      },
+      {
+        "name": "Viking",
+        "vertices": 5382,
+        "triangles": 5108
+      },
+      {
+        "name": "Smoky",
+        "vertices": 1876,
+        "triangles": 1670
+      },
+      {
+        "name": "Thunder",
+        "vertices": 3266,
+        "triangles": 2927
+      }
+    ],
+    "build": {
+      "result": "Succeeded",
+      "output": "C:\\Users\\andrk\\OneDrive\\Desktop\\GAME\\TankiUnity\\Builds\\WebGL",
+      "errors": 0,
+      "warnings": 14,
+      "bytes": 157617444,
+      "seconds": 157.612368
+    },
+    "buildLog": ".qa/unity-garage-detail-final.log",
+    "screenshot": ".qa/garage-detail.png",
+    "verified": [
+      "Wasp/Smoky native mesh preview in Chrome WebGL 2",
+      "Material and normal-map rendering, assembled mount and ground contact",
+      "Mouse rotation",
+      "Three consecutive Level 1 launch/return cycles with zero runtime errors",
+      "No browser console errors on final load"
+    ],
+    "limits": [
+      "Gameplay retains base models",
+      "Original Tanki X shader is adapted, not reproduced exactly"
+    ]
+  },
+  "garagePitCheck": {
+    "status": "PASS",
+    "date": "2026-11-21",
+    "buildLog": ".qa/unity-garage-pit.log",
+    "screenshot": ".qa/garage-pit.png",
+    "checks": [
+      "Open service pit, perimeter catwalks and lift structure visually checked in Chrome",
+      "Satin armor, neutral tank lighting and smaller left headline",
+      "Mouse rotation",
+      "Three Level 1 / garage roundtrips with no runtime errors"
+    ],
+    "scope": "Garage presentation. Gameplay maps and tank models are unchanged."
+  },
+  "garageEquipmentCheck": {
+    "status": "PASS",
+    "date": "2026-11-21",
+    "buildLog": ".qa/unity-equipment-final.log",
+    "hulls": 7,
+    "turrets": 5,
+    "checks": [
+      "All 7 hull previews; locked hull cannot equip with zero funds",
+      "Closing an uninstalled preview restores equipped model",
+      "All 5 turret previews",
+      "Free purchase uses confirmation and equips Firebird",
+      "Space installs owned Smoky",
+      "Keyboard category switch, selection, and cancel",
+      "All 12 final-build thumbnails and assembled previews rendered",
+      "Cancelling paid-purchase confirmation preserves balance and equipment",
+      "Viking and Railgun bought/installed; exactly 416 crystals deducted",
+      "Full page reload preserves Viking/Railgun and balance",
+      "Uninstalled Mammoth preview cancelled without changing saved Viking",
+      "Battle persistence independently verified by garage-roundtrip.json: 3 actual scene returns with Viking/Railgun"
+    ],
+    "roundtrips": 3,
+    "runtimeErrors": 0,
+    "testProfile": ".qa/chrome-equipment (isolated; user browser saves unchanged)",
+    "screenshots": [
+      ".qa/equipment-installed.png",
+      ".qa/equipment-reloaded.png",
+      ".qa/equipment-battle.png"
+    ],
+    "limits": [
+      "Gameplay visuals remain the base project prefabs",
+      "Mobile layout not tested"
+    ]
+  },
+  "garageCompleteCheck": {
+    "status": "PASS",
+    "date": "2026-11-21",
+    "buildLog": ".qa/unity-garage-complete-final.log",
+    "nativeCatalog": {
+      "hulls": 7,
+      "turrets": 5
+    },
+    "totalImportedParts": 13,
+    "triangles": 60327,
+    "paintOptions": 5,
+    "checks": [
+      "Every catalog hull and turret uses detailed native geometry (7 + 5); screenshot each",
+      "All 5 paint swatches and tank previews",
+      "Paint card opens separate catalog; factory paint can be installed",
+      "Cancel purchase preserves balance and factory paint",
+      "Three paint purchases cost exactly 300 crystals and immediately equip",
+      "Purchased paint and balance survive full page reload",
+      "Factory paint persists as no skin, without falling back to Forest",
+      "Cancelling paint preview restores equipped paint",
+      "Three actual gameplay roundtrips and final reload preserve factory paint and balance",
+      "Every new hull/turret and paint screenshot visually reviewed; Titan mount restored from original prefab",
+      "Structural validation: original references unchanged, geometry indices valid and all asset GUIDs unique"
+    ],
+    "roundtrips": 3,
+    "errors": 0,
+    "observedWarning": "One earlier Emscripten FS.syncfs overlap warning; subsequent roundtrip run had no warnings and final persisted data was verified",
+    "testProfile": ".qa/chrome-garage-finish (isolated)",
+    "screenshots": [
+      ".qa/finish-final-hangar.png",
+      ".qa/finish-hull-Titan.png",
+      ".qa/finish-paint-installed.png"
+    ],
+    "limits": [
+      "Detailed geometry is currently used in the garage; gameplay prefabs remain unchanged",
+      "DXT5 compression tested on desktop Chrome; mobile not tested",
+      "Hangar and material shader are adapted, not original scenes/shaders"
+    ]
+  },
+  "hangarRefinementCheck": {
+    "status": "PASS",
+    "date": "2026-11-21",
+    "buildLog": ".qa/unity-hangar-refine.log",
+    "buildErrors": 0,
+    "buildWarnings": 14,
+    "warningDetail": "12 pre-existing C# member hiding warnings and 2 pre-existing shader warnings",
+    "changes": [
+      "Compact main menu: footer 200 to 90 reference pixels; mission moved beside launch; thinner header",
+      "Alternating perforated, ribbed and removable brushed track plates",
+      "Lower service manipulators, closer mounting positions and dedicated work lights",
+      "More neutral tank light, softer red maintenance wash"
+    ],
+    "checks": [
+      "All three compact equipment shortcuts open their correct catalog",
+      "Visual review of main menu at 1422x808 and 1280x720",
+      "Equipment catalog and controls dialog visually reviewed",
+      "Three actual garage/battle/garage roundtrips"
+    ],
+    "runtimeErrors": 0,
+    "syncWarnings": 2,
+    "syncWarningDetail": "Known Emscripten overlapping FS.syncfs warning; no new saving logic changes in this update",
+    "screenshots": [
+      ".qa/hangar-refined.png",
+      ".qa/hangar-refined-1280.png",
+      ".qa/hangar-refined-catalog.png"
+    ],
+    "reports": [
+      ".qa/hangar-layout-check.json",
+      ".qa/hangar-refine-roundtrip.json"
+    ],
+    "limits": [
+      "Desktop Chrome only; mobile not tested",
+      "Detailed models still garage-only; gameplay prefabs unchanged"
+    ]
+  },
+  "sandboxBattleCheck": {
+    "status": "PASS",
+    "date": "2026-11-21",
+    "buildLog": ".qa/unity-sandbox-final.log",
+    "build": {
+      "result": "Succeeded",
+      "output": "C:\\Users\\andrk\\OneDrive\\Desktop\\GAME\\TankiUnity\\Builds\\WebGL",
+      "errors": 0,
+      "warnings": 14,
+      "bytes": 185273664,
+      "seconds": 148.5820029
+    },
+    "navigation": {
+      "sources": 2036,
+      "candidates": 102,
+      "triangles": 9934,
+      "points": [
+        {
+          "x": -20,
+          "y": 3.195704698562622,
+          "z": -28
+        },
+        {
+          "x": -20,
+          "y": 3.1000022888183594,
+          "z": 3.9999990463256836
+        },
+        {
+          "x": -52,
+          "y": 0.23793549835681915,
+          "z": 3.9999990463256836
+        },
+        {
+          "x": 36,
+          "y": 0.2432197779417038,
+          "z": -44
+        }
+      ]
+    },
+    "checks": [
+      "Pause freezes mission time, damage and shields",
+      "Arrow keys move and turn the detailed tank on the original map",
+      "Restart resets the mission without awarding currency",
+      "Bots cause defeat; defeat grants no victory reward",
+      "Normal keyboard/mouse input playthrough wins against all three bots; no damage/health cheats",
+      "Victory awards exactly 150 once, even while result screen remains open",
+      "Retry after victory does not award a second payment",
+      "Browser reload preserves reward and equipped native tank / factory paint"
+    ],
+    "result": {
+      "state": "Victory",
+      "kills": 3,
+      "reward": 150,
+      "remaining": 277.603515625,
+      "yaw": 0.34853070974349976,
+      "player": {
+        "p": {
+          "x": -20,
+          "y": 3.195704698562622,
+          "z": -28
+        },
+        "screen": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "hp": 75.60002136230469,
+        "shield": 0,
+        "dead": false,
+        "visible": false
+      },
+      "bots": [
+        {
+          "p": {
+            "x": -20.42352867126465,
+            "y": 3.1000022888183594,
+            "z": -7.677131652832031
+          },
+          "screen": {
+            "x": 698.9376220703125,
+            "y": 541.4222412109375,
+            "z": 33.06033706665039
+          },
+          "hp": 0,
+          "shield": 0,
+          "dead": true,
+          "visible": false
+        },
+        {
+          "p": {
+            "x": -25.248050689697266,
+            "y": 3.1000022888183594,
+            "z": -7.939515590667725
+          },
+          "screen": {
+            "x": 591.6486206054688,
+            "y": 539.9718017578125,
+            "z": 32.79255676269531
+          },
+          "hp": 0,
+          "shield": 0,
+          "dead": true,
+          "visible": false
+        },
+        {
+          "p": {
+            "x": -7.916509628295898,
+            "y": 3.1000022888183594,
+            "z": -25.111709594726562
+          },
+          "screen": {
+            "x": 1224.452392578125,
+            "y": 376.17889404296875,
+            "z": 17.127010345458984
+          },
+          "hp": 0,
+          "shield": 0,
+          "dead": true,
+          "visible": false
+        }
+      ],
+      "path": []
+    },
+    "qaBalance": {
+      "before": 850,
+      "after": 1000
+    },
+    "runtimeErrors": 0,
+    "observedWarning": "One known Emscripten overlapping FS.syncfs warning in victory run; persisted reward independently verified after full page reload",
+    "testProfile": ".qa/chrome-garage-finish (isolated; user browser profile unchanged)",
+    "screenshots": [
+      ".qa/sandbox-briefing.png",
+      ".qa/sandbox-movement.png",
+      ".qa/sandbox-defeat.png",
+      ".qa/sandbox-result.png",
+      ".qa/sandbox-reward-garage.png"
+    ],
+    "reports": [
+      ".qa/sandbox-flow-check.json",
+      ".qa/sandbox-autoplay.json",
+      ".qa/sandbox-reward-check.json"
+    ],
+    "limits": [
+      "Single-player, no Unity multiplayer integration",
+      "Arcade navigation and weapon balance, not original Tanki X physics/weapon implementation",
+      "Desktop Chrome tested; mobile not tested",
+      "Default Wasp/Smoky victory playthrough; all weapon/loadout combinations not exhaustively played",
+      "Timeout path reviewed but five-minute timeout not waited out in browser"
+    ]
+  },
+  "garageMotionCheck": {
+    "status": "PASS",
+    "date": "2026-11-21",
+    "buildLog": ".qa/unity-garage-motion.log",
+    "build": {
+      "result": "Succeeded",
+      "output": "C:\\Users\\andrk\\OneDrive\\Desktop\\GAME\\TankiUnity\\Builds\\WebGL",
+      "errors": 0,
+      "warnings": 14,
+      "bytes": 185276646,
+      "seconds": 168.50555799999998
+    },
+    "changes": [
+      "Three rotating fan blade groups excluded from stationary architecture batching",
+      "Dedicated unlit light material for ring, floor and equipment fixtures",
+      "Slow blue accent intensity modulation; fixed main illumination"
+    ],
+    "screenshots": [
+      ".qa/garage-motion-a.png",
+      ".qa/garage-motion-b.png"
+    ],
+    "checks": [
+      "Visually compared frames separated by 2.4 seconds: blades change position",
+      "Fan region pixel differences with unchanged stationary tank region",
+      "Browser runtime errors: 0"
+    ],
+    "pixelDifference": {
+      "left_fan": 11.973121693121692,
+      "right_fan": 21.106407407407406,
+      "stationary_tank": 0
+    },
+    "scope": "Garage fans and lighting only; platform rotation unchanged"
+  },
+  "chassisCheck": {
+    "status": "PASS",
+    "date": "2026-11-21",
+    "buildLog": ".qa/unity-chassis.log",
+    "build": {
+      "result": "Succeeded",
+      "output": "C:\\Users\\andrk\\OneDrive\\Desktop\\GAME\\TankiUnity\\Builds\\WebGL",
+      "errors": 0,
+      "warnings": 14,
+      "bytes": 185332328,
+      "seconds": 157.3658806
+    },
+    "checks": [
+      "Acceleration ramps up; both belts move forward",
+      "Releasing throttle brings the tank to a stop",
+      "Turning in place drives left and right belts in opposite directions",
+      "Reverse gear moves backward",
+      "Mouse wheel adjusts third-person camera distance",
+      "Track motion freezes while paused",
+      "Normal keyboard/mouse playthrough reaches victory with three kills",
+      "Return from victory to Garage without runtime errors"
+    ],
+    "samples": {
+      "initial": {
+        "state": "Playing",
+        "kills": 0,
+        "reward": 0,
+        "remaining": 299.5965881347656,
+        "yaw": 0,
+        "driveSpeed": 0,
+        "leftTrack": 0,
+        "rightTrack": 0,
+        "pitch": 0,
+        "cameraDistance": 12.5,
+        "player": {
+          "p": {
+            "x": -20,
+            "y": 3.195704698562622,
+            "z": -28
+          },
+          "screen": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "hp": 150,
+          "shield": 300,
+          "dead": false,
+          "visible": false
+        },
+        "bots": [
+          {
+            "p": {
+              "x": -20.027841567993164,
+              "y": 3.1000022888183594,
+              "z": 3.232428550720215
+            },
+            "screen": {
+              "x": 710.5274047851562,
+              "y": 593.378173828125,
+              "z": 42.935997009277344
+            },
+            "hp": 140,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          },
+          {
+            "p": {
+              "x": -51.29189682006836,
+              "y": 0.24913354218006134,
+              "z": 3.702475070953369
+            },
+            "screen": {
+              "x": 198.88876342773438,
+              "y": 547.1905517578125,
+              "z": 44.53453826904297
+            },
+            "hp": 165,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          },
+          {
+            "p": {
+              "x": 35.2441520690918,
+              "y": 0.24678950011730194,
+              "z": -43.863529205322266
+            },
+            "screen": {
+              "x": 35450.14453125,
+              "y": -6369.798828125,
+              "z": 1.1590375900268555
+            },
+            "hp": 190,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          }
+        ],
+        "path": [
+          {
+            "x": -20,
+            "y": 3.195704698562622,
+            "z": -28
+          },
+          {
+            "x": -20.700000762939453,
+            "y": 3.1000022888183594,
+            "z": -15.299999237060547
+          },
+          {
+            "x": -20.027841567993164,
+            "y": 3.1000022888183594,
+            "z": 3.232428550720215
+          }
+        ]
+      },
+      "forward": {
+        "state": "Playing",
+        "kills": 0,
+        "reward": 0,
+        "remaining": 297.5791931152344,
+        "yaw": 0,
+        "driveSpeed": 5.674982070922852,
+        "leftTrack": 4.075550079345703,
+        "rightTrack": 4.075550079345703,
+        "pitch": -0.8489990234375,
+        "cameraDistance": 12.5,
+        "player": {
+          "p": {
+            "x": -20,
+            "y": 3.3286125659942627,
+            "z": -23.924449920654297
+          },
+          "screen": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "hp": 150,
+          "shield": 300,
+          "dead": false,
+          "visible": false
+        },
+        "bots": [
+          {
+            "p": {
+              "x": -20.38796043395996,
+              "y": 3.1761138439178467,
+              "z": -6.696547985076904
+            },
+            "screen": {
+              "x": 702.1146240234375,
+              "y": 524.342529296875,
+              "z": 31.823036193847656
+            },
+            "hp": 140,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          },
+          {
+            "p": {
+              "x": -40.57708740234375,
+              "y": 0.10000228881835938,
+              "z": -0.7995473146438599
+            },
+            "screen": {
+              "x": 320.9767761230469,
+              "y": 493.39764404296875,
+              "z": 38.45233917236328
+            },
+            "hp": 165,
+            "shield": 0,
+            "dead": false,
+            "visible": false
+          },
+          {
+            "p": {
+              "x": 23.01506805419922,
+              "y": 0.2806771397590637,
+              "z": -41.65549087524414
+            },
+            "screen": {
+              "x": 42595.4921875,
+              "y": -10327.1181640625,
+              "z": 0.7485072612762451
+            },
+            "hp": 190,
+            "shield": 0,
+            "dead": false,
+            "visible": false
+          }
+        ],
+        "path": [
+          {
+            "x": -20,
+            "y": 3.3286125659942627,
+            "z": -23.924449920654297
+          },
+          {
+            "x": -20.700000762939453,
+            "y": 3.1000022888183594,
+            "z": -15.299999237060547
+          },
+          {
+            "x": -20.38796043395996,
+            "y": 3.1761138439178467,
+            "z": -6.696547985076904
+          }
+        ]
+      },
+      "coast": {
+        "state": "Playing",
+        "kills": 0,
+        "reward": 0,
+        "remaining": 295.5491943359375,
+        "yaw": 0,
+        "driveSpeed": 0.000012198636795801576,
+        "leftTrack": 8.370927810668945,
+        "rightTrack": 8.370927810668945,
+        "pitch": 0.004363751970231533,
+        "cameraDistance": 12.5,
+        "player": {
+          "p": {
+            "x": -20,
+            "y": 3.1052684783935547,
+            "z": -19.629072189331055
+          },
+          "screen": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "hp": 150,
+          "shield": 268.5,
+          "dead": false,
+          "visible": false
+        },
+        "bots": [
+          {
+            "p": {
+              "x": -20.390230178833008,
+              "y": 3.170172929763794,
+              "z": -6.759133815765381
+            },
+            "screen": {
+              "x": 700.1137084960938,
+              "y": 509.096923828125,
+              "z": 26.12581443786621
+            },
+            "hp": 140,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          },
+          {
+            "p": {
+              "x": -29.977094650268555,
+              "y": 1.8795372247695923,
+              "z": -5.242123126983643
+            },
+            "screen": {
+              "x": 451.6575622558594,
+              "y": 487.51373291015625,
+              "z": 28.038829803466797
+            },
+            "hp": 165,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          },
+          {
+            "p": {
+              "x": 10.429946899414062,
+              "y": 0.18188051879405975,
+              "z": -39.38318634033203
+            },
+            "screen": {
+              "x": -8534.6884765625,
+              "y": 4154.841796875,
+              "z": -2.398784637451172
+            },
+            "hp": 190,
+            "shield": 0,
+            "dead": false,
+            "visible": false
+          }
+        ],
+        "path": [
+          {
+            "x": -20,
+            "y": 3.1052684783935547,
+            "z": -19.629072189331055
+          },
+          {
+            "x": -20.400001525878906,
+            "y": 3.1000022888183594,
+            "z": -18.60000228881836
+          },
+          {
+            "x": -20.700000762939453,
+            "y": 3.1000022888183594,
+            "z": -15.299999237060547
+          },
+          {
+            "x": -20.390230178833008,
+            "y": 3.170172929763794,
+            "z": -6.759133815765381
+          }
+        ]
+      },
+      "turn": {
+        "state": "Playing",
+        "kills": 0,
+        "reward": 0,
+        "remaining": 293.5196838378906,
+        "yaw": 52.66644287109375,
+        "driveSpeed": 3.415674653483951e-16,
+        "leftTrack": 9.51993179321289,
+        "rightTrack": 7.221924304962158,
+        "pitch": 3.0683426910371736e-9,
+        "cameraDistance": 12.5,
+        "player": {
+          "p": {
+            "x": -20,
+            "y": 3.1052684783935547,
+            "z": -19.629072189331055
+          },
+          "screen": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "hp": 150,
+          "shield": 182.10000610351562,
+          "dead": false,
+          "visible": false
+        },
+        "bots": [
+          {
+            "p": {
+              "x": -20.390230178833008,
+              "y": 3.170172929763794,
+              "z": -6.759133815765381
+            },
+            "screen": {
+              "x": 354.70379638671875,
+              "y": 458.73736572265625,
+              "z": 21.307058334350586
+            },
+            "hp": 140,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          },
+          {
+            "p": {
+              "x": -28.41629409790039,
+              "y": 2.362011671066284,
+              "z": -5.853770732879639
+            },
+            "screen": {
+              "x": -4.014129638671875,
+              "y": 336.7613525390625,
+              "z": 16.36573600769043
+            },
+            "hp": 165,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          },
+          {
+            "p": {
+              "x": -1.8875477313995361,
+              "y": 0.10000228881835938,
+              "z": -36.439735412597656
+            },
+            "screen": {
+              "x": 1632.172607421875,
+              "y": 302.8355712890625,
+              "z": 19.284561157226562
+            },
+            "hp": 190,
+            "shield": 0,
+            "dead": false,
+            "visible": false
+          }
+        ],
+        "path": [
+          {
+            "x": -20,
+            "y": 3.1052684783935547,
+            "z": -19.629072189331055
+          },
+          {
+            "x": -20.400001525878906,
+            "y": 3.1000022888183594,
+            "z": -18.60000228881836
+          },
+          {
+            "x": -20.700000762939453,
+            "y": 3.1000022888183594,
+            "z": -15.299999237060547
+          },
+          {
+            "x": -20.390230178833008,
+            "y": 3.170172929763794,
+            "z": -6.759133815765381
+          }
+        ]
+      },
+      "reverse": {
+        "state": "Playing",
+        "kills": 0,
+        "reward": 0,
+        "remaining": 292.4939880371094,
+        "yaw": 52.66644287109375,
+        "driveSpeed": -3.7693517208099365,
+        "leftTrack": 7.608294486999512,
+        "rightTrack": 5.310290336608887,
+        "pitch": 0.9362733960151672,
+        "cameraDistance": 12.5,
+        "player": {
+          "p": {
+            "x": -21.519977569580078,
+            "y": 3.241307497024536,
+            "z": -20.788387298583984
+          },
+          "screen": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "hp": 150,
+          "shield": 172.20001220703125,
+          "dead": false,
+          "visible": false
+        },
+        "bots": [
+          {
+            "p": {
+              "x": -20.390230178833008,
+              "y": 3.170172929763794,
+              "z": -6.759133815765381
+            },
+            "screen": {
+              "x": 365.0024108886719,
+              "y": 475.6114807128906,
+              "z": 22.051908493041992
+            },
+            "hp": 140,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          },
+          {
+            "p": {
+              "x": -28.41629409790039,
+              "y": 2.362011671066284,
+              "z": -5.853770732879639
+            },
+            "screen": {
+              "x": 26.892847061157227,
+              "y": 360.19622802734375,
+              "z": 17.106666564941406
+            },
+            "hp": 165,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          },
+          {
+            "p": {
+              "x": -4.727889537811279,
+              "y": 1.246624231338501,
+              "z": -31.333444595336914
+            },
+            "screen": {
+              "x": 1366.7266845703125,
+              "y": 382.3456726074219,
+              "z": 20.639266967773438
+            },
+            "hp": 190,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          }
+        ],
+        "path": [
+          {
+            "x": -21.519977569580078,
+            "y": 3.241307497024536,
+            "z": -20.788387298583984
+          },
+          {
+            "x": -20.390230178833008,
+            "y": 3.170172929763794,
+            "z": -6.759133815765381
+          }
+        ]
+      },
+      "zoom": {
+        "state": "Playing",
+        "kills": 0,
+        "reward": 0,
+        "remaining": 291.493896484375,
+        "yaw": 52.66644287109375,
+        "driveSpeed": -3.369839906692505,
+        "leftTrack": 4.039307117462158,
+        "rightTrack": 1.7413033246994019,
+        "pitch": -1.0477294921875,
+        "cameraDistance": 11.800000190734863,
+        "player": {
+          "p": {
+            "x": -24.357744216918945,
+            "y": 3.353726863861084,
+            "z": -22.952816009521484
+          },
+          "screen": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "hp": 150,
+          "shield": 162.30001831054688,
+          "dead": false,
+          "visible": false
+        },
+        "bots": [
+          {
+            "p": {
+              "x": -20.390230178833008,
+              "y": 3.170172929763794,
+              "z": -6.759133815765381
+            },
+            "screen": {
+              "x": 403.9660339355469,
+              "y": 510.79290771484375,
+              "z": 24.8529109954834
+            },
+            "hp": 140,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          },
+          {
+            "p": {
+              "x": -28.41629409790039,
+              "y": 2.362011671066284,
+              "z": -5.853770732879639
+            },
+            "screen": {
+              "x": 124.023681640625,
+              "y": 418.59613037109375,
+              "z": 19.937679290771484
+            },
+            "hp": 165,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          },
+          {
+            "p": {
+              "x": -6.7973785400390625,
+              "y": 3.0682129859924316,
+              "z": -26.465211868286133
+            },
+            "screen": {
+              "x": 1121.5244140625,
+              "y": 497.3614807128906,
+              "z": 23.865310668945312
+            },
+            "hp": 190,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          }
+        ],
+        "path": [
+          {
+            "x": -24.357744216918945,
+            "y": 3.353726863861084,
+            "z": -22.952816009521484
+          },
+          {
+            "x": -20.390230178833008,
+            "y": 3.170172929763794,
+            "z": -6.759133815765381
+          }
+        ]
+      },
+      "paused": {
+        "state": "Paused",
+        "kills": 0,
+        "reward": 0,
+        "remaining": 290.644287109375,
+        "yaw": 52.66644287109375,
+        "driveSpeed": 0,
+        "leftTrack": 3.67095685005188,
+        "rightTrack": 1.3729530572891235,
+        "pitch": -0.015869140625,
+        "cameraDistance": 11.800000190734863,
+        "player": {
+          "p": {
+            "x": -24.650625228881836,
+            "y": 3.337629795074463,
+            "z": -23.176204681396484
+          },
+          "screen": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "hp": 150,
+          "shield": 130.80001831054688,
+          "dead": false,
+          "visible": false
+        },
+        "bots": [
+          {
+            "p": {
+              "x": -20.390230178833008,
+              "y": 3.170172929763794,
+              "z": -6.759133815765381
+            },
+            "screen": {
+              "x": 416.0431823730469,
+              "y": 508.608154296875,
+              "z": 25.87070083618164
+            },
+            "hp": 140,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          },
+          {
+            "p": {
+              "x": -28.41629409790039,
+              "y": 2.362011671066284,
+              "z": -5.853770732879639
+            },
+            "screen": {
+              "x": 150.3032989501953,
+              "y": 424.9762268066406,
+              "z": 20.8721923828125
+            },
+            "hp": 165,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          },
+          {
+            "p": {
+              "x": -6.855837821960449,
+              "y": 3.0601093769073486,
+              "z": -26.339357376098633
+            },
+            "screen": {
+              "x": 1100.5152587890625,
+              "y": 496.4854431152344,
+              "z": 24.898822784423828
+            },
+            "hp": 190,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          }
+        ],
+        "path": [
+          {
+            "x": -24.650625228881836,
+            "y": 3.337629795074463,
+            "z": -23.176204681396484
+          },
+          {
+            "x": -20.390230178833008,
+            "y": 3.170172929763794,
+            "z": -6.759133815765381
+          }
+        ]
+      },
+      "frozen": {
+        "state": "Paused",
+        "kills": 0,
+        "reward": 0,
+        "remaining": 290.644287109375,
+        "yaw": 52.66644287109375,
+        "driveSpeed": 0,
+        "leftTrack": 3.67095685005188,
+        "rightTrack": 1.3729530572891235,
+        "pitch": -0.015869140625,
+        "cameraDistance": 11.800000190734863,
+        "player": {
+          "p": {
+            "x": -24.650625228881836,
+            "y": 3.337629795074463,
+            "z": -23.176204681396484
+          },
+          "screen": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "hp": 150,
+          "shield": 130.80001831054688,
+          "dead": false,
+          "visible": false
+        },
+        "bots": [
+          {
+            "p": {
+              "x": -20.390230178833008,
+              "y": 3.170172929763794,
+              "z": -6.759133815765381
+            },
+            "screen": {
+              "x": 416.0431823730469,
+              "y": 508.608154296875,
+              "z": 25.87070083618164
+            },
+            "hp": 140,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          },
+          {
+            "p": {
+              "x": -28.41629409790039,
+              "y": 2.362011671066284,
+              "z": -5.853770732879639
+            },
+            "screen": {
+              "x": 150.3032989501953,
+              "y": 424.9762268066406,
+              "z": 20.8721923828125
+            },
+            "hp": 165,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          },
+          {
+            "p": {
+              "x": -6.855837821960449,
+              "y": 3.0601093769073486,
+              "z": -26.339357376098633
+            },
+            "screen": {
+              "x": 1100.5152587890625,
+              "y": 496.4854431152344,
+              "z": 24.898822784423828
+            },
+            "hp": 190,
+            "shield": 0,
+            "dead": false,
+            "visible": true
+          }
+        ],
+        "path": [
+          {
+            "x": -24.650625228881836,
+            "y": 3.337629795074463,
+            "z": -23.176204681396484
+          },
+          {
+            "x": -20.390230178833008,
+            "y": 3.170172929763794,
+            "z": -6.759133815765381
+          }
+        ]
+      }
+    },
+    "battleResult": {
+      "state": "Victory",
+      "kills": 3,
+      "reward": 150,
+      "remaining": 273.2306213378906,
+      "yaw": 353.64483642578125,
+      "driveSpeed": 0,
+      "leftTrack": 31.861356735229492,
+      "rightTrack": 0.1386502981185913,
+      "pitch": 0,
+      "cameraDistance": 12.5,
+      "player": {
+        "p": {
+          "x": -20,
+          "y": 3.195704698562622,
+          "z": -28
+        },
+        "screen": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "hp": 26.10001564025879,
+        "shield": 0,
+        "dead": false,
+        "visible": false
+      },
+      "bots": [
+        {
+          "p": {
+            "x": -20.421175003051758,
+            "y": 3.1000022888183594,
+            "z": -7.6122517585754395
+          },
+          "screen": {
+            "x": 751.6288452148438,
+            "y": 551.5098266601562,
+            "z": 32.97473907470703
+          },
+          "hp": 0,
+          "shield": 0,
+          "dead": true,
+          "visible": false
+        },
+        {
+          "p": {
+            "x": -25.24379539489746,
+            "y": 3.1000022888183594,
+            "z": -7.993205547332764
+          },
+          "screen": {
+            "x": 645.0413818359375,
+            "y": 552.2810668945312,
+            "z": 33.11628341674805
+          },
+          "hp": 0,
+          "shield": 0,
+          "dead": true,
+          "visible": false
+        },
+        {
+          "p": {
+            "x": -8.01533317565918,
+            "y": 3.1000022888183594,
+            "z": -25.074853897094727
+          },
+          "screen": {
+            "x": 1271.9752197265625,
+            "y": 357.6113586425781,
+            "z": 15.895805358886719
+          },
+          "hp": 0,
+          "shield": 0,
+          "dead": true,
+          "visible": false
+        }
+      ],
+      "path": []
+    },
+    "errors": [],
+    "screenshots": [
+      ".qa/chassis-driving.png",
+      ".qa/chassis-paused.png",
+      ".qa/chassis-return-garage.png"
+    ],
+    "scope": "Sandbox arcade driving, native track submesh animation, visual four-point ground alignment and collision-aware follow camera",
+    "limits": [
+      "Navigation remains NavMesh constrained, not a rigidbody suspension simulation",
+      "Belt material is procedural; original track geometry retained",
+      "Desktop Chrome tested; not exhaustive slope, corner or hardware coverage"
+    ]
+  },
+  "operationsUpdate": {
+    "status": "PARTIAL",
+    "build": {
+      "result": "Succeeded",
+      "output": "C:\\Users\\andrk\\OneDrive\\Desktop\\GAME\\TankiUnity\\Builds\\WebGL",
+      "errors": 0,
+      "warnings": 14,
+      "bytes": 185423531,
+      "seconds": 228.7634158
+    },
+    "waves": {
+      "state": "Victory",
+      "kills": 9,
+      "reward": 280,
+      "wave": 3,
+      "mission": 1,
+      "difficulty": 0,
+      "hold": 0,
+      "remaining": 176.16000366210938,
+      "yaw": 285.1154479980469,
+      "driveSpeed": 0,
+      "leftTrack": 14.074225425720215,
+      "rightTrack": 17.925750732421875,
+      "pitch": 0,
+      "cameraDistance": 12.5,
+      "player": {
+        "p": {
+          "x": -20,
+          "y": 3.195704698562622,
+          "z": -28
+        },
+        "screen": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "hp": 150,
+        "shield": 36.299835205078125,
+        "dead": false,
+        "visible": false,
+        "team": 0
+      },
+      "bots": [
+        {
+          "p": {
+            "x": -30,
+            "y": 0.24624444544315338,
+            "z": -45.32050704956055
+          },
+          "screen": {
+            "x": 17.39026641845703,
+            "y": 326.6866455078125,
+            "z": 20.310531616210938
+          },
+          "hp": 0,
+          "shield": 0,
+          "dead": true,
+          "visible": false,
+          "team": 1
+        },
+        {
+          "p": {
+            "x": -54.20017623901367,
+            "y": 0.19132429361343384,
+            "z": -15.954899787902832
+          },
+          "screen": {
+            "x": 751.6265258789062,
+            "y": 561.7716674804688,
+            "z": 48.62122344970703
+          },
+          "hp": 0,
+          "shield": 0,
+          "dead": true,
+          "visible": false,
+          "team": 1
+        },
+        {
+          "p": {
+            "x": -11.252994537353516,
+            "y": 3.144829511642456,
+            "z": -25.676776885986328
+          },
+          "screen": {
+            "x": 1163.4010009765625,
+            "y": -79.642333984375,
+            "z": 7.287913799285889
+          },
+          "hp": 0,
+          "shield": 0,
+          "dead": true,
+          "visible": false,
+          "team": 1
+        }
+      ],
+      "path": []
+    },
+    "save": {
+      "status": "PASS",
+      "before": 1580,
+      "after": 1280,
+      "hullLevel": 1,
+      "turretLevel": 1,
+      "battleHP": 162
+    },
+    "server": {
+      "checks": [
+        "rooms isolated",
+        "forged position, health and damage ignored",
+        "server hits and cooldown",
+        "respawn after death",
+        "wall blocks authoritative shot",
+        "bounded acceleration and speed",
+        "malformed input isolated and peer removed"
+      ],
+      "status": "PASS"
+    },
+    "browserNetwork": {
+      "status": "PASS",
+      "browsers": [
+        "Chrome",
+        "Edge"
+      ],
+      "players": 2,
+      "start": {
+        "id": "8b6c9176d87d",
+        "hull": "Wasp",
+        "gun": "Smoky",
+        "x": -20,
+        "y": 3.1000022888183594,
+        "z": -28,
+        "yaw": 0,
+        "aim": -1.4591554403305054,
+        "hp": 200,
+        "kills": 0,
+        "deaths": 0,
+        "respawn": 0
+      },
+      "end": {
+        "id": "8b6c9176d87d",
+        "hull": "Wasp",
+        "gun": "Smoky",
+        "x": -20,
+        "y": 3.1000022888183594,
+        "z": -19.75,
+        "yaw": 0,
+        "aim": -0.044951003044843674,
+        "hp": 200,
+        "kills": 0,
+        "deaths": 0,
+        "respawn": 0
+      },
+      "remote": {
+        "id": "8b6c9176d87d",
+        "hull": "Wasp",
+        "gun": "Smoky",
+        "x": -20,
+        "y": 3.1000022888183594,
+        "z": -19.75,
+        "yaw": 0,
+        "aim": -0.044951003044843674,
+        "hp": 200,
+        "kills": 0,
+        "deaths": 0,
+        "respawn": 0
+      },
+      "shots": 3,
+      "errors": []
+    },
+    "matchEnd": {
+      "finished": true,
+      "remaining": 0,
+      "players": [
+        {
+          "id": "8b6c9176d87d",
+          "hull": "Wasp",
+          "gun": "Smoky",
+          "x": -20,
+          "y": 3.1000022888183594,
+          "z": -19.75,
+          "yaw": 0,
+          "aim": -0.04496973380446434,
+          "hp": 200,
+          "kills": 0,
+          "deaths": 0,
+          "respawn": 0
+        }
+      ]
+    },
+    "geometry": {
+      "probes": 144,
+      "maxError": 0.000025519508379368006,
+      "spawns": 64
+    },
+    "compression": [
+      {
+        "name": "WebGL.data",
+        "original": 146995483,
+        "gzip": 127052955
+      },
+      {
+        "name": "WebGL.framework.js",
+        "original": 534234,
+        "gzip": 99709
+      },
+      {
+        "name": "WebGL.loader.js",
+        "original": 41914,
+        "gzip": 11422
+      },
+      {
+        "name": "WebGL.wasm",
+        "original": 37849492,
+        "gzip": 10998210
+      }
+    ],
+    "limits": [
+      "Defence autoplay lost at 69 seconds of capture; balance still under review",
+      "35 combinations validated for assets and rules, not full playthroughs",
+      "No new maps or multi-point capture mode",
+      "No weak-device, Firefox/Safari, WAN latency or long stress verification",
+      "Synthesized weapon audio, not recorded original sounds",
+      "Local guest multiplayer only; no accounts or persistence of network results"
+    ]
+  },
+  "sandboxPolish": {
+    "date": "2026-11-21",
+    "status": "PASS",
+    "scope": "Offline Sandbox clear mission, Wasp / Smoky, normal difficulty, Chrome desktop headless",
+    "build": {
+      "result": "Succeeded",
+      "output": "C:\\Users\\andrk\\OneDrive\\Desktop\\GAME\\TankiUnity\\Builds\\WebGL",
+      "errors": 0,
+      "warnings": 2,
+      "bytes": 185428447,
+      "seconds": 45.407992
+    },
+    "cameraWallProbes": 11,
+    "idleCameraDrift": 0,
+    "chassisChecks": [
+      "Acceleration ramps up; both belts move forward",
+      "Releasing throttle brings the tank to a stop",
+      "Turning in place drives left and right belts in opposite directions",
+      "Reverse gear moves backward",
+      "Mouse wheel adjusts third-person camera distance",
+      "Track motion freezes while paused"
+    ],
+    "terrain": {
+      "cameraClear": true,
+      "obstructedSamples": 1,
+      "heightRange": 0.2689187526702881
+    },
+    "battle": {
+      "result": "Victory",
+      "kills": 3,
+      "shots": 17,
+      "hits": 11,
+      "reward": 150,
+      "health": 106.20001220703125,
+      "savedBalance": 300
+    },
+    "checks": [
+      "Camera collider clearance across recorded movement and combat samples",
+      "Finite suspension pose",
+      "Normal difficulty victory: three enemies",
+      "Hits and shots recorded",
+      "Reward does not repeat on results or retry",
+      "Return to garage and persisted balance after reload"
+    ],
+    "warnings": [
+      "Unity WebGL emitted overlapping FS.syncfs warnings; balance survived retry, garage return and reload."
+    ],
+    "limits": [
+      "Arcade NavMesh motion, not Rigidbody suspension",
+      "Steep ramps, all loadouts and all browsers have not been exhaustively tested",
+      "Synthesized weapon audio remains",
+      "Network movement was not changed or revalidated in this pass"
+    ],
+    "evidence": [
+      ".qa/unity-sandbox-polish-final.log",
+      ".qa/camera-idle-check.json",
+      ".qa/chassis-check.json",
+      ".qa/sandbox-terrain-check.json",
+      ".qa/sandbox-polish-check.json",
+      ".qa/sandbox-polish-defeat.json"
+    ]
+  },
+  "combatAudioUpdate": {
+    "date": "2026-11-21",
+    "status": "PASS",
+    "scope": "Offline Sandbox, Chrome desktop headless",
+    "build": {
+      "result": "Succeeded",
+      "output": "C:\\Users\\andrk\\OneDrive\\Desktop\\GAME\\TankiUnity\\Builds\\WebGL",
+      "errors": 0,
+      "warnings": 12,
+      "bytes": 185521466,
+      "seconds": 274.2869344
+    },
+    "editorCases": 16,
+    "audio": {
+      "status": "PASS",
+      "peakRms": 0.010075261441598257,
+      "pausedRms": 0,
+      "idlePitch": 0.7000002264976501,
+      "movingPitch": 1.0119081735610962,
+      "checks": [
+        "Nonzero browser audio output",
+        "Engine pitch increases with speed",
+        "Pause silences playback",
+        "Resume restarts playback"
+      ],
+      "errors": []
+    },
+    "weapons": [
+      {
+        "gun": "Smoky",
+        "shots": 5,
+        "hits": 0,
+        "enginePlaying": true
+      },
+      {
+        "gun": "Firebird",
+        "shots": 30,
+        "hits": 0,
+        "enginePlaying": true
+      },
+      {
+        "gun": "Twins",
+        "shots": 11,
+        "hits": 0,
+        "enginePlaying": true
+      },
+      {
+        "gun": "Railgun",
+        "shots": 2,
+        "hits": 0,
+        "enginePlaying": true
+      },
+      {
+        "gun": "M65 Vulcan",
+        "shots": 32,
+        "hits": 0,
+        "enginePlaying": true
+      }
+    ],
+    "chassis": [
+      "Acceleration ramps up; both belts move forward",
+      "Releasing throttle brings the tank to a stop",
+      "Turning in place drives left and right belts in opposite directions",
+      "Reverse gear moves backward",
+      "Mouse wheel adjusts third-person camera distance",
+      "Track motion freezes while paused"
+    ],
+    "battle": {
+      "result": "Victory",
+      "kills": 3,
+      "reward": 150,
+      "shots": 18,
+      "hits": 11
+    },
+    "changes": [
+      "Oriented hull contacts weighted by arcade mass",
+      "Mass-scaled steering and impact displacement constrained to NavMesh",
+      "Twins swept plasma projectiles at 55 m/s",
+      "Railgun 0.65-second charge",
+      "Firebird cone with range falloff and occlusion",
+      "10 existing sound files linked; procedural track loop",
+      "Engine pitch follows speed; pause stops sounds without WebGL resume errors",
+      "Bots keep targets, score path length, avoid occupied destinations and attempt stuck recovery"
+    ],
+    "limits": [
+      "Network server still uses previous hitscan and movement rules",
+      "No exhaustive steep-slope or all-35-loadout gameplay coverage",
+      "Stuck recovery not proven for every map choke point",
+      "Audio verified by browser signal analysis, not a listening test on physical speakers"
+    ],
+    "audioRuntimeFix": "pack-webgl.cjs corrects default loop duration in Unity 2021 WebAudio; check-webgl-audio-loop.cjs passed",
+    "evidence": [
+      ".qa/unity-combat-audio-verified.log",
+      ".qa/battle-audio-check.json",
+      ".qa/weapon-smoke-check.json",
+      ".qa/chassis-check.json",
+      ".qa/sandbox-polish-check.json",
+      ".qa/audio-invalid-starts.json"
+    ]
+  },
+  "roadmap20261121": {
+    "status": "PARTIAL",
+    "build": {
+      "result": "Succeeded",
+      "output": "C:\\Users\\andrk\\OneDrive\\Desktop\\GAME\\TankiUnity\\Builds\\WebGL",
+      "errors": 0,
+      "warnings": 14,
+      "bytes": 185550075,
+      "seconds": 177.94163749999998
+    },
+    "editorCombatChecks": 30,
+    "editorCameraChecks": 11,
+    "changes": [
+      "Four persistent sound controls in garage and pause",
+      "All support triangles averaged; slope grip and mass acceleration",
+      "Common player hull armor/shield/speed table for battle and garage",
+      "Firebird close-range damage increased from 7 to 12 per pulse",
+      "Difficulty-dependent route decisions, aim error and veteran plasma lead",
+      "Defence ally guards base and enemies approach objective"
+    ],
+    "garage": {
+      "status": "PASS",
+      "scope": "35 actual garage previews, not 35 full battles",
+      "rows": [
+        "GARAGE_PREVIEW: Wasp / Smoky; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Wasp / Firebird; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Wasp / Twins; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Wasp / Railgun; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Wasp / M65 Vulcan; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Hunter / Smoky; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Hunter / Firebird; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Hunter / Twins; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Hunter / Railgun; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Hunter / M65 Vulcan; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Titan / Smoky; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Titan / Firebird; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Titan / Twins; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Titan / Railgun; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Titan / M65 Vulcan; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Dictator / Smoky; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Dictator / Firebird; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Dictator / Twins; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Dictator / Railgun; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Dictator / M65 Vulcan; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Hornet / Smoky; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Hornet / Firebird; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Hornet / Twins; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Hornet / Railgun; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Hornet / M65 Vulcan; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Viking / Smoky; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Viking / Firebird; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Viking / Twins; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Viking / Railgun; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Viking / M65 Vulcan; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Mammoth / Smoky; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Mammoth / Firebird; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Mammoth / Twins; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Mammoth / Railgun; detailed=True; renderers=2; paint=Forest\n",
+        "GARAGE_PREVIEW: Mammoth / M65 Vulcan; detailed=True; renderers=2; paint=Forest\n"
+      ],
+      "errors": []
+    },
+    "soundSettings": {
+      "status": "PASS",
+      "records": [
+        {
+          "key": "Battle.Audio.Engine",
+          "bytes": [
+            253,
+            243,
+            106,
+            196,
+            62,
+            19,
+            66,
+            97
+          ]
+        },
+        {
+          "key": "Battle.Audio.Tracks",
+          "bytes": [
+            253,
+            100,
+            35,
+            146,
+            62,
+            20,
+            66,
+            97
+          ]
+        },
+        {
+          "key": "Battle.Audio.Weapons",
+          "bytes": [
+            253,
+            142,
+            95,
+            248,
+            62,
+            19,
+            71,
+            97
+          ]
+        }
+      ],
+      "errors": []
+    },
+    "edgeAudio": {
+      "status": "PASS",
+      "peakRms": 0.010230420468085408,
+      "pausedRms": 0,
+      "idlePitch": 0.7000002861022949,
+      "movingPitch": 0.808007001876831,
+      "checks": [
+        "Nonzero browser audio output",
+        "Engine pitch increases with speed",
+        "Pause silences playback",
+        "Resume restarts playback"
+      ],
+      "errors": []
+    },
+    "edgeMovement": [
+      "Acceleration ramps up; both belts move forward",
+      "Releasing throttle brings the tank to a stop",
+      "Turning in place drives left and right belts in opposite directions",
+      "Reverse gear moves backward",
+      "Mouse wheel adjusts third-person camera distance",
+      "Track motion freezes while paused"
+    ],
+    "stationaryCamera": {
+      "status": "PASS",
+      "scope": "Stationary briefing, no hits or tank displacement",
+      "drift": 0,
+      "samples": [
+        {
+          "state": "Briefing",
+          "kills": 0,
+          "reward": 0,
+          "wave": 1,
+          "mission": 0,
+          "difficulty": 1,
+          "shots": 0,
+          "hits": 0,
+          "hold": 0,
+          "remaining": 300,
+          "yaw": 345.9637451171875,
+          "driveSpeed": 0,
+          "leftTrack": 0,
+          "rightTrack": 0,
+          "pitch": 0,
+          "cameraDistance": 12.5,
+          "cameraBoom": 14.813929557800293,
+          "enginePitch": 1,
+          "charge": 0,
+          "cameraObstructed": false,
+          "cameraClear": true,
+          "enginePlaying": false,
+          "cameraPosition": {
+            "x": -8.968303680419922,
+            "y": 11.998577117919922,
+            "z": -40.12678146362305
+          },
+          "player": {
+            "p": {
+              "x": -12,
+              "y": 3.2485768795013428,
+              "z": -28
+            },
+            "screen": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "hp": 150,
+            "shield": 300,
+            "dead": false,
+            "visible": false,
+            "team": 0,
+            "tactic": ""
+          },
+          "bots": [
+            {
+              "p": {
+                "x": -20,
+                "y": 3.1000022888183594,
+                "z": 3.9999990463256836
+              },
+              "screen": {
+                "x": 711,
+                "y": 597.46826171875,
+                "z": 44.55575942993164
+              },
+              "hp": 140,
+              "shield": 0,
+              "dead": false,
+              "visible": false,
+              "team": 1,
+              "tactic": "Approach"
+            },
+            {
+              "p": {
+                "x": -52,
+                "y": 0.23793549835681915,
+                "z": 3.9999990463256836
+              },
+              "screen": {
+                "x": 282.53369140625,
+                "y": 575.170654296875,
+                "z": 52.80780029296875
+              },
+              "hp": 165,
+              "shield": 0,
+              "dead": false,
+              "visible": true,
+              "team": 1,
+              "tactic": "Approach"
+            },
+            {
+              "p": {
+                "x": 36,
+                "y": 0.2432197779417038,
+                "z": -44
+              },
+              "screen": {
+                "x": -2699.22216796875,
+                "y": 1639.1737060546875,
+                "z": -9.122936248779297
+              },
+              "hp": 190,
+              "shield": 0,
+              "dead": false,
+              "visible": true,
+              "team": 1,
+              "tactic": "Approach"
+            }
+          ],
+          "path": [
+            {
+              "x": -12,
+              "y": 3.2485768795013428,
+              "z": -28
+            },
+            {
+              "x": -19.799999237060547,
+              "y": 3.1000022888183594,
+              "z": -19.799999237060547
+            },
+            {
+              "x": -20.400001525878906,
+              "y": 3.1000022888183594,
+              "z": -18.60000228881836
+            },
+            {
+              "x": -20.700000762939453,
+              "y": 3.1000022888183594,
+              "z": -15.299999237060547
+            },
+            {
+              "x": -20,
+              "y": 3.1000022888183594,
+              "z": 3.9999990463256836
+            }
+          ]
+        },
+        {
+          "state": "Briefing",
+          "kills": 0,
+          "reward": 0,
+          "wave": 1,
+          "mission": 0,
+          "difficulty": 1,
+          "shots": 0,
+          "hits": 0,
+          "hold": 0,
+          "remaining": 300,
+          "yaw": 345.9637451171875,
+          "driveSpeed": 0,
+          "leftTrack": 0,
+          "rightTrack": 0,
+          "pitch": 0,
+          "cameraDistance": 12.5,
+          "cameraBoom": 14.813929557800293,
+          "enginePitch": 1,
+          "charge": 0,
+          "cameraObstructed": false,
+          "cameraClear": true,
+          "enginePlaying": false,
+          "cameraPosition": {
+            "x": -8.968303680419922,
+            "y": 11.998577117919922,
+            "z": -40.12678146362305
+          },
+          "player": {
+            "p": {
+              "x": -12,
+              "y": 3.2485768795013428,
+              "z": -28
+            },
+            "screen": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "hp": 150,
+            "shield": 300,
+            "dead": false,
+            "visible": false,
+            "team": 0,
+            "tactic": ""
+          },
+          "bots": [
+            {
+              "p": {
+                "x": -20,
+                "y": 3.1000022888183594,
+                "z": 3.9999990463256836
+              },
+              "screen": {
+                "x": 711,
+                "y": 597.46826171875,
+                "z": 44.55575942993164
+              },
+              "hp": 140,
+              "shield": 0,
+              "dead": false,
+              "visible": false,
+              "team": 1,
+              "tactic": "Approach"
+            },
+            {
+              "p": {
+                "x": -52,
+                "y": 0.23793549835681915,
+                "z": 3.9999990463256836
+              },
+              "screen": {
+                "x": 282.53369140625,
+                "y": 575.170654296875,
+                "z": 52.80780029296875
+              },
+              "hp": 165,
+              "shield": 0,
+              "dead": false,
+              "visible": true,
+              "team": 1,
+              "tactic": "Approach"
+            },
+            {
+              "p": {
+                "x": 36,
+                "y": 0.2432197779417038,
+                "z": -44
+              },
+              "screen": {
+                "x": -2699.22216796875,
+                "y": 1639.1737060546875,
+                "z": -9.122936248779297
+              },
+              "hp": 190,
+              "shield": 0,
+              "dead": false,
+              "visible": true,
+              "team": 1,
+              "tactic": "Approach"
+            }
+          ],
+          "path": [
+            {
+              "x": -12,
+              "y": 3.2485768795013428,
+              "z": -28
+            },
+            {
+              "x": -19.799999237060547,
+              "y": 3.1000022888183594,
+              "z": -19.799999237060547
+            },
+            {
+              "x": -20.400001525878906,
+              "y": 3.1000022888183594,
+              "z": -18.60000228881836
+            },
+            {
+              "x": -20.700000762939453,
+              "y": 3.1000022888183594,
+              "z": -15.299999237060547
+            },
+            {
+              "x": -20,
+              "y": 3.1000022888183594,
+              "z": 3.9999990463256836
+            }
+          ]
+        },
+        {
+          "state": "Briefing",
+          "kills": 0,
+          "reward": 0,
+          "wave": 1,
+          "mission": 0,
+          "difficulty": 1,
+          "shots": 0,
+          "hits": 0,
+          "hold": 0,
+          "remaining": 300,
+          "yaw": 345.9637451171875,
+          "driveSpeed": 0,
+          "leftTrack": 0,
+          "rightTrack": 0,
+          "pitch": 0,
+          "cameraDistance": 12.5,
+          "cameraBoom": 14.813929557800293,
+          "enginePitch": 1,
+          "charge": 0,
+          "cameraObstructed": false,
+          "cameraClear": true,
+          "enginePlaying": false,
+          "cameraPosition": {
+            "x": -8.968303680419922,
+            "y": 11.998577117919922,
+            "z": -40.12678146362305
+          },
+          "player": {
+            "p": {
+              "x": -12,
+              "y": 3.2485768795013428,
+              "z": -28
+            },
+            "screen": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "hp": 150,
+            "shield": 300,
+            "dead": false,
+            "visible": false,
+            "team": 0,
+            "tactic": ""
+          },
+          "bots": [
+            {
+              "p": {
+                "x": -20,
+                "y": 3.1000022888183594,
+                "z": 3.9999990463256836
+              },
+              "screen": {
+                "x": 711,
+                "y": 597.46826171875,
+                "z": 44.55575942993164
+              },
+              "hp": 140,
+              "shield": 0,
+              "dead": false,
+              "visible": false,
+              "team": 1,
+              "tactic": "Approach"
+            },
+            {
+              "p": {
+                "x": -52,
+                "y": 0.23793549835681915,
+                "z": 3.9999990463256836
+              },
+              "screen": {
+                "x": 282.53369140625,
+                "y": 575.170654296875,
+                "z": 52.80780029296875
+              },
+              "hp": 165,
+              "shield": 0,
+              "dead": false,
+              "visible": true,
+              "team": 1,
+              "tactic": "Approach"
+            },
+            {
+              "p": {
+                "x": 36,
+                "y": 0.2432197779417038,
+                "z": -44
+              },
+              "screen": {
+                "x": -2699.22216796875,
+                "y": 1639.1737060546875,
+                "z": -9.122936248779297
+              },
+              "hp": 190,
+              "shield": 0,
+              "dead": false,
+              "visible": true,
+              "team": 1,
+              "tactic": "Approach"
+            }
+          ],
+          "path": [
+            {
+              "x": -12,
+              "y": 3.2485768795013428,
+              "z": -28
+            },
+            {
+              "x": -19.799999237060547,
+              "y": 3.1000022888183594,
+              "z": -19.799999237060547
+            },
+            {
+              "x": -20.400001525878906,
+              "y": 3.1000022888183594,
+              "z": -18.60000228881836
+            },
+            {
+              "x": -20.700000762939453,
+              "y": 3.1000022888183594,
+              "z": -15.299999237060547
+            },
+            {
+              "x": -20,
+              "y": 3.1000022888183594,
+              "z": 3.9999990463256836
+            }
+          ]
+        },
+        {
+          "state": "Briefing",
+          "kills": 0,
+          "reward": 0,
+          "wave": 1,
+          "mission": 0,
+          "difficulty": 1,
+          "shots": 0,
+          "hits": 0,
+          "hold": 0,
+          "remaining": 300,
+          "yaw": 345.9637451171875,
+          "driveSpeed": 0,
+          "leftTrack": 0,
+          "rightTrack": 0,
+          "pitch": 0,
+          "cameraDistance": 12.5,
+          "cameraBoom": 14.813929557800293,
+          "enginePitch": 1,
+          "charge": 0,
+          "cameraObstructed": false,
+          "cameraClear": true,
+          "enginePlaying": false,
+          "cameraPosition": {
+            "x": -8.968303680419922,
+            "y": 11.998577117919922,
+            "z": -40.12678146362305
+          },
+          "player": {
+            "p": {
+              "x": -12,
+              "y": 3.2485768795013428,
+              "z": -28
+            },
+            "screen": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "hp": 150,
+            "shield": 300,
+            "dead": false,
+            "visible": false,
+            "team": 0,
+            "tactic": ""
+          },
+          "bots": [
+            {
+              "p": {
+                "x": -20,
+                "y": 3.1000022888183594,
+                "z": 3.9999990463256836
+              },
+              "screen": {
+                "x": 711,
+                "y": 597.46826171875,
+                "z": 44.55575942993164
+              },
+              "hp": 140,
+              "shield": 0,
+              "dead": false,
+              "visible": false,
+              "team": 1,
+              "tactic": "Approach"
+            },
+            {
+              "p": {
+                "x": -52,
+                "y": 0.23793549835681915,
+                "z": 3.9999990463256836
+              },
+              "screen": {
+                "x": 282.53369140625,
+                "y": 575.170654296875,
+                "z": 52.80780029296875
+              },
+              "hp": 165,
+              "shield": 0,
+              "dead": false,
+              "visible": true,
+              "team": 1,
+              "tactic": "Approach"
+            },
+            {
+              "p": {
+                "x": 36,
+                "y": 0.2432197779417038,
+                "z": -44
+              },
+              "screen": {
+                "x": -2699.22216796875,
+                "y": 1639.1737060546875,
+                "z": -9.122936248779297
+              },
+              "hp": 190,
+              "shield": 0,
+              "dead": false,
+              "visible": true,
+              "team": 1,
+              "tactic": "Approach"
+            }
+          ],
+          "path": [
+            {
+              "x": -12,
+              "y": 3.2485768795013428,
+              "z": -28
+            },
+            {
+              "x": -19.799999237060547,
+              "y": 3.1000022888183594,
+              "z": -19.799999237060547
+            },
+            {
+              "x": -20.400001525878906,
+              "y": 3.1000022888183594,
+              "z": -18.60000228881836
+            },
+            {
+              "x": -20.700000762939453,
+              "y": 3.1000022888183594,
+              "z": -15.299999237060547
+            },
+            {
+              "x": -20,
+              "y": 3.1000022888183594,
+              "z": 3.9999990463256836
+            }
+          ]
+        }
+      ]
+    },
+    "performance": {
+      "scope": "Garage; headless Chrome on this PC. CPU throttling is not a weak physical GPU test.",
+      "rows": [
+        {
+          "cpuSlowdown": 1,
+          "frames": 470,
+          "seconds": 8.001299999999988,
+          "fps": 58.74045467611521,
+          "p95FrameMs": 18.300000000046566,
+          "jsHeap": 165240543
+        },
+        {
+          "cpuSlowdown": 4,
+          "frames": 325,
+          "seconds": 8.004099999998521,
+          "fps": 40.60419035245187,
+          "p95FrameMs": 48.399999999965075,
+          "jsHeap": 165916827
+        }
+      ]
+    },
+    "weapons": [
+      {
+        "hull": "Wasp",
+        "gun": "Smoky",
+        "result": "Victory",
+        "kills": 3,
+        "shots": 18,
+        "hits": 11
+      },
+      {
+        "hull": "Wasp",
+        "gun": "Twins",
+        "result": "Victory",
+        "kills": 3,
+        "shots": 42,
+        "hits": 24
+      },
+      {
+        "hull": "Wasp",
+        "gun": "Railgun",
+        "result": "Victory",
+        "kills": 3,
+        "shots": 8,
+        "hits": 6
+      },
+      {
+        "hull": "Wasp",
+        "gun": "M65 Vulcan",
+        "result": "Victory",
+        "kills": 3,
+        "shots": 162,
+        "hits": 99
+      },
+      {
+        "hull": "Titan",
+        "gun": "Firebird",
+        "result": "Defeat",
+        "kills": 1,
+        "shots": 54,
+        "hits": 28
+      }
+    ],
+    "waves": {
+      "hull": "Titan",
+      "gun": "Smoky",
+      "kills": 9,
+      "reward": 350
+    },
+    "defence": {
+      "hull": "Titan",
+      "gun": "Smoky",
+      "kills": 30,
+      "hold": 90.01458740234375,
+      "reward": 250
+    },
+    "rewardPersistence": {
+      "status": "PASS",
+      "balance": 4850,
+      "checks": [
+        "Waves and defence rewards persisted after reload",
+        "Returning to briefing and garage did not duplicate rewards"
+      ],
+      "scope": "Disposable QA profile"
+    },
+    "legacyNetworkRegression": {
+      "checks": [
+        "rooms isolated",
+        "forged position, health and damage ignored",
+        "server hits and cooldown",
+        "respawn after death",
+        "wall blocks authoritative shot",
+        "bounded acceleration and speed",
+        "malformed input isolated and peer removed"
+      ],
+      "status": "PASS"
+    },
+    "remaining": [
+      "New modules, maps and team/capture rules are local bot modes; legacy network unchanged",
+      "New arena art needs refinement",
+      "Arcade NavMesh motion, not full rigid-body suspension",
+      "Route checks do not exhaust every slope/contact combination",
+      "No full 35-loadout battle matrix, weak-device/browser matrix or multi-hour soak",
+      "No subjective speaker/headphone listening or full security audit"
+    ],
+    "supersededBy": "modulesArenas20261121"
+  },
+  "latestValidation": "quarryAccountsLocalization20261122",
+  "modulesArenas20261121": {
+    "status": "TARGETED_CHECKS_PASS",
+    "buildLog": ".qa/unity-modules-verified.log",
+    "browser": "Isolated headless Chrome profile; user browser save untouched",
+    "firebird": {
+      "damageUnchanged": 12,
+      "driverFix": "5Hz telemetry, per-target navigation, firing while steering",
+      "battles": [
+        {
+          "hull": "Wasp",
+          "result": "Victory",
+          "kills": 3,
+          "seconds": 20.68597412109375,
+          "shots": 88,
+          "hits": 58
+        },
+        {
+          "hull": "Titan",
+          "result": "Victory",
+          "kills": 3,
+          "seconds": 22.77557373046875,
+          "shots": 79,
+          "hits": 64
+        }
+      ]
+    },
+    "terrain": {
+      "static": [
+        {
+          "map": "sandbox",
+          "samples": 338,
+          "slopes": 15,
+          "edges": 89,
+          "cameraProbes": 2704,
+          "cameraIntersections": 0
+        },
+        {
+          "map": "FoundryBattle",
+          "samples": 250,
+          "slopes": 4,
+          "edges": 16,
+          "cameraProbes": 2000,
+          "cameraIntersections": 0
+        },
+        {
+          "map": "QuarryBattle",
+          "samples": 198,
+          "slopes": 4,
+          "edges": 8,
+          "cameraProbes": 1584,
+          "cameraIntersections": 0
+        }
+      ],
+      "keyboardDrive": {
+        "completed": true,
+        "routeCorners": 38,
+        "sites": 8,
+        "samples": 1718,
+        "maxPitch": 21.50797462463379,
+        "cameraFailures": 0,
+        "resumedAfterHarnessTimeLimit": true,
+        "report": ".qa/terrain-drive.json"
+      }
+    },
+    "bots": {
+      "destinationReservations": true,
+      "stableFlanks": true,
+      "pathLengthRecoveryTimeout": true,
+      "observations": [
+        {
+          "file": ".qa/firebird-wasp-driver-fixed.json",
+          "result": "Victory",
+          "tactics": [
+            "Assault",
+            "Flank",
+            "Cover",
+            "Support"
+          ],
+          "minTankGap": 4.713327793370088,
+          "recoveries": [],
+          "stalls": []
+        },
+        {
+          "file": ".qa/firebird-titan-driver-fixed.json",
+          "result": "Victory",
+          "tactics": [
+            "Assault",
+            "Flank",
+            "Support",
+            "Cover"
+          ],
+          "minTankGap": 5.246366586226952,
+          "recoveries": [],
+          "stalls": []
+        },
+        {
+          "file": ".qa/arena-1-match.json",
+          "result": "Defeat",
+          "tactics": [
+            "Capture",
+            "Unstuck",
+            "Cover",
+            "Approach"
+          ],
+          "minTankGap": 4.583381589838033,
+          "recoveries": [
+            {
+              "bot": 0,
+              "time": 13.6026611328125,
+              "number": 1,
+              "travelAfter7s": 26.52578873678829
+            }
+          ],
+          "stalls": []
+        },
+        {
+          "file": ".qa/arena-2-match.json",
+          "result": "Victory",
+          "tactics": [
+            "Assault",
+            "Cover",
+            "Approach",
+            "Flank",
+            "Support"
+          ],
+          "minTankGap": 4.633883326340406,
+          "recoveries": [],
+          "stalls": []
+        }
+      ]
+    },
+    "modules": {
+      "rulesChecks": 17,
+      "browser": [
+        {
+          "name": "invisibility",
+          "cooldown": 19.57900047302246,
+          "uses": 1,
+          "pauseFreezes": true,
+          "shotReveals": true
+        },
+        {
+          "name": "invulnerability",
+          "samples": 16,
+          "hp": 350,
+          "shield": 278.3999938964844,
+          "uses": 1
+        },
+        {
+          "name": "spider",
+          "damage": 65.24565124511719,
+          "cooldown": 13.349296569824219
+        }
+      ],
+      "parametersArePrototypeBalance": true
+    },
+    "arenas": {
+      "art": "Two custom arenas with basic geometric scenery, not recovered Tanki X maps",
+      "matches": [
+        {
+          "map": "ЛИТЕЙНАЯ",
+          "mode": 6,
+          "result": "Defeat",
+          "scores": [
+            74.74532318115234,
+            100.00220489501953
+          ],
+          "reward": 0,
+          "botRespawns": 11
+        },
+        {
+          "map": "КАРЬЕР",
+          "mode": 5,
+          "result": "Victory",
+          "scores": [
+            10,
+            8
+          ],
+          "reward": 300,
+          "botRespawns": 17
+        }
+      ],
+      "playerRespawn": {
+        "status": "PASS",
+        "delayMs": 5232,
+        "hp": 350,
+        "shield": 300
+      }
+    },
+    "audio": {
+      "measurements": "Builds/audio-levels.json",
+      "continuousWeapon": {
+        "flames": [
+          {
+            "loop": false,
+            "alive": false,
+            "at": 17990.09999999404
+          },
+          {
+            "loop": true,
+            "alive": false,
+            "at": 17990.39999999851
+          }
+        ],
+        "maxConcurrent": 1,
+        "bad": [],
+        "peak": 0.21871288120746613
+      },
+      "physicalListening": false
+    },
+    "limitations": [
+      "New modules, maps and team/capture rules are local bot modes; legacy network unchanged",
+      "New arena art needs refinement",
+      "Arcade NavMesh motion, not full rigid-body suspension",
+      "Route checks do not exhaust every slope/contact combination",
+      "No full 35-loadout battle matrix, weak-device/browser matrix or multi-hour soak",
+      "No subjective speaker/headphone listening or full security audit"
+    ],
+    "supersededBy": "networkSecurity20261121"
+  },
+  "networkSecurity20261121": {
+    "status": "PARTIALLY_VALIDATED",
+    "protocol": 2,
+    "serverChecks": {
+      "checks": [
+        "sphere/capsule rays: outside, inside, away, grazing",
+        "tank oriented box and mass-weighted contact geometry",
+        "Twins travels before damaging; swept shot cannot tunnel through wall",
+        "Railgun charge, cancel and cooldown enforced",
+        "Firebird cone, falloff and wall occlusion",
+        "shield absorbs first, regens after delay, death and respawn reset",
+        "acceleration, braking, hull mass, stale input and nav boundary",
+        "DNS rebinding / cross-origin / null-origin websocket rejected",
+        "prototype-chain loadout exploit rejected without server crash",
+        "room isolation",
+        "forged coordinates, armor, shields and damage ignored; controls clamped",
+        "room map mismatch rejected",
+        "malformed, non-object and extreme numeric messages isolated",
+        "binary rejected; payload capped at 2048 bytes",
+        "input flood disconnects offender",
+        "HTTP hostile Host, traversal, backslashes, ADS and malformed escapes rejected",
+        "encoding q=0 honored; Brotli valid; cache validators separated by representation",
+        "symlink/junction escape blocked",
+        "eight-player room limit and empty-room cleanup",
+        "global 32-connection cap"
+      ],
+      "geometry": [
+        {
+          "name": "SandboxBattle",
+          "probes": 144,
+          "maxError": 0.000025519508378479827
+        },
+        {
+          "name": "FoundryBattle",
+          "probes": 144,
+          "maxError": 0.00004052109237306922
+        },
+        {
+          "name": "QuarryBattle",
+          "probes": 144,
+          "maxError": 0.0000214407065470823
+        }
+      ],
+      "loadouts": [
+        {
+          "hull": "Wasp",
+          "gun": "Smoky",
+          "shieldDamage": 96
+        },
+        {
+          "hull": "Wasp",
+          "gun": "Firebird",
+          "shieldDamage": 100.77372068022189
+        },
+        {
+          "hull": "Wasp",
+          "gun": "Twins",
+          "shieldDamage": 110
+        },
+        {
+          "hull": "Wasp",
+          "gun": "Railgun",
+          "shieldDamage": 100
+        },
+        {
+          "hull": "Wasp",
+          "gun": "M65 Vulcan",
+          "shieldDamage": 60
+        },
+        {
+          "hull": "Hunter",
+          "gun": "Smoky",
+          "shieldDamage": 96
+        },
+        {
+          "hull": "Hunter",
+          "gun": "Firebird",
+          "shieldDamage": 101.61755188405658
+        },
+        {
+          "hull": "Hunter",
+          "gun": "Twins",
+          "shieldDamage": 110
+        },
+        {
+          "hull": "Hunter",
+          "gun": "Railgun",
+          "shieldDamage": 100
+        },
+        {
+          "hull": "Hunter",
+          "gun": "M65 Vulcan",
+          "shieldDamage": 60
+        },
+        {
+          "hull": "Titan",
+          "gun": "Smoky",
+          "shieldDamage": 96
+        },
+        {
+          "hull": "Titan",
+          "gun": "Firebird",
+          "shieldDamage": 100.27311611583929
+        },
+        {
+          "hull": "Titan",
+          "gun": "Twins",
+          "shieldDamage": 110
+        },
+        {
+          "hull": "Titan",
+          "gun": "Railgun",
+          "shieldDamage": 100
+        },
+        {
+          "hull": "Titan",
+          "gun": "M65 Vulcan",
+          "shieldDamage": 60
+        },
+        {
+          "hull": "Dictator",
+          "gun": "Smoky",
+          "shieldDamage": 96
+        },
+        {
+          "hull": "Dictator",
+          "gun": "Firebird",
+          "shieldDamage": 95.57704874008468
+        },
+        {
+          "hull": "Dictator",
+          "gun": "Twins",
+          "shieldDamage": 110
+        },
+        {
+          "hull": "Dictator",
+          "gun": "Railgun",
+          "shieldDamage": 100
+        },
+        {
+          "hull": "Dictator",
+          "gun": "M65 Vulcan",
+          "shieldDamage": 60
+        },
+        {
+          "hull": "Hornet",
+          "gun": "Smoky",
+          "shieldDamage": 96
+        },
+        {
+          "hull": "Hornet",
+          "gun": "Firebird",
+          "shieldDamage": 102.37440007791969
+        },
+        {
+          "hull": "Hornet",
+          "gun": "Twins",
+          "shieldDamage": 110
+        },
+        {
+          "hull": "Hornet",
+          "gun": "Railgun",
+          "shieldDamage": 100
+        },
+        {
+          "hull": "Hornet",
+          "gun": "M65 Vulcan",
+          "shieldDamage": 60
+        },
+        {
+          "hull": "Viking",
+          "gun": "Smoky",
+          "shieldDamage": 96
+        },
+        {
+          "hull": "Viking",
+          "gun": "Firebird",
+          "shieldDamage": 99.7581758770385
+        },
+        {
+          "hull": "Viking",
+          "gun": "Twins",
+          "shieldDamage": 110
+        },
+        {
+          "hull": "Viking",
+          "gun": "Railgun",
+          "shieldDamage": 100
+        },
+        {
+          "hull": "Viking",
+          "gun": "M65 Vulcan",
+          "shieldDamage": 60
+        },
+        {
+          "hull": "Mammoth",
+          "gun": "Smoky",
+          "shieldDamage": 96
+        },
+        {
+          "hull": "Mammoth",
+          "gun": "Firebird",
+          "shieldDamage": 102.82255035671818
+        },
+        {
+          "hull": "Mammoth",
+          "gun": "Twins",
+          "shieldDamage": 110
+        },
+        {
+          "hull": "Mammoth",
+          "gun": "Railgun",
+          "shieldDamage": 100
+        },
+        {
+          "hull": "Mammoth",
+          "gun": "M65 Vulcan",
+          "shieldDamage": 60
+        }
+      ],
+      "status": "PASS"
+    },
+    "fullBattles": {
+      "status": "PASS",
+      "build": "development build before network v2 (offline rules unchanged)",
+      "battles": 35,
+      "rows": [
+        {
+          "hull": "Dictator",
+          "gun": "Smoky",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 14.68609619140625,
+          "errors": 0
+        },
+        {
+          "hull": "Dictator",
+          "gun": "Firebird",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 18.656982421875,
+          "errors": 0
+        },
+        {
+          "hull": "Dictator",
+          "gun": "Twins",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 22.35406494140625,
+          "errors": 0
+        },
+        {
+          "hull": "Dictator",
+          "gun": "Railgun",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 16.223419189453125,
+          "errors": 0
+        },
+        {
+          "hull": "Dictator",
+          "gun": "M65 Vulcan",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 19.40887451171875,
+          "errors": 0
+        },
+        {
+          "hull": "Hornet",
+          "gun": "Smoky",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 17.710906982421875,
+          "errors": 0
+        },
+        {
+          "hull": "Hornet",
+          "gun": "Firebird",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 20.835113525390625,
+          "errors": 0
+        },
+        {
+          "hull": "Hornet",
+          "gun": "Twins",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 16.236328125,
+          "errors": 0
+        },
+        {
+          "hull": "Hornet",
+          "gun": "Railgun",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 15.49371337890625,
+          "errors": 0
+        },
+        {
+          "hull": "Hornet",
+          "gun": "M65 Vulcan",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 26.271270751953125,
+          "errors": 0
+        },
+        {
+          "hull": "Hunter",
+          "gun": "Smoky",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 16.98760986328125,
+          "errors": 0
+        },
+        {
+          "hull": "Hunter",
+          "gun": "Firebird",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 19.74859619140625,
+          "errors": 0
+        },
+        {
+          "hull": "Hunter",
+          "gun": "Twins",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 16.9849853515625,
+          "errors": 0
+        },
+        {
+          "hull": "Hunter",
+          "gun": "Railgun",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 15.31719970703125,
+          "errors": 0
+        },
+        {
+          "hull": "Hunter",
+          "gun": "M65 Vulcan",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 18.93939208984375,
+          "errors": 0
+        },
+        {
+          "hull": "Mammoth",
+          "gun": "Smoky",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 16.375,
+          "errors": 0
+        },
+        {
+          "hull": "Mammoth",
+          "gun": "Firebird",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 29.207672119140625,
+          "errors": 0
+        },
+        {
+          "hull": "Mammoth",
+          "gun": "Twins",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 22.071380615234375,
+          "errors": 0
+        },
+        {
+          "hull": "Mammoth",
+          "gun": "Railgun",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 17.651214599609375,
+          "errors": 0
+        },
+        {
+          "hull": "Mammoth",
+          "gun": "M65 Vulcan",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 20.672210693359375,
+          "errors": 0
+        },
+        {
+          "hull": "Titan",
+          "gun": "Smoky",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 15.903411865234375,
+          "errors": 0
+        },
+        {
+          "hull": "Titan",
+          "gun": "Firebird",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 19.6016845703125,
+          "errors": 0
+        },
+        {
+          "hull": "Titan",
+          "gun": "Twins",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 16.382110595703125,
+          "errors": 0
+        },
+        {
+          "hull": "Titan",
+          "gun": "Railgun",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 15.60833740234375,
+          "errors": 0
+        },
+        {
+          "hull": "Titan",
+          "gun": "M65 Vulcan",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 24.22955322265625,
+          "errors": 0
+        },
+        {
+          "hull": "Viking",
+          "gun": "Smoky",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 16.7576904296875,
+          "errors": 0
+        },
+        {
+          "hull": "Viking",
+          "gun": "Firebird",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 20.88238525390625,
+          "errors": 0
+        },
+        {
+          "hull": "Viking",
+          "gun": "Twins",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 16.5343017578125,
+          "errors": 0
+        },
+        {
+          "hull": "Viking",
+          "gun": "Railgun",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 18.69622802734375,
+          "errors": 0
+        },
+        {
+          "hull": "Viking",
+          "gun": "M65 Vulcan",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 28.653350830078125,
+          "errors": 0
+        },
+        {
+          "hull": "Wasp",
+          "gun": "Smoky",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 16.376495361328125,
+          "errors": 0
+        },
+        {
+          "hull": "Wasp",
+          "gun": "Firebird",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 19.052398681640625,
+          "errors": 0
+        },
+        {
+          "hull": "Wasp",
+          "gun": "Twins",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 15.61700439453125,
+          "errors": 0
+        },
+        {
+          "hull": "Wasp",
+          "gun": "Railgun",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 15.505706787109375,
+          "errors": 0
+        },
+        {
+          "hull": "Wasp",
+          "gun": "M65 Vulcan",
+          "outcome": "Victory",
+          "kills": 3,
+          "seconds": 19.935882568359375,
+          "errors": 0
+        }
+      ]
+    },
+    "compression": [
+      {
+        "name": "WebGL.data",
+        "original": 147134234,
+        "gzip": 127194623,
+        "brotli": 119366521
+      },
+      {
+        "name": "WebGL.framework.js",
+        "original": 392963,
+        "gzip": 81310,
+        "brotli": 74771
+      },
+      {
+        "name": "WebGL.loader.js",
+        "original": 19150,
+        "gzip": 6941,
+        "brotli": 6589
+      },
+      {
+        "name": "WebGL.wasm",
+        "original": 27379112,
+        "gzip": 8684996,
+        "brotli": 6836782
+      }
+    ],
+    "serverSoak": {
+      "status": "PASS",
+      "seconds": 600.5231975,
+      "clients": 32,
+      "rounds": 4,
+      "packets": 317513,
+      "heapGrowthBytes": 399328,
+      "finalRooms": 0,
+      "maxTickMs": 366.59130000000005,
+      "scope": "10 min, before final rounded-box projectile refinement; final collision revision passed unit tests. Unity build ran concurrently."
+    },
+    "browserCheck": {
+      "status": "FAIL",
+      "errors": [
+        "Firefox: Applying workaround to Firefox bug https://bugzilla.mozilla.org/show_bug.cgi?id=1397977",
+        "Chrome: Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "AssertionError [ERR_ASSERTION]: server plasma projectiles\n    at C:\\Users\\andrk\\OneDrive\\Desktop\\GAME\\.qa\\check-network-cross-browser.cjs:28:181"
+      ],
+      "samples": [],
+      "browsers": [
+        {
+          "label": "Chrome",
+          "loadSeconds": 6.993,
+          "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36",
+          "resources": [
+            {
+              "name": "WebGL.loader.js",
+              "transfer": 6889,
+              "encoded": 6589,
+              "decoded": 19150
+            },
+            {
+              "name": "WebGL.framework.js",
+              "transfer": 75071,
+              "encoded": 74771,
+              "decoded": 392963
+            },
+            {
+              "name": "WebGL.wasm",
+              "transfer": 6837082,
+              "encoded": 6836782,
+              "decoded": 27379112
+            },
+            {
+              "name": "WebGL.data",
+              "transfer": 119366821,
+              "encoded": 119366521,
+              "decoded": 147134234
+            }
+          ]
+        },
+        {
+          "label": "Firefox",
+          "loadSeconds": 5.807,
+          "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:159.0) Gecko/20100101 Firefox/159.0",
+          "resources": [
+            {
+              "name": "WebGL.loader.js",
+              "transfer": 6889,
+              "encoded": 6589,
+              "decoded": 19150
+            },
+            {
+              "name": "WebGL.framework.js",
+              "transfer": 75071,
+              "encoded": 74771,
+              "decoded": 392963
+            },
+            {
+              "name": "WebGL.data",
+              "transfer": 119366821,
+              "encoded": 119366521,
+              "decoded": 147134234
+            },
+            {
+              "name": "WebGL.wasm",
+              "transfer": 6837082,
+              "encoded": 6836782,
+              "decoded": 27379112
+            }
+          ]
+        }
+      ]
+    },
+    "securityReport": "SECURITY-AUDIT.txt",
+    "limitations": [
+      "Cross-browser plasma-flight/long-session rerun not completed: automatic approval review blocked the retry command without a detailed reason. Initial test observed movement and shot events, but asserted before long-session stage.",
+      "Safari, actual weak hardware and CPU-throttled rendering not tested.",
+      "35 offline battles used previous development build; final release loaded in Chrome and Firefox.",
+      "No public authentication/TLS/progression or network modules; loopback service only.",
+      "VPS SSH password/root access and reachable monitoring port remain unchanged; see audit.",
+      "No multi-hour soak; transient server tick up to 366.6 ms under concurrent Unity compilation."
+    ]
+  },
+  "accounts20261122": {
+    "status": "API_AND_BUILD_PASS",
+    "features": [
+      "registration",
+      "login",
+      "logout and socket revocation",
+      "scrypt password hashes",
+      "HttpOnly sessions",
+      "admin crystal edits",
+      "isolated account balances"
+    ],
+    "tests": [
+      ".qa/check-auth.cjs",
+      ".qa/check-auth-guard.cjs",
+      ".qa/check-arena-v2.cjs",
+      ".qa/check-webgl-audio-loop.cjs"
+    ],
+    "browserVisualTest": false,
+    "limitations": [
+      "Equipment/upgrades remain browser-local",
+      "Economy still accepts local client rewards/purchases",
+      "No email password recovery",
+      "Public HTTPS deployment not configured"
+    ],
+    "url": "http://127.0.0.1:8090/",
+    "supersededBy": "quarryAccountsLocalization20261122"
+  },
+  "quarryAccountsLocalization20261122": {
+    "status": "BUILD_API_AND_DOM_PASS",
+    "build": {
+      "result": "Succeeded",
+      "output": "C:\\Users\\andrk\\OneDrive\\Desktop\\GAME\\TankiUnity\\Builds\\WebGL",
+      "errors": 0,
+      "warnings": 14,
+      "bytes": 176130579,
+      "seconds": 187.3214171
+    },
+    "features": [
+      "Quarry textured terrain, fractured rocks, perimeter railings and industrial background",
+      "Armor, track dirt, instrument lighting, weapon-specific recoil return and bounded dust",
+      "Server-owned loadout, inventory, upgrades and purchases",
+      "Server match rewards; client balance submissions ignored",
+      "Explicit HTTPS origin, Secure sessions and private admin listener templates",
+      "RU/EN login, registration, hangar and battle menus; 173 translation entries",
+      "New hangar login background; explicit /?auth=1 page"
+    ],
+    "tests": [
+      ".qa/check-account-economy.cjs",
+      ".qa/check-account-match.cjs",
+      ".qa/check-public-mode.cjs",
+      ".qa/check-auth.cjs",
+      ".qa/check-auth-guard.cjs",
+      ".qa/check-arena-v2.cjs",
+      ".qa/check-auth-ui.cjs",
+      ".qa/check-localization.py",
+      ".qa/check-webgl-audio-loop.cjs"
+    ],
+    "scenePreview": ".qa/quarry-preview.png",
+    "limitations": [
+      "No public deployment: no domain or certificate",
+      "No native Windows installer or Android APK built",
+      "No real-device or cross-browser visual acceptance for this release",
+      "Offline bot missions do not award server currency",
+      "Previous browser-only inventory is backed up locally; authoritative accounts begin with Wasp/Smoky",
+      "Device-local audio, graphics and module selection",
+      "No anti-collusion farming detection or password recovery",
+      "Admin dashboard remains Russian"
+    ],
+    "login": "http://127.0.0.1:8090/?auth=1"
+  }
+}

@@ -1,0 +1,440 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace TankiIntegration
+{
+    // A presentation scene: only render meshes are copied from gameplay prefabs.
+    // No AI, weapons, physics or player scripts run on the displayed tank.
+    public sealed partial class GarageMenu : MonoBehaviour
+    {
+        public Font interfaceFont;
+        static Font returnFont;
+        readonly Color ink = new Color(.035f, .052f, .072f, .95f);
+        readonly Color muted = new Color(.57f, .66f, .72f);
+        readonly Color cyan = new Color(.22f, .78f, 1f);
+        readonly Color gold = new Color(.96f, .73f, .26f);
+        readonly List<Object> owned = new List<Object>();
+        GameInfoSaver info;
+        Transform hangar, model;
+        Canvas canvas;
+        Font font;
+        Camera cam;
+        Text tankName, hullLabel, turretLabel, skinLabel, levelLabel, missionNumber, stats, message;
+        Button launch;
+        GameObject modal, preview;
+        Material metal, dark, floor, pale, blue, yellow, white;
+        float yaw = -22f, dragYaw, distance = .76f;
+        int levelIndex;
+        bool loading;
+        string[] levels;
+
+        IEnumerator Start()
+        {
+            while(!AdminProfileSync.Ready)yield return null;
+            Time.timeScale = 1;
+            info = GameInfoSaver.instance;
+            if (!info) { Debug.LogError("Garage requires GameInfoSaver"); yield break; }
+            if (!info.chosenHull) info.chosenHull = info.tanksList.unlockedHulls.First(h => h);
+            if (!info.chosenTurret) info.chosenTurret = info.tanksList.unlockedTurrets.First(t => t);
+            if (info.chosenAbilities == null) info.chosenAbilities = new List<AbilityCard>();
+            if (string.IsNullOrWhiteSpace(info.enterName)) info.enterName = "Командир";
+            levels = new[]{SandboxBattle.SceneName,"FoundryBattle","QuarryBattle"}.Concat(info.levelsList.unlockedLevels).Where(Application.CanStreamedLevelBeLoaded).Distinct().ToArray();
+            if (levels.Length == 0) levels = new[] { "Level 1" };
+            AudioListener.volume = PlayerPrefs.GetFloat("GarageVolume", .7f);
+            returnFont=interfaceFont;
+            SceneManager.sceneLoaded-=LegacyReturn;
+            SceneManager.sceneLoaded+=LegacyReturn;
+            BuildHangar();
+            BrowserGraphics.Apply();
+            BuildInterface();
+            RefreshTank();
+            Debug.Log("TANKI_GARAGE_READY");
+            AdminProfileSync.StartupStatus("garage-ready");
+        }
+
+        static void LegacyReturn(Scene scene, LoadSceneMode mode)
+        {
+            if(scene.name!="Mwnu")return;
+            var root=new GameObject("Return to garage",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
+            var overlay=root.GetComponent<Canvas>();overlay.renderMode=RenderMode.ScreenSpaceOverlay;overlay.sortingOrder=100;
+            var scaler=root.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1600,900);scaler.matchWidthOrHeight=.5f;
+            var rect=new GameObject("Back to garage",typeof(RectTransform),typeof(Image),typeof(Button)).GetComponent<RectTransform>();
+            rect.SetParent(root.transform,false);rect.anchorMin=rect.anchorMax=new Vector2(0,1);rect.pivot=new Vector2(0,1);rect.anchoredPosition=new Vector2(24,-24);rect.sizeDelta=new Vector2(240,50);
+            rect.GetComponent<Image>().color=new Color(.05f,.1f,.15f,.95f);
+            rect.GetComponent<Button>().onClick.AddListener(()=>SceneManager.LoadScene("Garage"));
+            var text=new GameObject("Label",typeof(RectTransform),typeof(Text)).GetComponent<Text>();text.transform.SetParent(rect,false);
+            text.rectTransform.anchorMin=Vector2.zero;text.rectTransform.anchorMax=Vector2.one;text.rectTransform.sizeDelta=Vector2.zero;
+            text.font=returnFont?returnFont:Resources.GetBuiltinResource<Font>("Arial.ttf");text.text="<  ВЕРНУТЬСЯ В АНГАР";text.fontSize=16;text.alignment=TextAnchor.MiddleCenter;text.color=Color.white;text.raycastTarget=false;
+        }
+
+        Material Mat(string name, Color color, float metallic = 0, float smooth = .3f, bool emission = false)
+        {
+            var m = new Material(emission?Resources.Load<Shader>("GarageLight"):Shader.Find("Standard")) { name = name, color = color };
+            if(!emission){m.SetFloat("_Metallic", metallic); m.SetFloat("_Glossiness", smooth);}
+            owned.Add(m); return m;
+        }
+
+        GameObject Box(string name, Vector3 position, Vector3 size, Material mat, Vector3 rotation = default)
+        {
+            var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            g.name = name; g.transform.SetParent(hangar, false);
+            g.transform.localPosition = position; g.transform.localScale = size; g.transform.localEulerAngles = rotation;
+            g.GetComponent<Renderer>().sharedMaterial = mat; Destroy(g.GetComponent<Collider>()); return g;
+        }
+
+        void Beam(string name, Vector3 a, Vector3 b, float width, Material mat)
+        {
+            var g = Box(name, (a + b) / 2, new Vector3(width, (b-a).magnitude, width), mat);
+            g.transform.up = b-a;
+        }
+
+        void Pipe(Vector3 a, Vector3 b, float radius, Material mat)
+        {
+            var g = GameObject.CreatePrimitive(PrimitiveType.Cylinder); g.name = "Pipe";
+            g.transform.SetParent(hangar, false); g.transform.position = (a+b)/2;
+            g.transform.up = b-a; g.transform.localScale = new Vector3(radius * 2, (b-a).magnitude/2, radius * 2);
+            g.GetComponent<Renderer>().sharedMaterial = mat; Destroy(g.GetComponent<Collider>());
+        }
+
+        void BuildHangar()
+        {
+            hangar = new GameObject("Industrial hangar").transform;
+            metal = Mat("Brushed steel", new Color(.24f,.28f,.32f), .65f, .45f);
+            dark = Mat("Graphite", new Color(.065f,.085f,.105f), .45f);
+            pale = Mat("Concrete", new Color(.16f,.19f,.23f), .15f);
+            floor = Mat("Floor plates", new Color(.17f,.2f,.23f), .55f, .3f);
+            blue = Mat("Arc blue", new Color(.04f,.45f,1), .1f, .5f, true);
+            yellow = Mat("Safety yellow", new Color(.8f,.47f,.07f), .25f);
+            white = Mat("Work light", new Color(.64f,.8f,1), 0, .4f, true);
+            // Deterministic fine surface wear; no external texture download required.
+            var tex = new Texture2D(256,256,TextureFormat.RGB24,false) { wrapMode = TextureWrapMode.Repeat };
+            var pixels = new Color[256*256]; var rng = new System.Random(193);
+            for (int y=0;y<256;y++) for(int x=0;x<256;x++)
+            { float v = .55f + (float)rng.NextDouble() * .15f; if (x%64 < 2 || y%64 < 2) v *= .45f; pixels[y*256+x] = new Color(v,v,v); }
+            tex.SetPixels(pixels); tex.Apply(); owned.Add(tex);
+            floor.mainTexture = tex; floor.mainTextureScale = new Vector2(8,8);
+            metal.mainTexture = tex;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(.22f,.27f,.34f);
+            RenderSettings.ambientEquatorColor = new Color(.12f,.16f,.21f);
+            RenderSettings.ambientGroundColor = new Color(.105f,.12f,.15f);
+            RenderSettings.fog = true; RenderSettings.fogColor = new Color(.045f,.07f,.11f);
+            RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogStartDistance = 35; RenderSettings.fogEndDistance = 75;
+            // Four floor slabs leave an actual opening around the service lift.
+            foreach(float side in new[]{-1f,1f})
+            {
+                Box("Side floor",new Vector3(side*18.5f,-.3f,0),new Vector3(23,.6f,60),floor);
+                Box("End floor",new Vector3(0,-.3f,side*19.5f),new Vector3(14,.6f,21),floor);
+            }
+            Box("Back wall", new Vector3(0,7,-17), new Vector3(52,14,1), dark);
+            for(int i=-3;i<=3;i++)
+            {
+                float x=i*8;
+                Box("Wall panel", new Vector3(x,5,-16.3f), new Vector3(7.4f,9,.5f), pale);
+                Box("Wall column", new Vector3(x+4,7,-15.7f), new Vector3(.65f,14,1.4f), metal);
+                Beam("Roof truss", new Vector3(x,13,-16), new Vector3(x,13,15), .4f, metal);
+                Box("Roof lamp", new Vector3(x,12.8f,-1), new Vector3(.18f,.1f,5), white);
+            }
+            Pipe(new Vector3(-25,2.3f,-14), new Vector3(25,2.3f,-14), .65f, metal);
+            Pipe(new Vector3(-25,1.15f,-14), new Vector3(25,1.15f,-14), .3f, dark);
+            for(int i=-1;i<=1;i++)
+            {
+                float x=i*12;
+                for(int j=0;j<48;j++)
+                {
+                    float a=j*Mathf.PI*2/48, b=(j+1)*Mathf.PI*2/48;
+                    Vector3 p=new Vector3(x+3.5f*Mathf.Cos(a),7.4f+3.5f*Mathf.Sin(a),-15);
+                    Vector3 q=new Vector3(x+3.5f*Mathf.Cos(b),7.4f+3.5f*Mathf.Sin(b),-15);
+                    Beam("Reactor frame", p, q, .4f, dark);
+                    p.z=-14.65f;q.z=-14.65f; Beam("Reactor arc",p,q,.14f,blue);
+                }
+                for(int j=0;j<8;j++)
+                {
+                    float a=j*45*Mathf.Deg2Rad;
+                    Box("Reactor brace",new Vector3(x+3.8f*Mathf.Cos(a),7.4f+3.8f*Mathf.Sin(a),-14.8f),new Vector3(.7f,1.1f,.6f),metal,new Vector3(0,0,j*45-90));
+                }
+            }
+            Box("Rear walkway",new Vector3(0,3.7f,-11.5f),new Vector3(44,.25f,2.2f),metal);
+            for(int i=-11;i<=11;i++)
+            {
+                Beam("Railing",new Vector3(i*2,3.8f,-10.4f),new Vector3(i*2,5,-10.4f),.07f,metal);
+            }
+            Beam("Handrail",new Vector3(-23,5,-10.4f),new Vector3(23,5,-10.4f),.08f,metal);
+            Beam("Rail",new Vector3(-23,4.4f,-10.4f),new Vector3(23,4.4f,-10.4f),.06f,metal);
+            Box("Service platform",new Vector3(0,.45f,0),new Vector3(8,.9f,13),dark);
+            Box("Platform deck",new Vector3(0,.96f,0),new Vector3(7.6f,.15f,12.7f),metal);
+            for(int i=-3;i<=3;i++) foreach(float side in new[]{-1f,1f})
+            {
+                Box("Floor guidance",new Vector3(side*6,.02f,i*3),new Vector3(.13f,.035f,1.8f),blue);
+                Box("Floor fixture",new Vector3(side*6,.015f,i*3),new Vector3(.36f,.04f,2.2f),dark);
+            }
+            for(int i=0;i<5;i++)
+            {
+                Vector3 p=new Vector3(-10-(i%2)*2.3f,.9f+(i==4?1.8f:0),-5+(i/2)*2.2f);
+                Box("Supply crate",p,new Vector3(2,1.8f,1.8f),dark);
+                foreach(float x in new[]{-.75f,.75f}) Box("Crate band",p+new Vector3(x,0,.92f),new Vector3(.13f,1.85f,.06f),pale);
+                foreach(float side in new[]{-1f,1f})
+                {
+                    Box("Case side insert",p+new Vector3(side*1.01f,0,0),new Vector3(.07f,1.45f,1.5f),metal);
+                    Box("Case handle",p+new Vector3(side*1.06f,.2f,0),new Vector3(.07f,.12f,.55f),dark);
+                    Box("Case side rib",p+new Vector3(side*1.05f,0,.6f),new Vector3(.08f,1.7f,.12f),pale);
+                }
+                Box("Case lid",p+Vector3.up*.93f,new Vector3(1.9f,.07f,1.7f),metal);
+            }
+            var sun=new GameObject("Hangar key light").AddComponent<Light>();sun.type=LightType.Directional;
+            sun.color=new Color(1,.94f,.86f);sun.intensity=1.05f;sun.shadows=LightShadows.Soft;sun.shadowBias=.025f;sun.shadowNormalBias=.15f;sun.transform.rotation=Quaternion.Euler(48,-25,0);
+            var fill=new GameObject("Cool rim light").AddComponent<Light>();fill.type=LightType.Directional;fill.color=new Color(.52f,.67f,.9f);fill.intensity=.48f;fill.transform.rotation=Quaternion.Euler(35,160,0);
+            var glow=new GameObject("Reactor glow").AddComponent<Light>();glow.type=LightType.Point;glow.color=cyan;glow.intensity=2;glow.range=23;glow.transform.position=new Vector3(0,6,-9);
+            cam=new GameObject("Garage Camera").AddComponent<Camera>();cam.tag="MainCamera";cam.fieldOfView=40;cam.nearClipPlane=.1f;cam.farClipPlane=90;
+            cam.backgroundColor=new Color(.025f,.045f,.08f);cam.clearFlags=CameraClearFlags.SolidColor;cam.gameObject.AddComponent<AudioListener>();
+            cam.gameObject.AddComponent<GarageGlow>();
+            model=new GameObject("Tank display").transform;model.position=new Vector3(0,1.18f,0);
+            DetailHangar();
+            RoundDisplayPlatform();
+            CombineArchitecture();
+            PositionCamera();
+        }
+
+        void PositionCamera()
+        {
+            cam.transform.position=new Vector3(13.5f,10,19)*distance;
+            cam.transform.LookAt(new Vector3(-.25f,2.2f,0));
+        }
+
+        void Update()
+        {
+            if(!cam || loading) return;
+            if(balanceLabel)balanceLabel.text=info.CurrencyProp.Amount.ToString("N0");
+            // Slow changes in the accent lights, without flashing the tank's main illumination.
+            blue.SetFloat("_Intensity",1.5f+.16f*Mathf.Sin(Time.unscaledTime*.85f));
+            bool overUI = EventSystem.current && EventSystem.current.IsPointerOverGameObject();
+            if (!modal && !overUI)
+            {
+                if(Input.GetMouseButton(0)) yaw -= Input.GetAxis("Mouse X")*5;
+                float scroll=Input.mouseScrollDelta.y;
+                if(scroll!=0) { distance=Mathf.Clamp(distance-scroll*.045f,.68f,1.2f);PositionCamera(); }
+            }
+            dragYaw=Mathf.LerpAngle(dragYaw,yaw,1-Mathf.Exp(-12*Time.unscaledDeltaTime));
+            model.rotation=Quaternion.Euler(0,dragYaw,0);
+            if(Input.GetKeyDown(KeyCode.Escape)) CloseModal();
+            else if(equipmentRoot && !modal) EquipmentKeys();
+        }
+
+        Transform Visual(Transform source, Transform parent)
+        {
+            var t=new GameObject(source.name).transform;t.SetParent(parent,false);
+            t.localPosition=source.localPosition;t.localRotation=source.localRotation;t.localScale=source.localScale;
+            var mf=source.GetComponent<MeshFilter>();var mr=source.GetComponent<MeshRenderer>();
+            if(mf && mr && mr.enabled && mf.sharedMesh) { t.gameObject.AddComponent<MeshFilter>().sharedMesh=mf.sharedMesh;var r=t.gameObject.AddComponent<MeshRenderer>();r.sharedMaterials=mr.sharedMaterials;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On; }
+            foreach(Transform child in source) if(!child.GetComponent<Canvas>() && !child.GetComponent<ParticleSystem>()) Visual(child,t);
+            t.gameObject.SetActive(source.gameObject.activeSelf);return t;
+        }
+
+        void RefreshTank()
+        {
+            Quaternion rotation=model.rotation;model.rotation=Quaternion.identity;
+            if(preview) { preview.SetActive(false);Destroy(preview); }
+            preview=new GameObject("Equipped tank preview");preview.transform.SetParent(model,false);
+            var shownSkin=equipmentRoot?previewSkin:info.chosenSkin;
+            var shownHull=equipmentRoot && previewHull ? previewHull : info.chosenHull;
+            var shownTurret=equipmentRoot && previewTurret ? previewTurret : info.chosenTurret;
+            var hullAsset=Resources.Load<GameObject>("GarageParts/"+shownHull.Name);
+            var turretAsset=Resources.Load<GameObject>("GarageParts/"+shownTurret.Name);
+            var hull=Visual(hullAsset?hullAsset.transform:shownHull.prefabOfHull.transform,preview.transform);
+            hull.gameObject.SetActive(true);hull.localPosition=Vector3.zero;hull.localRotation=Quaternion.identity;
+            var mount=hull.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name=="mount" || t.name=="mount_point");
+            var turret=Visual(turretAsset?turretAsset.transform:shownTurret.prefabOfTurret.transform,hull);turret.gameObject.SetActive(true);
+            turret.position=mount?mount.position:hull.position+Vector3.up;turret.localRotation=Quaternion.identity;
+            RareCosmetics.Apply(hull,turret,shownSkin);
+            // Extracted native meshes use the same Unity coordinates and mount hierarchy.
+            var renderers=preview.GetComponentsInChildren<Renderer>();
+            foreach(var r in renderers)
+            {
+                var properties=new MaterialPropertyBlock();
+                properties.SetColor("_TankColor",new Color(.38f,.45f,.39f));
+                properties.SetFloat("_isSkin",shownSkin?1:0);
+                if(shownSkin) properties.SetTexture("_Skin",shownSkin.skinTexture);
+                r.SetPropertyBlock(properties);
+            }
+            if(renderers.Length>0)
+            {
+                var bounds=renderers[0].bounds;foreach(var r in renderers) bounds.Encapsulate(r.bounds);
+                float scale=7.5f/Mathf.Max(bounds.size.x,bounds.size.z);
+                preview.transform.localScale=Vector3.one*scale;
+                // Recompute bounds after scaling and seat the tracks on the deck.
+                bounds=renderers[0].bounds;foreach(var r in renderers) bounds.Encapsulate(r.bounds);
+                preview.transform.position+=new Vector3(model.position.x-bounds.center.x,model.position.y-bounds.min.y,model.position.z-bounds.center.z);
+            }
+            model.rotation=rotation;
+            Debug.Log("GARAGE_PREVIEW: "+shownHull.Name+" / "+shownTurret.Name+"; detailed="+(hullAsset && turretAsset)+"; renderers="+renderers.Length+"; paint="+ItemName(shownSkin));
+            hullLabel.text=info.chosenHull.Name.ToUpperInvariant();turretLabel.text=info.chosenTurret.Name.ToUpperInvariant();
+            skinLabel.text=info.chosenSkin?info.chosenSkin.Name.ToUpperInvariant():"ШТАТНАЯ";tankName.text=hullLabel.text+" / "+turretLabel.text;
+            string hullName=info.chosenHull.Name;
+            stats.text="БРОНЯ   "+(BattleRules.Armor(hullName)*BattleRules.ArmorMultiplier(hullName)).ToString("0")+"     /     ЩИТ   "+BattleRules.Shield(hullName).ToString("0")+"     /     СКОРОСТЬ   "+(BattleRules.MoveSpeed(hullName)*BattleRules.SpeedMultiplier(hullName)).ToString("0.#")+" м/с";
+            levelLabel.text=SandboxBattle.MapTitle(levels[levelIndex]);
+            missionNumber.text=(levelIndex+1).ToString("00");
+        }
+
+        RectTransform Rect(Transform parent,string name,float x,float y,float w,float h)
+        {
+            var r=new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>();r.SetParent(parent,false);
+            r.anchorMin=r.anchorMax=new Vector2(0,1);r.pivot=new Vector2(0,1);r.anchoredPosition=new Vector2(x,-y);r.sizeDelta=new Vector2(w,h);return r;
+        }
+        Image Panel(Transform parent,string name,float x,float y,float w,float h,Color c)
+        { var r=Rect(parent,name,x,y,w,h);var i=r.gameObject.AddComponent<Image>();i.color=c;if(w>20&&h>20){i.sprite=MenuSurface();i.type=Image.Type.Sliced;}i.raycastTarget=false;return i; }
+        Text Label(Transform parent,string name,string value,float x,float y,float w,float h,int size,Color color,FontStyle style=FontStyle.Normal)
+        {
+            var t=Rect(parent,name,x,y,w,h).gameObject.AddComponent<Text>();t.font=font;t.text=value;t.fontSize=size;t.color=color;t.fontStyle=style;
+            t.raycastTarget=false;t.horizontalOverflow=HorizontalWrapMode.Wrap;t.verticalOverflow=VerticalWrapMode.Truncate;return t;
+        }
+        Button Btn(Transform parent,string name,string title,float x,float y,float w,float h,Color color,UnityEngine.Events.UnityAction action)
+        {
+            var image=Panel(parent,name,x,y,w,h,color);image.raycastTarget=true;var button=image.gameObject.AddComponent<Button>();button.targetGraphic=image;
+            var colors=button.colors;colors.highlightedColor=new Color(1.2f,1.2f,1.2f);colors.pressedColor=new Color(.7f,.85f,1);button.colors=colors;
+            button.onClick.AddListener(action);var text=Label(image.transform,"Label",title,8,0,w-16,h,18,color==gold?ink:Color.white,FontStyle.Bold);text.alignment=TextAnchor.MiddleCenter;return button;
+        }
+
+        void BuildInterface()
+        {
+            font=interfaceFont?interfaceFont:Resources.GetBuiltinResource<Font>("Arial.ttf");
+            canvas=new GameObject("Garage interface",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster)).GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;
+            var scaler=canvas.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1600,900);scaler.matchWidthOrHeight=.5f;
+            if(!EventSystem.current) new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
+            var ui=canvas.transform;
+            Panel(ui,"Header",0,0,1600,88,new Color(.018f,.028f,.04f,.82f));
+            Panel(ui,"Header line",32,87,1536,1,new Color(.32f,.47f,.55f,.35f));
+            Panel(ui,"Profile badge",34,20,44,44,new Color(.12f,.23f,.29f,.9f));
+            Label(ui,"Profile monogram","P",34,23,44,38,25,cyan,FontStyle.Bold).alignment=TextAnchor.MiddleCenter;
+            Label(ui,"Player",info.enterName,94,20,300,28,21,Color.white,FontStyle.Bold);
+            Label(ui,"Profile caption","ЛИЧНЫЙ АНГАР",95,51,280,18,11,muted);
+            var brand=Btn(ui,"Hangar","TANKI",650,6,300,54,new Color(0,0,0,0),CloseModal);
+            brand.GetComponentInChildren<Text>().fontSize=35;
+            Label(ui,"Brand subtitle","STEEL WARDEN",650,59,300,18,10,muted).alignment=TextAnchor.MiddleCenter;
+            activeHeaderTab=Panel(ui,"Active tab",650,85,300,2,cyan);
+            Label(ui,"Balance","КРИСТАЛЛЫ",1300,17,260,20,11,muted);
+            balanceLabel=Label(ui,"Currency",info.CurrencyProp.Amount.ToString("N0"),1300,39,260,33,25,cyan,FontStyle.Bold);
+            mainContent=Rect(ui,"Hangar content",0,0,1600,900).gameObject;ui=mainContent.transform;
+            var glass=new Color(.025f,.045f,.065f,.88f);
+            Panel(ui,"Navigation backplate",24,140,268,420,new Color(.018f,.032f,.045f,.86f));
+            Label(ui,"Menu eyebrow","ГЛАВНОЕ МЕНЮ",46,160,224,23,12,muted);
+            MenuNav(ui,"Equipment","01","ГАРАЖ",214,Equipment);
+            MenuNav(ui,"Missions","02","БОЕВОЙ ВЫЕЗД",288,ShowSortie);
+            MenuNav(ui,"Settings","03","НАСТРОЙКИ",362,Settings);
+            MenuNav(ui,"Help","04","УПРАВЛЕНИЕ",436,Help);
+            Panel(ui,"Navigation accent",24,214,3,56,cyan);
+            message=Label(ui,"Status","Техника готова",46,514,224,28,13,cyan);
+            Panel(ui,"Mission",1240,190,328,228,glass);
+            Label(ui,"Mission caption","БОЕВОЙ ВЫЕЗД",1262,212,282,24,12,muted);
+            missionNumber=Label(ui,"Mission number","01",1262,250,48,42,29,cyan,FontStyle.Bold);
+            levelLabel=Label(ui,"Level","",1321,250,225,42,24,Color.white,FontStyle.Bold);
+            Panel(ui,"Mission divider",1262,310,284,1,new Color(.3f,.45f,.55f,.4f));
+            Label(ui,"Mission hint","Сражение с ботами",1262,328,282,23,15,Color.white);
+            Label(ui,"Map hint","Выберите доступный полигон",1262,358,210,35,12,muted);
+            Btn(ui,"Previous level","<",1460,355,38,38,new Color(.09f,.15f,.20f),()=>ChangeLevel(-1));
+            Btn(ui,"Next level",">",1508,355,38,38,new Color(.09f,.15f,.20f),()=>ChangeLevel(1));
+            Panel(ui,"Loadout panel",1240,450,328,184,glass);
+            Label(ui,"Loadout caption","ОСНАЩЕНИЕ",1262,472,282,22,12,muted);
+            tankName=Label(ui,"Equipped title","",1262,510,282,38,23,Color.white,FontStyle.Bold);
+            stats=Label(ui,"Stats","",1262,562,282,53,13,muted);
+            launch=Btn(ui,"Launch","ИГРАТЬ  >",1240,669,328,90,new Color(.55f,.82f,.25f),()=>StartCoroutine(Launch()));
+            var playText=launch.GetComponentInChildren<Text>();playText.fontSize=31;playText.color=new Color(.055f,.09f,.035f);
+            Label(ui,"Launch hint","Выбор режима перед боем",1240,770,328,26,12,muted).alignment=TextAnchor.MiddleCenter;
+            Label(ui,"Prototype version","PROTOTYPE | v"+Application.version,1000,24,230,22,12,muted);
+            Label(ui,"Orbit hint","Мышь — поворот обзора  ·  Колесо — масштаб",365,727,830,26,12,muted).alignment=TextAnchor.MiddleCenter;
+            hullLabel=EquipmentCard("Hull card","КОРПУС",340,744,()=>OpenEquipment(true));
+            turretLabel=EquipmentCard("Turret card","БАШНЯ",562,744,()=>OpenEquipment(false));
+            skinLabel=EquipmentCard("Paint card","ОКРАСКА",784,744,()=>OpenCatalog(2));
+            moduleLabel=EquipmentCard("Module card","МОДУЛИ · 1–4",1006,744,Modules);
+            moduleLabel.text=BattleModule.Names[ModuleProgress.Slot(0)];
+            Panel(ui,"Footer shade",0,860,1600,40,new Color(.018f,.028f,.04f,.8f));
+
+        }
+
+        void MenuNav(Transform parent,string name,string number,string title,float y,UnityEngine.Events.UnityAction action)
+        {
+            var button=Btn(parent,name,"",38,y,240,56,new Color(.045f,.075f,.095f,.9f),action);
+            Label(button.transform,"Number",number,12,17,30,22,12,cyan);
+            Label(button.transform,"Title",title,50,14,178,30,18,Color.white,FontStyle.Bold);
+        }
+        Text EquipmentCard(string name,string caption,float x,float y,UnityEngine.Events.UnityAction click)
+        {
+            var b=Btn(mainContent.transform,name,"",x,y,206,66,new Color(.035f,.065f,.085f,.94f),click);
+            Label(b.transform,"Caption",caption,14,9,178,17,10,muted);
+            return Label(b.transform,"Value","",14,31,178,26,18,Color.white,FontStyle.Bold);
+        }
+        void ChangeLevel(int step)
+        {
+            if(loading || levels==null || levels.Length==0)return;
+            levelIndex=(levelIndex+step+levels.Length)%levels.Length;
+            levelLabel.text=SandboxBattle.MapTitle(levels[levelIndex]);
+            missionNumber.text=(levelIndex+1).ToString("00");
+        }
+        void CloseModal() { if(modal) { BattleSoundSettings.Save();Destroy(modal);modal=null; } else if(equipmentRoot) CloseEquipment(); }
+        Transform Dialog(string title)
+        {
+            if(modal)Destroy(modal);var blocker=Panel(canvas.transform,"Modal",0,0,1600,900,new Color(0,0,0,.65f));blocker.raycastTarget=true;modal=blocker.gameObject;
+            var panel=Panel(blocker.transform,"Dialog",450,220,700,440,ink);
+            Panel(panel.transform,"Accent",0,0,700,3,cyan);Label(panel.transform,"Title",title,32,25,590,50,27,Color.white,FontStyle.Bold);
+            Btn(panel.transform,"Close","X",630,21,45,42,ink,CloseModal);return panel.transform;
+        }
+        void ShowSortie()
+        {
+            var p=Dialog("БОЕВОЙ ВЫЕЗД");
+            Label(p,"Selected map",SandboxBattle.MapTitle(levels[levelIndex]),32,100,630,45,26,Color.white,FontStyle.Bold);
+            Label(p,"Sortie help","Сражение с ботами\nВыберите доступный полигон",32,164,630,70,19,muted);
+            Btn(p,"Previous","<",32,255,70,48,ink,()=>{ChangeLevel(-1);ShowSortie();});
+            Btn(p,"Next",">",118,255,70,48,ink,()=>{ChangeLevel(1);ShowSortie();});
+            Btn(p,"Start","ИГРАТЬ",300,320,360,60,gold,()=>{CloseModal();StartCoroutine(Launch());});
+        }
+        void Equipment()
+        {
+            OpenEquipment(true);
+        }
+        void Help()
+        {
+            var p=Dialog("УПРАВЛЕНИЕ");
+            Label(p,"Bindings","СТРЕЛКИ / WASD     Движение и поворот корпуса\nМЫШЬ                         Прицеливание\nПРОБЕЛ / ЛКМ             Огонь\nESC                              Пауза\nDELETE                         Вернуть перевёрнутый танк",32,100,640,230,20,Color.white);
+            Label(p,"Garage controls","В ангаре: перетаскивание — вращение, колесо — масштаб.",32,355,635,55,16,muted);
+        }
+        void Settings()
+        {
+            var p=Dialog("НАСТРОЙКИ");
+            VolumeSlider(p,"ОБЩАЯ","GarageVolume",BattleSoundSettings.Master,100);
+            VolumeSlider(p,"ДВИГАТЕЛЬ","Battle.Audio.Engine",BattleSoundSettings.Engine,144);
+            VolumeSlider(p,"ГУСЕНИЦЫ","Battle.Audio.Tracks",BattleSoundSettings.Tracks,188);
+            VolumeSlider(p,"ОРУЖИЕ И ПОПАДАНИЯ","Battle.Audio.Weapons",BattleSoundSettings.Weapons,232);
+            Label(p,"Graphics caption","ГРАФИКА: "+BrowserGraphics.Names[BrowserGraphics.Level],32,281,620,30,16,muted);
+            for(int i=0;i<3;i++){int quality=i;Btn(p,"Quality "+i,BrowserGraphics.Names[i],32+i*213,316,204,43,ink,()=>{BattleSoundSettings.Save();BrowserGraphics.Set(quality);Settings();});}
+            Btn(p,"Reset view","СБРОСИТЬ ОБЗОР",32,378,300,42,new Color(.12f,.18f,.23f),()=>{yaw=-22;distance=.76f;PositionCamera();});
+        }
+        void VolumeSlider(Transform p,string caption,string key,float value,float y)
+        {
+            var label=Label(p,key+" caption",caption+"  "+Mathf.RoundToInt(value*100)+"%",32,y-5,285,28,14,muted);
+            var track=Panel(p,key,320,y,342,18,new Color(.17f,.23f,.29f));track.raycastTarget=true;
+            var fillArea=Rect(track.transform,"Fill area",0,0,342,18);
+            var fillImage=Panel(fillArea,"Fill",0,0,342,18,cyan);
+            fillImage.rectTransform.anchorMin=Vector2.zero;fillImage.rectTransform.anchorMax=Vector2.one;
+            fillImage.rectTransform.sizeDelta=Vector2.zero;fillImage.rectTransform.anchoredPosition=Vector2.zero;
+            var handle=Panel(track.transform,"Handle",0,-6,14,36,Color.white);
+            handle.rectTransform.sizeDelta=new Vector2(12,12);handle.rectTransform.anchoredPosition=Vector2.zero;
+            var slider=track.gameObject.AddComponent<Slider>();slider.fillRect=fillImage.rectTransform;slider.handleRect=handle.rectTransform;slider.targetGraphic=handle;
+            slider.minValue=0;slider.maxValue=1;slider.value=value;
+            slider.onValueChanged.AddListener(v=>{BattleSoundSettings.Set(key,v);label.text=caption+"  "+Mathf.RoundToInt(v*100)+"%";});
+        }
+        IEnumerator Launch()
+        {
+            if(loading)yield break;loading=true;launch.interactable=false;CloseModal();
+            info.SaveGame();PlayerPrefs.Save();
+            message.text="Загрузка полигона…";
+            yield return null;
+            var op=SceneManager.LoadSceneAsync(levels[levelIndex]);
+            while(!op.isDone) { message.text="Загрузка  "+Mathf.RoundToInt(op.progress/.9f*100)+"%";yield return null; }
+        }
+        void OnDestroy() { foreach(var resource in owned) if(resource) Destroy(resource); }
+    }
+}

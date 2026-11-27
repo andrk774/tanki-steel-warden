@@ -1,0 +1,11 @@
+{
+  "name": "tanki-steel-warden",
+  "version": "0.2.1",
+  "private": true,
+  "description": "Unity WebGL tank game prototype and Node.js server",
+  "scripts": {
+    "start": "node serve-webgl.cjs",
+    "test": "node --test tests/*.test.cjs"
+  },
+  "engines": { "node": ">=22" }
+}

@@ -1,0 +1,68 @@
+{
+  "scope": "Original repeating-UV track submesh ranges; no source meshes modified",
+  "parts": [
+    {
+      "hull": "Wasp",
+      "bundle": "m0_c1a6a5e4_ab807f45.bundle",
+      "sha256": "0841c6ef17918226cca7e1123db20dcf090a321859790cb15a7fbbdeae37187f",
+      "meshName": "body",
+      "start": 16020,
+      "count": 2208,
+      "vertices": 6831
+    },
+    {
+      "hull": "Hornet",
+      "bundle": "m0_1a0ec87a_a834a4d1.bundle",
+      "sha256": "2ee1b3d54ad10600ef75d5497dbd5b6f74e676285a982cd8c0db7629e94f0754",
+      "meshName": "body",
+      "start": 16296,
+      "count": 2016,
+      "vertices": 6770
+    },
+    {
+      "hull": "Viking",
+      "bundle": "m0_ef532f2a_54f274ff.bundle",
+      "sha256": "c67a6a85e2d05199c883e474cf72b845e542bc2d1f59ab9152bf2fa50508acb6",
+      "meshName": "body",
+      "start": 13308,
+      "count": 2016,
+      "vertices": 5382
+    },
+    {
+      "hull": "Hunter",
+      "bundle": "m0_cd401096_5226cebd.bundle",
+      "sha256": "a60ff93cbd2a2313f3c98d0c9c04e9c9cb8b9d67a276dac9309fcd99b5b74973",
+      "meshName": "body",
+      "start": 13959,
+      "count": 2304,
+      "vertices": 6220
+    },
+    {
+      "hull": "Titan",
+      "bundle": "m0_9b5dc1c6_e8ddf527.bundle",
+      "sha256": "7295a556d1d4a3625d3e4294f534643537147d4b4a73e36695c3e54587c954dd",
+      "meshName": "titan_m0",
+      "start": 17781,
+      "count": 2592,
+      "vertices": 7539
+    },
+    {
+      "hull": "Dictator",
+      "bundle": "m0_0ca010ae_5e08efbe.bundle",
+      "sha256": "31e1c350e762f793c7dbdffc32613848e9ceaf8391d934b964aa0051452076e0",
+      "meshName": "body",
+      "start": 16818,
+      "count": 2496,
+      "vertices": 7177
+    },
+    {
+      "hull": "Mammoth",
+      "bundle": "m0_84de6f8c_386a73e8.bundle",
+      "sha256": "abadc5a98af2d5b17aa02ac80979f5b701e9aa625c88467d6d3559ac80baec13",
+      "meshName": "mammoth_m0",
+      "start": 20517,
+      "count": 2400,
+      "vertices": 8512
+    }
+  ]
+}
