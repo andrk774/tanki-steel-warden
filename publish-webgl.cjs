@@ -6,5 +6,6 @@ const digest=crypto.createHash('sha256');for(const file of fs.readdirSync(build)
 const name='release-'+digest.digest('hex').slice(0,16),destination=path.join(live,name);
 if(!fs.existsSync(destination)){fs.mkdirSync(destination);fs.cpSync(build,path.join(destination,'Build'),{recursive:true});if(fs.existsSync(path.join(source,'StreamingAssets')))fs.cpSync(path.join(source,'StreamingAssets'),path.join(destination,'StreamingAssets'),{recursive:true});}
 for(const f of fs.readdirSync(source)){if(f==='index.html'||!fs.statSync(path.join(source,f)).isFile())continue;if(source!==live)fs.copyFileSync(path.join(source,f),path.join(live,f));}
+if(source!==live&&fs.existsSync(path.join(source,'landing')))fs.cpSync(path.join(source,'landing'),path.join(live,'landing'),{recursive:true});
 let html=fs.readFileSync(path.join(source,'index.html'),'utf8').replace(/(?:release-[a-f0-9]+\/)?Build\//g,name+'/Build/').replace(/streamingAssetsUrl:'[^']*'/g,"streamingAssetsUrl:'"+name+"/StreamingAssets'");
 fs.writeFileSync(path.join(live,'index.html.next'),html);fs.renameSync(path.join(live,'index.html.next'),path.join(live,'index.html'));console.log('Published immutable WebGL bundle: '+name);

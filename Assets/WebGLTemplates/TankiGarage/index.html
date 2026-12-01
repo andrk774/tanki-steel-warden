@@ -12,4 +12,4 @@ function fail(error){document.getElementById('unity-loading-bar').style.display=
 loader.onerror=()=>fail(window.tankiText?.('connection')||'Ошибка загрузки');
 loader.onload=()=>createUnityInstance(canvas,config,p=>{document.getElementById('progress').style.width=Math.round(p*100)+'%';document.getElementById('status').textContent=(window.tankiText?.('loading')||'Подготовка ангара')+' · '+Math.round(p*100)+'%';}).then(instance=>{window.unityInstance=instance;document.getElementById('unity-loading-bar').style.display='none';canvas.focus();}).catch(fail);
 window.startTanki=()=>document.body.appendChild(loader);
-</script><script src="startup.js?v=1"></script><script src="auth.js"></script></body></html>
+</script><script src="startup.js?v=1"></script><script src="landing.js"></script></body></html>

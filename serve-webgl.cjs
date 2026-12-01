@@ -1,7 +1,7 @@
 "use strict";
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {attachArena,allowedHost}=require('./network/arena.cjs');
-const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.wasm':'application/wasm','.css':'text/css','.png':'image/png','.gif':'image/gif','.ico':'image/x-icon','.json':'application/json'};
+const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.wasm':'application/wasm','.css':'text/css','.png':'image/png','.gif':'image/gif','.mp4':'video/mp4','.ico':'image/x-icon','.json':'application/json'};
 function encodingQuality(header,name){const items=String(header||'').toLowerCase().split(',').map(v=>v.trim().split(';')),found=items.find(v=>v[0]===name)||items.find(v=>v[0]==='*');if(!found)return name==='identity'?1:0;const q=found.slice(1).map(v=>v.trim()).find(v=>v.startsWith('q='));return q?Math.max(0,Math.min(1,Number(q.slice(2))||0)):1;}
 function createServer(options={}){
  const publicOrigin=options.publicOrigin||process.env.TANKI_PUBLIC_ORIGIN;
