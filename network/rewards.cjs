@@ -1,0 +1,27 @@
+'use strict';
+const soloBase={0:150,1:350,2:250,5:300,6:300};
+function quote(room,player,profile,eligible=[]){
+  const solo=room.solo!==undefined;
+  const result={award:0,base:0,bonus:0,multiplier:1,activeSeconds:Math.floor(player.activeSeconds||0),requiredSeconds:solo?30:60,reason:'complete'};
+  const no=reason=>({...result,reason});
+  if(room.solo===7)return no('training');
+  if(room.practice)return no('practice');
+  if(!profile||profile.bannedUntil>Date.now())return no('unavailable');
+  if(!room.finished||!solo&&room.elapsed<180)return no('unfinished');
+  if(solo&&!room.victory)return no('victory_required');
+  if((player.activeSeconds||0)<result.requiredSeconds)return no('activity_required');
+  if(solo){
+    if(!Object.hasOwn(soloBase,room.solo)||![0,1,2].includes(room.difficulty))return no('unavailable');
+    result.base=Math.floor(soloBase[room.solo]*[.8,1,1.3][room.difficulty]);
+  }else{
+    if(new Set(eligible.map(p=>p.accountId)).size<2)return no('participants_required');
+    const best=Math.max(...eligible.map(p=>p.kills));
+    result.base=50;result.bonus=Math.min(20,Math.max(0,player.kills))*10+(player.kills===best&&best>0?100:0);
+    result.multiplier=profile.premiumUntil>Date.now()?2.5:1;
+  }
+  const total=Math.floor((result.base+result.bonus)*result.multiplier);
+  result.award=Math.min(total,Math.max(0,2000000000-profile.balance));
+  if(result.award<total)result.reason='balance_cap';
+  return result;
+}
+module.exports={quote};

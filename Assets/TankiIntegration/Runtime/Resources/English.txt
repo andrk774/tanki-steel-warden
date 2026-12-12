@@ -251,3 +251,11 @@ Q / E — категория   ·   ← / → — выбор   ·   Пробел
 Каждый за себя|Free for all
 завершённый бой|completed match
 Модули доступны; характеристики базовые.|Modules enabled; base equipment stats.
+
+ОБУЧЕНИЕ|TRAINING
+ПОВТОРИТЬ ОБУЧЕНИЕ|REPLAY TRAINING
+ПЕРВЫЙ БОЙ · ОБУЧЕНИЕ|FIRST BATTLE · TRAINING
+СЕТЕВОЙ БОЙ|ONLINE BATTLE
+Сравнение с|Compared with
+Слева — установленная деталь, справа — выбранная. Учитываются её улучшения, без эффектов модулей.|Left: equipped part. Right: selected part, including its upgrades, without module effects.
+Карточка меняет только предпросмотр. Для боя нажмите «Установить».|A card changes the preview only. Press Install to use it in battle.

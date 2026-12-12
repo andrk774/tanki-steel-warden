@@ -1,52 +1,91 @@
-(()=>{
- 'use strict';
- let opened=false;
- function openGame(){
-  if(opened)return;opened=true;
-  document.dispatchEvent(new Event('tanki-landing-close'));
-  document.getElementById('tanki-landing')?.remove();
-  const script=document.createElement('script');script.src='auth.js';
-  script.onerror=()=>{const box=document.getElementById('error');box.style.display='block';box.textContent='Не удалось загрузить вход в игру. Обновите страницу. / Could not load sign-in. Reload the page.';};
-  document.body.append(script);
- }
- // Explicit sign-in/logout links keep their original behavior, including referrals.
- if(new URLSearchParams(location.search).has('auth')){openGame();return;}
- const css=document.createElement('link');css.rel='stylesheet';css.href='landing.css';document.head.append(css);
- const hero=document.createElement('main');hero.id='tanki-landing';
- hero.innerHTML='<nav class="landing-language" aria-label="Language / Язык"><button type="button" data-lang="ru">RU</button><button type="button" data-lang="en">EN</button></nav><div class="landing-content"><div class="landing-logo"><canvas width="464" height="380" aria-hidden="true"></canvas><img src="landing/logo.png" alt="Tanki X" width="2400" height="2000"></div><h1></h1><p class="landing-tagline"></p><button class="landing-play" type="button"></button><div class="landing-footer"><span>STEEL WARDEN · <span data-disclaimer></span></span><button class="landing-motion" type="button"></button></div></div>';
- document.body.append(hero);
- let language='ru';try{language=localStorage.getItem('tanki.language')==='en'?'en':'ru';}catch{}
- const reduced=matchMedia('(prefers-reduced-motion: reduce)');let animate=!reduced.matches,frame=0,last=0,failed=false;
- const video=document.createElement('video');video.muted=true;video.loop=true;video.playsInline=true;video.preload='none';
- const buffer=document.createElement('canvas');buffer.width=464;buffer.height=760;
- const ctx=buffer.getContext('2d',{willReadFrequently:true}),output=hero.querySelector('canvas').getContext('2d');
- const motion=hero.querySelector('.landing-motion');
- function labels(){const en=language==='en';document.documentElement.lang=language;document.title=en?'Tanki — Play':'Танки — Играть';hero.querySelector('h1').textContent=en?'New mechanics — modules!':'Новая механика — модули!';hero.querySelector('.landing-tagline').textContent=en?'Let the battle begin!':'Да будет жесть!';hero.querySelector('.landing-play').textContent=en?'PLAY':'ИГРАТЬ';hero.querySelector('[data-disclaimer]').textContent=en?'Unofficial prototype':'Неофициальный прототип';motion.textContent=failed?(en?'Static logo':'Статичный логотип'):animate?(en?'Pause animation':'Остановить анимацию'):(en?'Animate logo':'Оживить логотип');motion.setAttribute('aria-pressed',String(animate));hero.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===language)));}
- hero.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{language=b.dataset.lang;try{localStorage.setItem('tanki.language',language);}catch{}labels();});
- function fallback(){failed=true;animate=false;cancelAnimationFrame(frame);video.pause();output?.clearRect(0,0,464,380);motion.disabled=true;labels();}
- function draw(now){
-  if(opened||!animate||document.hidden||failed)return;
-  if(video.readyState>=2&&now-last>=1000/24){
-   try{
-    ctx.drawImage(video,0,0,464,760);
-    const color=ctx.getImageData(0,0,464,380),mask=ctx.getImageData(0,380,464,380).data;
-    for(let i=3;i<color.data.length;i+=4)color.data[i]=mask[i-1];
-    output.putImageData(color,0,0);last=now;
-   }catch{fallback();return;}
+(() => {
+  'use strict';
+  let opened = false;
+  const copy = {
+    ru: {
+      modes: 'Режимы', garage: 'Твой танк', footage: 'Кадры игры', play: 'Играть',
+      eyebrow: 'ТАНКОВЫЕ БОИ · БРАУЗЕРНЫЙ ПРОТОТИП',
+      intro: 'Собери свой танк. Освой полигон. Выходи на арену вместе с другом.',
+      watch: 'Смотреть обзор', note: 'Для игры нужен аккаунт. Управление — клавиатура и мышь.',
+      scene: '01 / ПОЛИГОН SANDBOX', sceneNote: 'Реальный кадр локальной WebGL-сборки',
+      modesTitle: 'У каждого боя — своя задача.', modesIntro: 'Начни с обучения, затем выбирай операцию и сложность.',
+      operations: ['Зачистка', 'Три волны', 'Оборона', 'Командный бой', 'Захват точек'],
+      descriptions: ['Уничтожь три танка противника за пять минут.', 'Отрази три волны. Между ними — короткий ремонт.', 'Удерживай базу 90 секунд и не подпускай противников.', 'Сражайся с ботами в командах 3 на 3. Цель — 10 уничтожений.', 'Захватывай A, B и C. Удерживай точки, чтобы набрать 100 очков.'],
+      network: 'Вместе на одной арене', networkText: 'Сетевой бой на 2–8 игроков. Выбирай комнату, находи быстрый бой или отправляй другу приглашение.',
+      garageTitle: 'Твоя сборка. Твой характер.', garageText: 'Лёгкий корпус или запас брони? Скорострельность или мощный выстрел? Сравни характеристики, выбери башню и дополни танк модулями.',
+      garageCaption: '02 / АНГАР · Реальный кадр прототипа', garageAction: 'Собрать свой танк',
+      footageTitle: 'Из ангара — в бой.', footageText: 'Короткий обзор из настоящих снимков прототипа.',
+      montage: 'Монтаж снимков локальной сборки от 27 ноября 2026 года. Это не видеозапись игрового процесса; интерфейс текущей версии может отличаться.',
+      videoFallback: 'Ваш браузер не поддерживает видео.', download: 'Открыть MP4',
+      finalTitle: 'Первый выезд начинается здесь.', finalText: 'Движение, прицеливание, стрельба и модули — шаг за шагом.',
+      footer: 'Самостоятельный прототип в разработке. Не официальный клиент Tanki Online или Tanki X.',
+      error: 'Не удалось загрузить вход в игру.', retry: 'Повторить',
+      screenshotAlt: 'Бой танка на полигоне Sandbox', garageAlt: 'Танк в ангаре Steel Warden', languages: 'Язык', skip: 'К режимам игры',
+    },
+    en: {
+      modes: 'Modes', garage: 'Your tank', footage: 'Game footage', play: 'Play',
+      eyebrow: 'TANK COMBAT · BROWSER PROTOTYPE',
+      intro: 'Build your tank. Learn the ropes. Enter the arena with a friend.',
+      watch: 'Watch overview', note: 'An account is required. Play with a keyboard and mouse.',
+      scene: '01 / SANDBOX ARENA', sceneNote: 'Actual frame from a local WebGL build',
+      modesTitle: 'Every battle has a purpose.', modesIntro: 'Start with training, then choose your operation and difficulty.',
+      operations: ['Elimination', 'Three waves', 'Base defence', 'Team battle', 'Control points'],
+      descriptions: ['Destroy three enemy tanks in five minutes.', 'Survive three waves with a short repair between them.', 'Hold the base for 90 seconds and keep enemies outside.', 'Fight bots in teams of three. Reach 10 eliminations.', 'Capture A, B and C. Hold them to reach 100 points.'],
+      network: 'Share the arena', networkText: 'Online battles for 2–8 players. Browse rooms, find a quick match or send a friend an invitation.',
+      garageTitle: 'Your build. Your signature.', garageText: 'A light hull or more armour? Rapid fire or a heavy shot? Compare equipment, choose a turret and complete your tank with modules.',
+      garageCaption: '02 / GARAGE · Actual prototype frame', garageAction: 'Build your tank',
+      footageTitle: 'From the garage to the arena.', footageText: 'A short overview made from actual prototype screenshots.',
+      montage: 'Screenshot montage from a local build recorded on November 27, 2026. This is not a gameplay recording; the current interface may differ.',
+      videoFallback: 'Your browser does not support video.', download: 'Open MP4',
+      finalTitle: 'Your first sortie starts here.', finalText: 'Movement, aiming, firing and modules — one step at a time.',
+      footer: 'Independent prototype in development. Not an official Tanki Online or Tanki X client.',
+      error: 'Could not load sign-in.', retry: 'Try again', screenshotAlt: 'Tank battle in the Sandbox arena', garageAlt: 'Tank in the Steel Warden garage', languages: 'Language', skip: 'Skip to game modes',
+    },
+  };
+  let language = 'ru';
+  try { language = localStorage.getItem('tanki.language') === 'en' ? 'en' : 'ru'; } catch {}
+  const background = ['unity-canvas', 'unity-loading-bar'].map(id => document.getElementById(id)).filter(Boolean);
+  const restoreBackground = background.map(el => ({el, inert: el.inert, hidden: el.getAttribute('aria-hidden')}));
+  background.forEach(el => { el.inert = true; el.setAttribute('aria-hidden', 'true'); });
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'landing.css'; document.head.append(css);
+  const page = document.createElement('main'); page.id = 'tanki-landing';
+  page.innerHTML = `
+    <a class="sw-skip" href="#sw-modes" data-copy="skip"></a>
+    <header class="sw-header"><a class="sw-brand" href="#sw-home" aria-label="Steel Warden"><span class="sw-emblem" aria-hidden="true">W</span><span>STEEL<br>WARDEN</span></a>
+      <nav class="sw-nav"><a href="#sw-modes" data-copy="modes"></a><a href="#sw-garage" data-copy="garage"></a><a href="#sw-footage" data-copy="footage"></a></nav>
+      <div class="sw-languages"><button type="button" data-lang="ru">RU</button><button type="button" data-lang="en">EN</button></div>
+    </header>
+    <section class="sw-hero sw-wrap" id="sw-home"><div class="sw-hero-copy"><p class="sw-kicker" data-copy="eyebrow"></p><h1>STEEL<br><span>WARDEN</span></h1><p class="sw-intro" data-copy="intro"></p>
+      <div class="sw-actions"><button class="sw-button" type="button" data-play><span data-copy="play"></span><span class="sw-arrow" aria-hidden="true"></span></button><a class="sw-text-button" href="#sw-footage"><span aria-hidden="true">▷</span> <span data-copy="watch"></span></a></div><p class="sw-note" data-copy="note"></p></div>
+      <figure class="sw-hero-frame"><img src="media/sandbox.png" width="960" height="540" data-alt="screenshotAlt" fetchpriority="high"><figcaption><b data-copy="scene"></b><span data-copy="sceneNote"></span></figcaption><span class="sw-cross" aria-hidden="true">+</span></figure>
+    </section>
+    <section class="sw-section sw-wrap" id="sw-modes" tabindex="-1"><div class="sw-section-heading"><p class="sw-kicker">01 / <span data-copy="modes"></span></p><h2 data-copy="modesTitle"></h2><p data-copy="modesIntro"></p></div><div class="sw-mode-grid"></div><div class="sw-network"><span class="sw-network-mark" aria-hidden="true">↗↗</span><div><h3 data-copy="network"></h3><p data-copy="networkText"></p></div><button class="sw-button sw-small" type="button" data-play data-copy="play"></button></div></section>
+    <section class="sw-garage sw-wrap sw-section" id="sw-garage"><figure><img src="media/garage.png" width="960" height="540" loading="lazy" data-alt="garageAlt"><figcaption data-copy="garageCaption"></figcaption></figure><div><p class="sw-kicker">02 / <span data-copy="garage"></span></p><h2 data-copy="garageTitle"></h2><p data-copy="garageText"></p><button class="sw-button" type="button" data-play data-copy="garageAction"></button></div></section>
+    <section class="sw-section sw-wrap" id="sw-footage"><p class="sw-kicker">03 / <span data-copy="footage"></span></p><h2 data-copy="footageTitle"></h2><p data-copy="footageText"></p><video controls playsinline preload="none" poster="media/sandbox.png" aria-describedby="sw-montage"><source src="media/overview.mp4" type="video/mp4"><span data-copy="videoFallback"></span></video><div class="sw-video-caption"><p id="sw-montage" data-copy="montage"></p><a href="media/overview.mp4" data-copy="download"></a></div></section>
+    <section class="sw-final sw-wrap"><p class="sw-kicker">STEEL WARDEN</p><h2 data-copy="finalTitle"></h2><p data-copy="finalText"></p><button type="button" class="sw-button" data-play data-copy="play"></button><p class="sw-load-error" role="alert" hidden></p></section>
+    <footer class="sw-footer sw-wrap"><strong>STEEL WARDEN / PROTOTYPE</strong><p data-copy="footer"></p></footer>`;
+  document.body.append(page);
+  function labels() {
+    const t = copy[language]; document.documentElement.lang = language; document.title = 'Steel Warden — ' + t.play;
+    page.querySelectorAll('[data-copy]').forEach(el => { el.textContent = t[el.dataset.copy]; });
+    page.querySelectorAll('[data-alt]').forEach(el => { el.alt = t[el.dataset.alt]; });
+    page.querySelector('.sw-languages').setAttribute('aria-label', t.languages);
+    page.querySelector('video').setAttribute('aria-label', t.footageText);
+    page.querySelectorAll('[data-lang]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.lang === language)));
+    const grid = page.querySelector('.sw-mode-grid'); grid.replaceChildren();
+    t.operations.forEach((title, i) => { const card = document.createElement('article'); const n = document.createElement('span'); n.className = 'sw-mode-number'; n.textContent = '0' + (i + 1); const h = document.createElement('h3'); h.textContent = title; const p = document.createElement('p'); p.textContent = t.descriptions[i]; card.append(n, h, p); grid.append(card); });
   }
-  frame=requestAnimationFrame(draw);
- }
- function update(){
-  cancelAnimationFrame(frame);
-  if(!animate||document.hidden||opened||failed){video.pause();return;}
-  if(!video.src)video.src='landing/fire.mp4';
-  video.play().then(()=>{if(!opened&&animate&&!document.hidden){cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);}}).catch(()=>{animate=false;labels();});
- }
- video.addEventListener('error',fallback);
- motion.onclick=()=>{animate=!animate;labels();update();};
- const visibility=()=>update(),preference=()=>{animate=!reduced.matches;labels();update();};
- document.addEventListener('visibilitychange',visibility);reduced.addEventListener('change',preference);
- document.addEventListener('tanki-landing-close',()=>{cancelAnimationFrame(frame);video.pause();video.removeAttribute('src');video.load();document.removeEventListener('visibilitychange',visibility);reduced.removeEventListener('change',preference);},{once:true});
- hero.querySelector('.landing-play').onclick=openGame;
- labels();if(ctx&&output)update();else fallback();
+  function openGame() {
+    if (opened) return; opened = true;
+    page.querySelector('video').pause();
+    page.querySelectorAll('[data-play]').forEach(el => { el.disabled = true; });
+    const script = document.createElement('script'); script.src = 'auth.js';
+    script.onload = () => { restoreBackground.forEach(({el, inert, hidden}) => { el.inert = inert; if(hidden === null)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden', hidden); }); document.dispatchEvent(new Event('tanki-landing-close')); page.remove(); };
+    script.onerror = () => { opened = false; script.remove(); const error = page.querySelector('.sw-load-error'); error.hidden = false; error.textContent = copy[language].error + ' ' + copy[language].retry; page.querySelectorAll('[data-play]').forEach(el => { el.disabled = false; }); error.scrollIntoView({ block: 'center' }); };
+    document.body.append(script);
+  }
+  page.querySelectorAll('[data-play]').forEach(el => el.addEventListener('click', openGame));
+  page.querySelectorAll('[data-lang]').forEach(el => el.addEventListener('click', () => { language = el.dataset.lang; try { localStorage.setItem('tanki.language', language); } catch {} labels(); }));
+  labels();
+  if (new URLSearchParams(location.search).has('auth')) openGame();
 })();
