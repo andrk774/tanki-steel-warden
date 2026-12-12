@@ -30,7 +30,7 @@ Clients interpolate state and render effects. Server simulation owns all damage.
 Fixed server step: 50 ms; at most 250 ms catch-up after a scheduling stall.
 Match: 180 simulated seconds after the second player joins; respawn: 3 seconds.
 Base hull armor/speed/mass and 300 shield; shield recovery after 7 seconds.
-No account progression, modules or rewards in this mode.
+Account progression, modules and server-settled rewards are described below.
 Physics is the game's arcade model on exported Unity navigation and colliders,
 not a headless Unity/PhysX instance. Cosmetic suspension/recoil are client-side.
 Twins: swept sphere, 55 m/s; Railgun: 0.65 s charge; Firebird: cone and distance falloff.
@@ -72,3 +72,45 @@ inventory: id, revision, item, grant boolean (base Wasp/Smoky cannot be revoked)
 module-edit: id, revision, module 0..16, level 1..5, blueprints 0..1000000.
 backup creates a private account-store copy; backup-download takes its exact id.
 Ban revokes the session and is rechecked by the arena authentication loop.
+
+First-battle update 2026-12-12
+------------------------------
+POST /player/lobby uses the authenticated player cookie and JSON request body.
+The existing same-origin and JSON body rules apply. Actions:
+  {"action":"list"}
+  {"action":"quick","map":"SandboxBattle"}
+  {"action":"join","room":"sw-0123456789"}
+  {"action":"leave"}
+  {"action":"invite","friendId":"account-id","map":"SandboxBattle"}
+  {"action":"accept","id":"invitation-id"}
+  {"action":"decline","id":"invitation-id"}
+Responses contain rooms, invitations, mutual friends and the caller's reservation.
+Quick/join/accept also return joined={room,map,expires}. Expiry is Unix milliseconds.
+Reserving does not open a battle: the Unity client subsequently sends its normal
+authenticated WebSocket join. Room capacity counts players and unexpired leases.
+One account has at most one reservation; leases last 120 seconds. Matchmaking
+excludes solo/practice/finished rooms and ongoing matches after 150 seconds.
+At most 64 rooms can be created through the lobby. No skill/rank matching yet.
+Invitations reserve a seat only for a mutual friend and expire with the lease.
+Typical error codes: room_unavailable, already_in_battle, friend_required,
+friend_busy, invitation_expired, unknown_map, server_busy. State is not persistent.
+
+Training joins use solo=7, difficulty=0. Available to ordinary accounts.
+The server starts a private, enemy-free operation with a 600-second limit.
+State.trainingStep: 0 movement (8m), 1 turret turn (45 degrees), 2 actual shot,
+3 accepted module activation, 4 completion. Progress is ordered and server observed.
+No crystals or supply drops. Completion sets the account's trainingCompleted flag.
+The updated client includes an offline training path without account rewards.
+
+On settlement, state.reward contains the viewing player's result:
+  {award,base,bonus,multiplier,activeSeconds,requiredSeconds,reason}
+Solo requires victory and 30 seconds active play; bases for modes 0/1/2/5/6 are
+150/350/250/300/300, multiplied by difficulty 0.8/1/1.3 and rounded down.
+Multiplayer requires a full 180-second match and two accounts with at least
+60 active seconds each. Base=50; bonus=10 per kill (up to 20 kills), plus 100 for
+a positive leading score, including tied leaders. Premium multiplies that total
+by 2.5. award is the actual credit after the account balance cap, not an estimate.
+Reasons: complete, balance_cap, training, practice, victory_required,
+activity_required, participants_required, unfinished, unavailable.
+The same settlement populates the account and the packet, once per match.
+These fields extend protocol 2. Update the client and server together.

@@ -90,3 +90,7 @@
 
 # Small README screenshots must render without fetching Git LFS.
 docs/screenshots/*.png -filter -diff -merge -text
+
+# Small web presentation media must work without Unity/LFS setup.
+Assets/WebGLTemplates/TankiGarage/media/*.png -filter -diff -merge -text
+Assets/WebGLTemplates/TankiGarage/media/*.mp4 -filter -diff -merge -text

@@ -60,7 +60,7 @@ namespace TankiIntegration
             catalogScroll.viewport=viewport;catalogScroll.content=catalog;
             catalogScroll.horizontal=true;catalogScroll.vertical=false;
             catalogScroll.movementType=ScrollRect.MovementType.Clamped;catalogScroll.scrollSensitivity=35;
-            Label(tray.transform,"Catalog note","Выбор карточки меняет только предпросмотр. Для боя нажмите «Установить».",44,244,1100,24,14,muted);
+            Label(tray.transform,"Catalog note","Слева — установленная деталь, справа — выбранная. Учитываются её улучшения, без эффектов модулей.\nКарточка меняет только предпросмотр. Для боя нажмите «Установить».",44,233,1200,42,12,muted);
             Btn(tray.transform,"Workshop","УЛУЧШЕНИЯ",1320,238,236,34,ink,UpgradeDialog);
             SwitchEquipmentTab(category);
         }
@@ -113,6 +113,13 @@ namespace TankiIntegration
             Debug.Log("GARAGE_SELECTION: "+ItemName(catalogItems[selectedPart])+"; owned="+IsOwned(catalogItems[selectedPart]));
         }
 
+        static string CompareStat(string label,float installed,float selected,string unit="")
+        {
+            float delta=selected-installed;
+            string sign=delta>0?"+":"";
+            return label+": "+installed.ToString("0.##")+" → "+selected.ToString("0.##")+unit+" ("+sign+delta.ToString("0.##")+")";
+        }
+
         void RefreshEquipmentDetails()
         {
             var item=catalogItems[selectedPart];bool purchased=IsOwned(item),installed=IsInstalled(item);
@@ -120,15 +127,23 @@ namespace TankiIntegration
             previewTitle.text=previewHull.Name.ToUpperInvariant()+" / "+previewTurret.Name.ToUpperInvariant();
             partStatus.color=installed?cyan:purchased?gold:muted;
             partStatus.text=installed?"УСТАНОВЛЕНО НА ТАНК":purchased?"ДОСТУПНО · ПРЕДПРОСМОТР":"НЕ ПРИОБРЕТЕНО\nЦена: "+ItemPrice(item).ToString("N0")+" кристаллов";
+            partStats.fontSize=15;
             if(item is TankHull h)
             {
-                float turn=1/Mathf.Sqrt(BattleMotion.Mass(h.Name));
-                partStats.text="УРОВЕНЬ "+BattleRules.Level(h.Name)+" / 3\n\nБроня: "+(BattleRules.Armor(h.Name)*BattleRules.ArmorMultiplier(h.Name)).ToString("0")+"\nЩит: "+BattleRules.Shield(h.Name).ToString("0")+"\nСкорость: "+(BattleRules.MoveSpeed(h.Name)*BattleRules.SpeedMultiplier(h.Name)).ToString("0.#")+" м/с\nПоворот: "+(55*turn).ToString("0")+"–"+(85*turn).ToString("0")+"°/с";
+                string current=info.chosenHull.Name;
+                partStats.text="УРОВЕНЬ "+BattleRules.Level(h.Name)+" / 3 · Сравнение с "+current+"\n\n"+
+                    CompareStat("Броня",BattleRules.Armor(current)*BattleRules.ArmorMultiplier(current),BattleRules.Armor(h.Name)*BattleRules.ArmorMultiplier(h.Name))+"\n"+
+                    CompareStat("Щит",BattleRules.Shield(current),BattleRules.Shield(h.Name))+"\n"+
+                    CompareStat("Скорость",BattleRules.MoveSpeed(current)*BattleRules.SpeedMultiplier(current),BattleRules.MoveSpeed(h.Name)*BattleRules.SpeedMultiplier(h.Name)," м/с")+"\n"+
+                    CompareStat("Поворот",85/Mathf.Sqrt(BattleMotion.Mass(current)),85/Mathf.Sqrt(BattleMotion.Mass(h.Name)),"°/с");
             }
-            else if(item is TankTurret)
+            else if(item is TankTurret t)
             {
-                var t=(TankTurret)item;int tier=installed?Mathf.Clamp(info.turretTier,0,t.modifications.Count-1):0;var m=t.modifications[tier];
-                partStats.text="УРОВЕНЬ "+BattleRules.Level(t.Name)+" / 3\n\nУрон: "+(BattleRules.Damage(t.Name)*BattleRules.DamageMultiplier(t.Name)).ToString("0.#")+"\nПерезарядка: "+BattleRules.Reload(t.Name).ToString("0.##")+" с\nДальность: "+BattleRules.Range(t.Name)+" м\nПоворот: 155°/с";
+                string current=info.chosenTurret.Name;
+                partStats.text="УРОВЕНЬ "+BattleRules.Level(t.Name)+" / 3 · Сравнение с "+current+"\n\n"+
+                    CompareStat("Урон",BattleRules.Damage(current)*BattleRules.DamageMultiplier(current),BattleRules.Damage(t.Name)*BattleRules.DamageMultiplier(t.Name))+"\n"+
+                    CompareStat("Перезарядка",BattleRules.Reload(current),BattleRules.Reload(t.Name)," с")+"\n"+
+                    CompareStat("Дальность",BattleRules.Range(current),BattleRules.Range(t.Name)," м")+"\nПоворот: 155°/с";
             }
             else partStats.text=RareCosmetics.Rarity(ItemName(item))+"\n\n"+"ОКРАСКА КОМПЛЕКТА\n\nПрименяется к корпусу и башне.\n\nНе изменяет боевые характеристики.";
             bool affordable=info.CurrencyProp.Amount>=ItemPrice(item);

@@ -7,11 +7,12 @@
  const chat=document.createElement('script');chat.src='chat.js';document.head.append(chat);
  const support=document.createElement('script');support.src='support.js';document.head.append(support);
  const friends=document.createElement('script');friends.src='friends.js';document.head.append(friends);
+ const lobby=document.createElement('script');lobby.src='lobby.js';document.head.append(lobby);
  const referrals=document.createElement('script');referrals.src='referrals.js';document.head.append(referrals);
  const shop=document.createElement('script');shop.src='tankcoins.js';document.head.append(shop);
  const css=document.createElement('link');css.rel='stylesheet';css.href='auth.css';document.head.append(css);
  const overlay=document.createElement('section');overlay.id='auth-overlay';
- overlay.innerHTML='<div class="auth-story"><div class="auth-kicker"></div><h1>TANKI</h1><p></p></div><form class="auth-form"><h2></h2><label><span data-label="username"></span><input name="username" autocomplete="username" required pattern="[A-Za-z0-9_]{3,24}" maxlength="24" autocapitalize="none" spellcheck="false"></label><label><span data-label="password"></span><input name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128"></label><button type="submit"></button><button type="button" id="toggle"></button><p role="status" aria-live="polite" id="auth-status"></p><small></small></form>';
+ overlay.innerHTML='<div class="auth-story"><div class="auth-kicker"></div><h1>STEEL<br>WARDEN</h1><p></p></div><form class="auth-form"><h2></h2><label><span data-label="username"></span><input name="username" autocomplete="username" required pattern="[A-Za-z0-9_]{3,24}" maxlength="24" autocapitalize="none" spellcheck="false"></label><label><span data-label="password"></span><input name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128"></label><button type="submit"></button><button type="button" id="toggle"></button><p role="status" aria-live="polite" id="auth-status"></p><small></small></form>';
  document.body.append(overlay);
  const switcher=document.createElement('nav');switcher.className='auth-language';switcher.setAttribute('aria-label','Language / Язык');
  for(const code of ['ru','en']){const b=document.createElement('button');b.type='button';b.textContent=code.toUpperCase();b.dataset.language=code;b.onclick=()=>setLanguage(code);switcher.append(b);}document.body.append(switcher);
@@ -19,7 +20,7 @@
  let register=!!invite,out=null;const form=overlay.querySelector('form'),status=overlay.querySelector('[role=status]');
  const referralLabel=document.createElement('label'),referralText=document.createElement('span'),referralInput=document.createElement('input');referralInput.name='referralCode';referralInput.maxLength=16;referralInput.pattern='[A-Fa-f0-9]{16}';referralInput.autocomplete='off';referralInput.value=invite;referralLabel.append(referralText,referralInput);form.insertBefore(referralLabel,form.querySelector('[type=submit]'));
  errors['Неверный код приглашения']='Invalid invitation code';errors['Приглашение уже использовано']='Invitation already used';
- function setLanguage(code){language=code;document.documentElement.lang=code;document.title=code==='en'?'Tanki — Hangar':'Танки — Ангар';try{localStorage.setItem('tanki.language',code);}catch{}
+ function setLanguage(code){language=code;document.documentElement.lang=code;document.title=code==='en'?'Steel Warden — Garage':'Steel Warden — Ангар';try{localStorage.setItem('tanki.language',code);}catch{}
   const t=copy[code];overlay.querySelector('.auth-kicker').textContent=t.kicker;overlay.querySelector('.auth-story p').textContent=t.story;
   referralLabel.style.display=register?'grid':'none';referralInput.disabled=!register;referralText.textContent=code==='en'?'Invitation code (optional)':'Код приглашения (необязательно)';
   form.querySelector('h2').textContent=register?t.register:t.login;for(const key of ['username','password'])form.querySelector('[data-label='+key+']').textContent=t[key];form.querySelector('[type=submit]').textContent=register?t.create:t.submit;form.querySelector('#toggle').textContent=register?t.existing:t.register;form.querySelector('small').textContent=t.hint;form.elements.password.autocomplete=register?'new-password':'current-password';status.textContent='';
