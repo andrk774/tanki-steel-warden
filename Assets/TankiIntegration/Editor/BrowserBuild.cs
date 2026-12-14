@@ -13,6 +13,7 @@ namespace TankiIntegration.Editor
         [MenuItem("Tanki/Build browser game")]
         public static void Build()
         {
+            PaintCatalog.Install();
             ConceptSeriesBuild.Install();
             ArmorFinish.Install();
             ExtraArenaInstaller.Install();
