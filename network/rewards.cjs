@@ -1,5 +1,12 @@
 'use strict';
 const soloBase={0:150,1:350,2:250,5:300,6:300};
+function hasOpponents(room,eligible){
+  return new Set(eligible.map(p=>p.accountId)).size>=2&&(!room.teamBattle||new Set(eligible.map(p=>p.team)).size>=2);
+}
+function wonMatch(room,player,eligible){
+  if(room.teamBattle)return room.scores[player.team]>room.scores[1-player.team];
+  return player.kills>0&&player.kills===Math.max(...eligible.map(p=>p.kills));
+}
 function quote(room,player,profile,eligible=[]){
   const solo=room.solo!==undefined;
   const result={award:0,base:0,bonus:0,multiplier:1,activeSeconds:Math.floor(player.activeSeconds||0),requiredSeconds:solo?30:60,reason:'complete'};
@@ -14,9 +21,8 @@ function quote(room,player,profile,eligible=[]){
     if(!Object.hasOwn(soloBase,room.solo)||![0,1,2].includes(room.difficulty))return no('unavailable');
     result.base=Math.floor(soloBase[room.solo]*[.8,1,1.3][room.difficulty]);
   }else{
-    if(new Set(eligible.map(p=>p.accountId)).size<2||room.teamBattle&&new Set(eligible.map(p=>p.team)).size<2)return no('participants_required');
-    const best=Math.max(...eligible.map(p=>p.kills));
-    const won=room.teamBattle?room.scores[player.team]>room.scores[1-player.team]:player.kills===best&&best>0;
+    if(!hasOpponents(room,eligible))return no('participants_required');
+    const won=wonMatch(room,player,eligible);
     result.base=50;result.bonus=Math.min(20,Math.max(0,player.kills))*10+(won?100:0);
     result.multiplier=profile.premiumUntil>Date.now()?2.5:1;
   }
@@ -25,4 +31,4 @@ function quote(room,player,profile,eligible=[]){
   if(result.award<total)result.reason='balance_cap';
   return result;
 }
-module.exports={quote};
+module.exports={quote,hasOpponents,wonMatch};

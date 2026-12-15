@@ -249,12 +249,13 @@ function createAdmin(options={}){
   room.rewardSettled=true;room.rewardResults=new Map();
   const humans=[...room.players.values()].filter(p=>!p.bot);
   const eligible=humans.filter(p=>p.accountId&&p.activeSeconds>=60&&db.players.some(a=>a.id===p.accountId&&!(a.bannedUntil>Date.now())));
+  const rewards=require('./rewards.cjs');
   const ranked=room.solo===undefined&&!room.closed&&!room.practice&&(room.elapsed>=180||room.early)
-   &&new Set(eligible.map(p=>p.accountId)).size>=2&&(!room.teamBattle||new Set(eligible.map(p=>p.team)).size>=2);
+   &&rewards.hasOpponents(room,eligible);
   let changed=false;
   for(const result of humans){
    const p=db.players.find(p=>p.id===result.accountId);
-   const reward=require('./rewards.cjs').quote(room,result,p,eligible);
+   const reward=rewards.quote(room,result,p,eligible);
    room.rewardResults.set(result.id,reward);
    if(!p||p.bannedUntil>Date.now())continue;
    if(room.solo===7&&room.training?.step===4&&!p.trainingCompleted){p.trainingCompleted=true;p.revision++;changed=true;}
@@ -262,7 +263,7 @@ function createAdmin(options={}){
     record(p,result,room.victory);changed=true;
    }
    if(ranked&&eligible.includes(result)){
-    const won=room.teamBattle?room.scores[result.team]>room.scores[1-result.team]:result.kills>0&&result.kills===Math.max(...eligible.map(x=>x.kills));
+    const won=rewards.wonMatch(room,result,eligible);
     if(room.teamBattle&&room.scores[0]!==room.scores[1])p.rating=Math.max(0,(p.rating||0)+(won?25:-10));
     record(p,result,won);community.contribute(db,p);result.award=reward.award;changed=true;
    }

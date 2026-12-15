@@ -5,7 +5,7 @@
  const button=(text,action,cls)=>{const b=el('button',text,cls);b.type='button';b.onclick=action;return b;};
  const avatar=id=>'avatars/avatars-'+String(id||1).padStart(2,'0')+'.png';
  const tier=i=>(en()?['Bronze','Silver','Gold','Diamond']:['Бронза','Серебро','Золото','Алмаз'])[i||0];
- const dialog=el('dialog',undefined,'sw-lobby');
+ const dialog=el('dialog',undefined,'sw-squad-panel');
  dialog.innerHTML='<header><div><small>STEEL WARDEN / 04</small><h2></h2></div><button class="dismiss">×</button></header><div class="sw-content"><section><h3></h3><div class="pilots"></div><div class="invitation"></div><div class="squad-actions"></div><p class="sw-tip"></p></section><section><h3></h3><select class="arena"></select><div class="match-actions"></div><p class="match-tip"></p></section></div><footer><div class="sw-event"></div><div class="sw-avatars"></div></footer><p role="status"></p>';
  const get=s=>dialog.querySelector(s);
  const status=get('[role=status]'),arena=get('select');

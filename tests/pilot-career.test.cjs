@@ -37,3 +37,18 @@ test('Two account histories use team scores, skip training and private matches',
  assert.deepEqual(a.career,{battles:1,wins:0,kills:2,deaths:1});
  assert.deepEqual(b.career,{battles:1,wins:1,kills:2,deaths:1});
 });
+test('Early team victory credits the winning team once and matches the result screen',t=>{
+ const {control,load}=setup(t);
+ const players=new Map(['a','b'].map((id,team)=>[id,{id,...pilot(id,team)}]));
+ const match={id:'early',teamBattle:true,scores:[0,5],finished:true,elapsed:115,early:true,players};
+ players.get('b').team=0;
+ control.settle({...match});
+ assert.deepEqual(load().map(p=>p.balance),[100,100]);
+ players.get('b').team=1;
+ control.settle(match);control.settle(match);
+ const [a,b]=load();
+ assert.deepEqual([a.balance,b.balance],[170,270]);
+ assert.deepEqual([a.rating,b.rating],[0,25]);
+ assert.equal(match.rewardResults.get('a').award,a.balance-100);
+ assert.equal(match.rewardResults.get('b').award,b.balance-100);
+});

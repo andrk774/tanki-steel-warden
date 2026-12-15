@@ -50,3 +50,13 @@ test('real API and WebSockets: friends enter one room and reconnect without a du
   assert.equal(welcome.resumed,true);assert.equal(welcome.id,original.id);assert.equal(f.server.arena.rooms.get(join.room).players.size,2);
  }finally{for(const c of [a,b,resumed])if(c)await c.close();await f.close();}
 });
+test('Public quick match leaves pending squad seats alone and skips private sessions',()=>{
+ const maps=new Map([['SandboxBattle',{}]]);
+ const squad={map:'SandboxBattle',players:new Map(),teamBattle:true,seats:new Map([['a',{team:0,until:Date.now()+90000}]])};
+ const rooms=new Map([['squad',squad],['private',{map:squad.map,players:new Map([['a',{accountId:'a'}]]),closed:true}]]);
+ const lobby=createLobby(rooms,maps),p={id:'b',name:'Beta'};
+ assert.deepEqual(lobby.handle(p,{action:'list'},[p]).rooms,[]);
+ assert.equal(rooms.get('squad'),squad);
+ const picked=lobby.handle(p,{action:'quick',map:squad.map},[p]).joined;
+ assert(!['squad','private'].includes(picked.room));
+});
