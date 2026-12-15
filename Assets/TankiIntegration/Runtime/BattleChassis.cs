@@ -79,6 +79,7 @@ namespace TankiIntegration
             float acceleration=(ForwardSpeed-lastSpeed)/dt;lastSpeed=ForwardSpeed;
             float pitch=Mathf.Clamp(-acceleration*.14f,-2.5f,2.5f),roll=Mathf.Clamp(-turn/dt*ForwardSpeed*.12f,-2,2);
             var slope=Quaternion.FromToRotation(Vector3.up,transform.InverseTransformDirection(GroundNormal));
+            if(wardenTracks!=null)foreach(var belt in wardenTracks)belt.SetSuspension(pitch,roll,1-Mathf.Exp(-7*dt));
             visual.localRotation=Quaternion.Slerp(visual.localRotation,slope*Quaternion.Euler(pitch,0,roll),1-Mathf.Exp(-7*dt));
             visual.localPosition=Vector3.Lerp(visual.localPosition,baseLocalPosition+Vector3.up*heave,1-Mathf.Exp(-9*dt));
         }

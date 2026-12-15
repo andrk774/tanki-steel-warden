@@ -65,13 +65,22 @@ namespace TankiIntegration
             muzzleLocal=new Vector3(0,gunBounds.center.y,gunBounds.max.z+.12f);
             var muzzlePoint=turret.GetComponentsInChildren<Transform>().FirstOrDefault(t=>t.name=="muzzle_point");
             if(muzzlePoint)muzzleLocal=turret.InverseTransformPoint(muzzlePoint.position);
-            RareCosmetics.Apply(hull,turret,skin);
+            var style=isPlayer ? WardenStyle.Active : new WardenStyle();
+            var baseSkin=style.Resolve(false,skin);
+            var topSkin=style.Resolve(true,skin);
+            RareCosmetics.Apply(hull,turret,baseSkin);
+            BorealTrim.Fit(hull, hullName, false);
+            BorealTrim.Fit(turret, gunName, true);
             armor=visual.GetComponentsInChildren<Renderer>();properties=new MaterialPropertyBlock();
             foreach(var r in armor)
             {
+                bool top=r.transform.IsChildOf(turret);
+                skin=top?topSkin:baseSkin;
                 r.GetPropertyBlock(properties);properties.SetFloat("_isSkin",skin?1:0);properties.SetFloat("_Smoothness",.58f);properties.SetFloat("_LightStrength",1.25f);
                 if(skin)properties.SetTexture("_Skin",skin.skinTexture);
-                if(!player)properties.SetColor("_PaintColor",new Color(.28f,.37f,.32f));
+                BorealFinish.Apply(r,hull,turret,skin,properties);
+                style.Apply(r,top,properties);
+                if(!player)properties.SetColor("_PaintColor",new Color(.77f,.87f,.82f));
                 r.SetPropertyBlock(properties);
             }
             var box=gameObject.AddComponent<BoxCollider>();box.center=new Vector3(0,1.1f,0);box.size=new Vector3(3.2f,2.2f,4.6f);

@@ -2,7 +2,7 @@
 const crypto=require('node:crypto');
 // No per-player collection quota. Bound only the unclaimed objects on the map.
 function tick(room,data,map,reward){
- if(!room.started||room.finished||room.practice)return;
+ if(!room.started||room.finished||room.practice||room.closed)return;
  room.drops??=[];room.nextDrop??=10;room.dropSequence??=0;
  room.drops=room.drops.filter(d=>room.elapsed<d.expires);
  if(room.elapsed>=room.nextDrop&&room.drops.length<6){

@@ -35,6 +35,18 @@ namespace TankiIntegration
             value=value.Replace("ЩИТ","SHIELD").Replace("°/с","°/s");value=Regex.Replace(value,@"\bВЫ\b","YOU");
             value=Regex.Replace(value,@"(?<=\d)\s*м/с", " m/s");value=Regex.Replace(value,@"(?<=\d)\s*с\b", " s");value=Regex.Replace(value,@"(?<=\d)\s*м\b", " m");return value;
         }
+        [UnityEngine.Scripting.Preserve]
+        public void EnterMatch(string json)
+        {
+            var garage=FindObjectOfType<GarageMenu>();
+            if(garage)garage.EnterMatch(json);
+        }
+        [UnityEngine.Scripting.Preserve]
+        public void HangarAction(string action)
+        {
+            var garage=FindObjectOfType<GarageMenu>();
+            if(garage)garage.WebAction(action);
+        }
         void LateUpdate()
         {
             if(Time.unscaledTime<next)return;next=Time.unscaledTime+.2f;

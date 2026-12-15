@@ -11,7 +11,7 @@ public class AIFirebird : AIShooting
     float timeOfLife;
 
    
-    void Start()
+    private new void Start()
     {
         source = GetComponentInParent<TankEntity>();
         muzzle = transform.Find("muzzle");
@@ -87,7 +87,7 @@ public class AIFirebird : AIShooting
     }
 
     // Update is called once per frame
-    void Update()
+    private new void Update()
     {
         if (GameHandler.instance.GameIsPaused || isStunned) //Checking pause
         {

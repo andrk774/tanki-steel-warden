@@ -27,7 +27,7 @@ namespace TankiIntegration
         Text tankName, hullLabel, turretLabel, skinLabel, levelLabel, missionNumber, stats, message;
         Button launch;
         GameObject modal, preview;
-        Material metal, dark, floor, pale, blue, yellow, white;
+        Material metal, dark, pale, blue, yellow, white;
         float yaw = -22f, dragYaw, distance = .76f;
         int levelIndex;
         bool loading;
@@ -49,6 +49,7 @@ namespace TankiIntegration
             returnFont=interfaceFont;
             SceneManager.sceneLoaded-=LegacyReturn;
             SceneManager.sceneLoaded+=LegacyReturn;
+            if(!AdminProfileSync.Online)WardenStyle.Load("local");
             BuildHangar();
             BrowserGraphics.Apply();
             BuildInterface();
@@ -79,12 +80,19 @@ namespace TankiIntegration
             owned.Add(m); return m;
         }
 
+        // The editor also builds the hangar for paint previews, outside the play loop.
+        static void ReleasePreviewObject(Object item)
+        {
+            if (Application.isPlaying) Destroy(item);
+            else DestroyImmediate(item);
+        }
+
         GameObject Box(string name, Vector3 position, Vector3 size, Material mat, Vector3 rotation = default)
         {
             var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
             g.name = name; g.transform.SetParent(hangar, false);
             g.transform.localPosition = position; g.transform.localScale = size; g.transform.localEulerAngles = rotation;
-            g.GetComponent<Renderer>().sharedMaterial = mat; Destroy(g.GetComponent<Collider>()); return g;
+            g.GetComponent<Renderer>().sharedMaterial = mat; ReleasePreviewObject(g.GetComponent<Collider>()); return g;
         }
 
         void Beam(string name, Vector3 a, Vector3 b, float width, Material mat)
@@ -93,12 +101,12 @@ namespace TankiIntegration
             g.transform.up = b-a;
         }
 
-        void Pipe(Vector3 a, Vector3 b, float radius, Material mat)
+        Transform Pipe(Vector3 a, Vector3 b, float radius, Material mat)
         {
             var g = GameObject.CreatePrimitive(PrimitiveType.Cylinder); g.name = "Pipe";
             g.transform.SetParent(hangar, false); g.transform.position = (a+b)/2;
             g.transform.up = b-a; g.transform.localScale = new Vector3(radius * 2, (b-a).magnitude/2, radius * 2);
-            g.GetComponent<Renderer>().sharedMaterial = mat; Destroy(g.GetComponent<Collider>());
+            g.GetComponent<Renderer>().sharedMaterial = mat; ReleasePreviewObject(g.GetComponent<Collider>());return g.transform;
         }
 
         void BuildHangar()
@@ -107,18 +115,13 @@ namespace TankiIntegration
             metal = Mat("Brushed steel", new Color(.24f,.28f,.32f), .65f, .45f);
             dark = Mat("Graphite", new Color(.065f,.085f,.105f), .45f);
             pale = Mat("Concrete", new Color(.16f,.19f,.23f), .15f);
-            floor = Mat("Floor plates", new Color(.17f,.2f,.23f), .55f, .3f);
+            var floor = DeckSteel("Side workshops", 9, 24);
+            var ends = DeckSteel("End workshops", 6, 9);
+            var cladding = Mat("Workshop bays", new Color(.79f,.86f,.98f), .19f, .33f);
+            cladding.mainTexture = Resources.Load<Texture2D>("WorldArt/Factory");
             blue = Mat("Arc blue", new Color(.04f,.45f,1), .1f, .5f, true);
             yellow = Mat("Safety yellow", new Color(.8f,.47f,.07f), .25f);
             white = Mat("Work light", new Color(.64f,.8f,1), 0, .4f, true);
-            // Deterministic fine surface wear; no external texture download required.
-            var tex = new Texture2D(256,256,TextureFormat.RGB24,false) { wrapMode = TextureWrapMode.Repeat };
-            var pixels = new Color[256*256]; var rng = new System.Random(193);
-            for (int y=0;y<256;y++) for(int x=0;x<256;x++)
-            { float v = .55f + (float)rng.NextDouble() * .15f; if (x%64 < 2 || y%64 < 2) v *= .45f; pixels[y*256+x] = new Color(v,v,v); }
-            tex.SetPixels(pixels); tex.Apply(); owned.Add(tex);
-            floor.mainTexture = tex; floor.mainTextureScale = new Vector2(8,8);
-            metal.mainTexture = tex;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(.22f,.27f,.34f);
             RenderSettings.ambientEquatorColor = new Color(.12f,.16f,.21f);
@@ -129,16 +132,27 @@ namespace TankiIntegration
             foreach(float side in new[]{-1f,1f})
             {
                 Box("Side floor",new Vector3(side*18.5f,-.3f,0),new Vector3(23,.6f,60),floor);
-                Box("End floor",new Vector3(0,-.3f,side*19.5f),new Vector3(14,.6f,21),floor);
+                Box("End floor",new Vector3(0,-.3f,side*19.5f),new Vector3(14,.6f,21),ends);
             }
             Box("Back wall", new Vector3(0,7,-17), new Vector3(52,14,1), dark);
             for(int i=-3;i<=3;i++)
             {
                 float x=i*8;
-                Box("Wall panel", new Vector3(x,5,-16.3f), new Vector3(7.4f,9,.5f), pale);
+                Box("Wall panel", new Vector3(x,5,-16.3f), new Vector3(7.4f,9,.5f), cladding);
                 Box("Wall column", new Vector3(x+4,7,-15.7f), new Vector3(.65f,14,1.4f), metal);
                 Beam("Roof truss", new Vector3(x,13,-16), new Vector3(x,13,15), .4f, metal);
                 Box("Roof lamp", new Vector3(x,12.8f,-1), new Vector3(.18f,.1f,5), white);
+            }
+            // Enclose the side galleries while leaving the overhead lighting unobstructed.
+            foreach (float side in new[] {-1f, 1f})
+            {
+                for (int i = -1; i <= 2; i++)
+                {
+                    float z = i * 8f - 4f;
+                    Box("Workshop bay", new Vector3(side*18,5,z), new Vector3(8,10,.45f), cladding, new Vector3(0,-side*90,0));
+                    Box("Gallery upright", new Vector3(side*17.65f,5,z+4), new Vector3(.7f,10,.36f), metal);
+                    Box("Bay work light", new Vector3(side*17.55f,6,z), new Vector3(.13f,.095f,4), white);
+                }
             }
             Pipe(new Vector3(-25,2.3f,-14), new Vector3(25,2.3f,-14), .65f, metal);
             Pipe(new Vector3(-25,1.15f,-14), new Vector3(25,1.15f,-14), .3f, dark);
@@ -167,7 +181,7 @@ namespace TankiIntegration
             Beam("Handrail",new Vector3(-23,5,-10.4f),new Vector3(23,5,-10.4f),.08f,metal);
             Beam("Rail",new Vector3(-23,4.4f,-10.4f),new Vector3(23,4.4f,-10.4f),.06f,metal);
             Box("Service platform",new Vector3(0,.45f,0),new Vector3(8,.9f,13),dark);
-            Box("Platform deck",new Vector3(0,.96f,0),new Vector3(7.6f,.15f,12.7f),metal);
+            Box("Platform deck",new Vector3(0,.96f,0),new Vector3(7.6f,.15f,12.7f),DeckSteel("Lift bed", 4, 6));
             for(int i=-3;i<=3;i++) foreach(float side in new[]{-1f,1f})
             {
                 Box("Floor guidance",new Vector3(side*6,.02f,i*3),new Vector3(.13f,.035f,1.8f),blue);
@@ -197,18 +211,27 @@ namespace TankiIntegration
             DetailHangar();
             RoundDisplayPlatform();
             CombineArchitecture();
+            BuildMovingBay(sun,fill); SetBay(WardenStyle.Active.bay);
             PositionCamera();
         }
 
+        float cameraAspect;
         void PositionCamera()
         {
             cam.transform.position=new Vector3(13.5f,10,19)*distance;
-            cam.transform.LookAt(new Vector3(-.25f,2.2f,0));
+            cameraAspect=cam.aspect;
+            float widen=Mathf.Clamp(.99f/Mathf.Max(cameraAspect,.25f),1,2.65f);
+            cam.fieldOfView=2*Mathf.Rad2Deg*Mathf.Atan(Mathf.Tan(20*Mathf.Deg2Rad)*widen);
+            float offset=cameraAspect<.92f && draft!=null && !inspect ? 4.85f : 0;
+            cam.transform.LookAt(new Vector3(-.25f,2.2f-offset,0));
         }
 
         void Update()
         {
-            if(!cam || loading) return;
+            if(!cam)return;
+            if(Mathf.Abs(cameraAspect-cam.aspect)>.001f)PositionCamera();
+            TickBay(); if(loading)return;
+            RefreshWebHangar();
             if(balanceLabel)balanceLabel.text=info.CurrencyProp.Amount.ToString("N0");
             // Slow changes in the accent lights, without flashing the tank's main illumination.
             blue.SetFloat("_Intensity",1.5f+.16f*Mathf.Sin(Time.unscaledTime*.85f));
@@ -221,6 +244,7 @@ namespace TankiIntegration
             }
             dragYaw=Mathf.LerpAngle(dragYaw,yaw,1-Mathf.Exp(-12*Time.unscaledDeltaTime));
             model.rotation=Quaternion.Euler(0,dragYaw,0);
+            if(inspect)return;
             if(Input.GetKeyDown(KeyCode.Escape)) CloseModal();
             else if(equipmentRoot && !modal) EquipmentKeys();
         }
@@ -238,9 +262,12 @@ namespace TankiIntegration
         void RefreshTank()
         {
             Quaternion rotation=model.rotation;model.rotation=Quaternion.identity;
-            if(preview) { preview.SetActive(false);Destroy(preview); }
+            if(preview) { preview.SetActive(false);ReleasePreviewObject(preview); }
             preview=new GameObject("Equipped tank preview");preview.transform.SetParent(model,false);
-            var shownSkin=equipmentRoot?previewSkin:info.chosenSkin;
+            var shownSkin=rewardPaint?rewardPaint:equipmentRoot?previewSkin:info.chosenSkin;
+            var style=rewardPaint || (equipmentRoot && equipmentCategory==2) ? new WardenStyle() : draft??WardenStyle.Active;
+            var baseSkin=style.Resolve(false,shownSkin);
+            var topSkin=style.Resolve(true,shownSkin);
             var shownHull=equipmentRoot && previewHull ? previewHull : info.chosenHull;
             var shownTurret=equipmentRoot && previewTurret ? previewTurret : info.chosenTurret;
             var hullAsset=Resources.Load<GameObject>("GarageParts/"+shownHull.Name);
@@ -250,15 +277,21 @@ namespace TankiIntegration
             var mount=hull.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name=="mount" || t.name=="mount_point");
             var turret=Visual(turretAsset?turretAsset.transform:shownTurret.prefabOfTurret.transform,hull);turret.gameObject.SetActive(true);
             turret.position=mount?mount.position:hull.position+Vector3.up;turret.localRotation=Quaternion.identity;
-            RareCosmetics.Apply(hull,turret,shownSkin);
+            RareCosmetics.Apply(hull,turret,baseSkin);
+            if (hullAsset) BorealTrim.Fit(hull, shownHull.Name, false);
+            if (turretAsset) BorealTrim.Fit(turret, shownTurret.Name, true);
             // Extracted native meshes use the same Unity coordinates and mount hierarchy.
             var renderers=preview.GetComponentsInChildren<Renderer>();
             foreach(var r in renderers)
             {
                 var properties=new MaterialPropertyBlock();
                 properties.SetColor("_TankColor",new Color(.38f,.45f,.39f));
-                properties.SetFloat("_isSkin",shownSkin?1:0);
-                if(shownSkin) properties.SetTexture("_Skin",shownSkin.skinTexture);
+                bool top=r.transform.IsChildOf(turret);
+                var skin=top?topSkin:baseSkin;
+                properties.SetFloat("_isSkin",skin?1:0);
+                BorealFinish.Apply(r,hull,turret,skin,properties);
+                if(skin) properties.SetTexture("_Skin",skin.skinTexture);
+                style.Apply(r,top,properties);
                 r.SetPropertyBlock(properties);
             }
             if(renderers.Length>0)
@@ -305,16 +338,17 @@ namespace TankiIntegration
             canvas=new GameObject("Garage interface",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster)).GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;
             var scaler=canvas.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1600,900);scaler.matchWidthOrHeight=.5f;
             if(!EventSystem.current) new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
-            var ui=canvas.transform;
+            shell=Rect(canvas.transform,"Hangar shell",0,0,1600,900).gameObject;
+            var ui=shell.transform;
             Panel(ui,"Header",0,0,1600,88,new Color(.018f,.028f,.04f,.82f));
             Panel(ui,"Header line",32,87,1536,1,new Color(.32f,.47f,.55f,.35f));
             Panel(ui,"Profile badge",34,20,44,44,new Color(.12f,.23f,.29f,.9f));
             Label(ui,"Profile monogram","P",34,23,44,38,25,cyan,FontStyle.Bold).alignment=TextAnchor.MiddleCenter;
             Label(ui,"Player",info.enterName,94,20,300,28,21,Color.white,FontStyle.Bold);
             Label(ui,"Profile caption","ЛИЧНЫЙ АНГАР",95,51,280,18,11,muted);
-            var brand=Btn(ui,"Hangar","TANKI",650,6,300,54,new Color(0,0,0,0),CloseModal);
-            brand.GetComponentInChildren<Text>().fontSize=35;
-            Label(ui,"Brand subtitle","STEEL WARDEN",650,59,300,18,10,muted).alignment=TextAnchor.MiddleCenter;
+            var brand=Btn(ui,"Hangar","STEEL WARDEN",650,6,300,54,new Color(0,0,0,0),CloseModal);
+            brand.GetComponentInChildren<Text>().fontSize=29;
+            Label(ui,"Brand subtitle","ЛИЧНЫЙ АНГАР",650,59,300,18,10,muted).alignment=TextAnchor.MiddleCenter;
             activeHeaderTab=Panel(ui,"Active tab",650,85,300,2,cyan);
             Label(ui,"Balance","КРИСТАЛЛЫ",1300,17,260,20,11,muted);
             balanceLabel=Label(ui,"Currency",info.CurrencyProp.Amount.ToString("N0"),1300,39,260,33,25,cyan,FontStyle.Bold);
@@ -426,15 +460,26 @@ namespace TankiIntegration
             slider.minValue=0;slider.maxValue=1;slider.value=value;
             slider.onValueChanged.AddListener(v=>{BattleSoundSettings.Set(key,v);label.text=caption+"  "+Mathf.RoundToInt(v*100)+"%";});
         }
+        public void EnterMatch(string json)
+        {
+            if(loading || !info || !launch || levels==null)return;
+            var entry=JsonUtility.FromJson<SandboxBattle.Entry>(json);
+            if(entry==null || string.IsNullOrEmpty(entry.room))return;
+            var index=System.Array.IndexOf(levels,entry.map);
+            if(index<0 || !entry.map.EndsWith("Battle"))return;
+            levelIndex=index;
+            SandboxBattle.PendingEntry=entry;
+            StartCoroutine(Launch());
+        }
         IEnumerator Launch()
         {
-            if(loading)yield break;loading=true;launch.interactable=false;CloseModal();
+            if(loading)yield break;loading=true;openGate=true;launch.interactable=false;CloseModal();
             info.SaveGame();PlayerPrefs.Save();
             message.text="Загрузка полигона…";
-            yield return null;
+            yield return new WaitForSecondsRealtime(.78f);
             var op=SceneManager.LoadSceneAsync(levels[levelIndex]);
             while(!op.isDone) { message.text="Загрузка  "+Mathf.RoundToInt(op.progress/.9f*100)+"%";yield return null; }
         }
-        void OnDestroy() { foreach(var resource in owned) if(resource) Destroy(resource); }
+        void OnDestroy() { foreach(var resource in owned) if(resource) ReleasePreviewObject(resource); }
     }
 }

@@ -18,7 +18,7 @@ function createModules(map,damage){
    const position=map.move(p,-Math.sin(p.yaw)*3,-Math.cos(p.yaw)*3);room.devices.push({id:String(++serial),kind:id,owner:p.id,...position,expires:now+duration[id]*k,next:0,power:k});
   }else if(id===3)p.hp=Math.min(p.maxHP,p.hp+p.maxHP*.35*k);
   else if(id===4)p.shield=Math.min(p.maxShield,p.shield+p.maxShield*.6*k);
-  else if(id===10){for(const target of room.players.values())if(target!==p&&(room.solo===undefined||target.team!==p.team)&&target.hp>0&&distance(p,target)<18&&clear(p,target))target.empUntil=now+4*k;}
+  else if(id===10){for(const target of room.players.values())if(target!==p&&(!room.teamBattle&&room.solo===undefined||target.team!==p.team)&&target.hp>0&&distance(p,target)<18&&clear(p,target))target.empUntil=now+4*k;}
   if(id===13)p.cooldown=0;
   p.moduleReady[id]=now+cooldown[id]/k;p.moduleEnds[id]=now+duration[id]*k;return true;
  }
@@ -26,11 +26,11 @@ function createModules(map,damage){
   const now=room.elapsed;room.devices??=[];
   for(let i=room.devices.length-1;i>=0;i--){const device=room.devices[i],owner=room.players.get(device.owner);if(!owner||device.expires<=now){room.devices.splice(i,1);continue;}
    let target=null,best=device.kind===12?30:device.kind===0?100:4;
-   for(const p of room.players.values()){if(p===owner||room.solo!==undefined&&p.team===owner.team||p.hp<=0||active(p,1,now))continue;const d=distance(device,p);if(d<best&&clear(device,p)){best=d;target=p;}}
+   for(const p of room.players.values()){if(p===owner||(room.teamBattle||room.solo!==undefined)&&p.team===owner.team||p.hp<=0||active(p,1,now))continue;const d=distance(device,p);if(d<best&&clear(device,p)){best=d;target=p;}}
    if(!target)continue;
    if(device.kind===0&&best>3.5){const dx=target.x-device.x,dz=target.z-device.z;Object.assign(device,map.move(device,dx/best*11*dt,dz/best*11*dt));continue;}
    if(device.kind===12){if(now<device.next)continue;device.next=now+1;damage(room,target,owner,18*device.power,{x:target.x-device.x,y:0,z:target.z-device.z});room.shots.push({id:owner.id,gun:'Smoky',a:{x:device.x,y:device.y+1,z:device.z},b:{x:target.x,y:target.y+1,z:target.z},impact:true,device:true});continue;}
-   for(const p of room.players.values())if(p!==owner&&(room.solo===undefined||p.team!==owner.team)&&p.hp>0&&distance(device,p)<7&&clear(device,p)){
+   for(const p of room.players.values())if(p!==owner&&(!room.teamBattle&&room.solo===undefined||p.team!==owner.team)&&p.hp>0&&distance(device,p)<7&&clear(device,p)){
     if(device.kind===14)p.slowUntil=now+5*device.power;
     else damage(room,p,owner,100*device.power*(1-.7*distance(device,p)/7),{x:p.x-device.x,y:0,z:p.z-device.z});
    }

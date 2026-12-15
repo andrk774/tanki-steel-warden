@@ -49,8 +49,12 @@ namespace TankiIntegration
             if(!navigation || spawnPoints==null || spawnPoints.Length<4)throw new System.InvalidOperationException("Sandbox navigation/spawns missing");
             navInstance=NavMesh.AddNavMeshData(navigation);
             var info=GameInfoSaver.instance;
-            string hull=info.chosenHull.Name;
-            playerTank=CreateTank(true,hull,info.chosenTurret.Name,info.chosenSkin,BattleRules.Armor(hull)*BattleRules.ArmorMultiplier(hull),BattleRules.Shield(hull),BattleRules.MoveSpeed(hull)*BattleRules.SpeedMultiplier(hull),spawnPoints[0]);
+            var entry=PendingEntry;
+            PendingEntry=null;
+            if(entry!=null && entry.map!=SceneManager.GetActiveScene().name)entry=null;
+            if(entry!=null){Mission=3;roomName=entry.room;watching=!string.IsNullOrEmpty(entry.watch);}
+            string hull=watching?entry.hull:info.chosenHull.Name;
+            playerTank=CreateTank(true,hull,watching?entry.gun:info.chosenTurret.Name,watching?null:info.chosenSkin,BattleRules.Armor(hull)*BattleRules.ArmorMultiplier(hull),BattleRules.Shield(hull),BattleRules.MoveSpeed(hull)*BattleRules.SpeedMultiplier(hull),spawnPoints[0]);
             playerTank.module=playerTank.gameObject.AddComponent<BattleModule>();playerTank.module.Initialize(playerTank);
             SpawnWave();
             cameraRig=new GameObject("Sandbox follow camera").AddComponent<Camera>();cameraRig.tag="MainCamera";
@@ -69,11 +73,19 @@ namespace TankiIntegration
                 cameraRig.backgroundColor=new Color(.65f,.71f,.74f);RenderSettings.fogColor=cameraRig.backgroundColor;RenderSettings.fogStartDistance=75;RenderSettings.fogEndDistance=245;
                 RenderSettings.ambientSkyColor=new Color(.53f,.65f,.76f);RenderSettings.ambientEquatorColor=new Color(.46f,.46f,.42f);
             }
+            if (SceneManager.GetActiveScene().name == "FoundryBattle")
+            {
+                RenderSettings.fogEndDistance = 530;
+                FoundryArt.Install();
+            }
+            if(entry!=null)ApplyClimate(entry.climate,sun);
             // Match the initial heading to the first reachable enemy.
             Vector3 facing=spawnPoints[1]-spawnPoints[0];facing.y=0;playerTank.transform.rotation=Quaternion.LookRotation(facing);
             viewYaw=playerTank.transform.eulerAngles.y;UpdateCamera(true);
             effects=gameObject.AddComponent<BattleEffects>();projectiles=gameObject.AddComponent<BattleProjectiles>();BrowserGraphics.Apply();
-            Debug.Log("SANDBOX_READY: bots=3; nav=True; loadout="+info.chosenHull.Name+" / "+info.chosenTurret.Name);
+            SetupAtmosphere(sun);
+            if(entry!=null)ConnectNetwork();
+            Debug.Log("SANDBOX_READY: bots="+bots.Count+"; nav=True; loadout="+info.chosenHull.Name+" / "+info.chosenTurret.Name);
         }
         BattleTank CreateTank(bool player,string hull,string gun,SkinCard skin,float hp,float sp,float speed,Vector3 point)
         {
@@ -90,7 +102,7 @@ namespace TankiIntegration
             {if(state==State.Playing)state=State.Paused;else if(state==State.Paused){BattleSoundSettings.Save();state=State.Playing;}}
             Time.timeScale=Running || networkActive?1:0;
             if(Running)damageFlash=Mathf.MoveTowards(damageFlash,0,Time.deltaTime*.8f);
-            UpdateDeveloper();
+            if(!watching)UpdateDeveloper();
             if(networkActive)UpdateNetwork();
             if(Running && !networkActive)
             {
@@ -105,7 +117,7 @@ namespace TankiIntegration
                 Debug.Log("SANDBOX_STATE: "+JsonUtility.ToJson(Snapshot()));
             }
         }
-        void LateUpdate(){if(playerTank){if(Running && !networkActive)ResolveContacts();UpdateCamera(false);}}
+        void LateUpdate(){if(playerTank){if(Running && !networkActive)ResolveContacts();UpdateCamera(false);TickAtmosphere();}}
         void UpdateCamera(bool snap)
         {
             if(snap){focusVelocity=Vector3.zero;cameraBoomVelocity=0;}
@@ -237,6 +249,7 @@ namespace TankiIntegration
         void OnApplicationFocus(bool focus){if(!focus && Running)state=State.Paused;}
         void OnDestroy()
         {
+            ReleaseClimate();ReleaseAtmosphere();
             DestroySupplies();
             BattleSoundSettings.Save();
             if(networkActive)ArenaClose();
@@ -291,7 +304,7 @@ namespace TankiIntegration
                 Paint(new Rect(0,0,1600,12),hurt);Paint(new Rect(0,888,1600,12),hurt);
                 Paint(new Rect(0,12,12,876),hurt);Paint(new Rect(1588,12,12,876),hurt);
             }
-            Paint(new Rect(24,22,470,89),ink);Text(MapName+"  /  ОПЕРАЦИЯ",42,32,440,32);Text(Objective,42,71,430,30,smallStyle);
+            Paint(new Rect(24,22,470,89),ink);Text(MapName+"  /  ОПЕРАЦИЯ",42,32,440,32);Text(watching?"Наблюдение за другом":Objective,42,71,430,30,smallStyle);
             if(nextWave>0)Text("Подкрепление через "+Mathf.CeilToInt(nextWave-Time.time)+" с",42,124,450,35);
             if(Mission==2)Text("До базы: "+Mathf.RoundToInt(Vector3.Distance(playerTank.transform.position,spawnPoints[0]))+" м",42,159,450,35,smallStyle);
             Paint(new Rect(710,22,180,60),ink);Text(Mission==4?"∞":((int)remaining/60).ToString("00")+":"+((int)remaining%60).ToString("00"),751,33,140,45,titleStyle);
@@ -303,7 +316,8 @@ namespace TankiIntegration
             Paint(new Rect(1245,785,330,93),ink);Text(playerTank.weaponName.ToUpperInvariant(),1264,796,300,35);
             float reload=Mathf.Clamp01(1-(playerTank.nextShot-Time.time)/playerTank.Reload);Paint(new Rect(1264,846,285,8),new Color(.2f,.2f,.2f));Paint(new Rect(1264,846,285*reload,8),cyan);
             if(playerTank.ChargeProgress>0)Text("ЗАРЯД "+Mathf.RoundToInt(playerTank.ChargeProgress*100)+"%",1264,821,280,25,smallStyle);
-            Text("↑ ↓ — движение   ← → — поворот   Мышь — прицел   Пробел / ЛКМ — огонь",447,851,785,30,smallStyle);
+            if(!watching)Paint(new Rect(440,760,790,118),ink);
+            if(!watching)Text("↑ ↓ — движение   ← → — поворот   Мышь — прицел   Пробел / ЛКМ — огонь",447,851,785,30,smallStyle);
             // Small tactical radar: relative enemy positions, no hidden labels behind walls.
             Paint(new Rect(1374,99,200,200),ink);Text("РАДАР",1385,105,170,25,smallStyle);
             Paint(new Rect(1471,194,6,6),cyan);
@@ -311,13 +325,14 @@ namespace TankiIntegration
             {
                 Vector3 delta=Quaternion.Euler(0,-playerTank.transform.eulerAngles.y,0)*(bot.transform.position-playerTank.transform.position);
                 Vector2 d=Vector2.ClampMagnitude(new Vector2(delta.x,-delta.z)*1.1f,77);
-                Color teamColor=bot.team==0?cyan:new Color(1,.37f,.2f);
+                Color teamColor=(networkActive&&!networkSolo?teamBattle&&bot.team==playerTank.team:bot.team==0)?cyan:new Color(1,.37f,.2f);
                 Paint(new Rect(1471+d.x,194+d.y,6,6),teamColor);
                 var screen=cameraRig.WorldToScreenPoint(bot.Target+Vector3.up*1.5f);
                 if(screen.z>0 && (CanSee(playerTank,bot)||playerTank.module&&playerTank.module.ActiveFor(9)>0))
                 {float x=screen.x/Screen.width*1600,y=(1-screen.y/Screen.height)*900;Paint(new Rect(x-36,y,72,6),ink);Paint(new Rect(x-36,y,72*bot.health/bot.maxHealth,6),teamColor);}
             }
             if(networkActive){NetworkMenu();if(networkFinished)return;}
+            if(watching&&Running)return;
             if(Running)DeveloperHUD();
             TeamHUD();
             if(Running)
@@ -347,7 +362,7 @@ namespace TankiIntegration
                 SoundControls();
                 Text("ПАУЗА",466,270,650,55,titleStyle);Text(networkActive?"Сетевой матч продолжается. Esc — вернуться.":"Бой остановлен. Продолжить — Esc.",466,350);
                 if(Button("ПРОДОЛЖИТЬ",466,470,646)){BattleSoundSettings.Save();state=State.Playing;}
-                if(Button("ЗАНОВО",466,558,300))RestartMission();if(Button("В АНГАР",812,558,300))ReturnToGarage();
+                if(!networkActive&&Button("ЗАНОВО",466,558,300))RestartMission();if(Button("В АНГАР",812,558,300))ReturnToGarage();
             }
             else
             {

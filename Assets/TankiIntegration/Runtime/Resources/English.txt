@@ -251,3 +251,12 @@ Q / E — категория   ·   ← / → — выбор   ·   Пробел
 Каждый за себя|Free for all
 завершённый бой|completed match
 Модули доступны; характеристики базовые.|Modules enabled; base equipment stats.
+Наблюдение за другом|Watching friend
+Наблюдение завершено|Spectating ended
+Наблюдение|Spectating
+Закрытый бой без наград|Private match without rewards
+Закрытый бой|Private match
+Ожидание команд|Waiting for teams
+До завершения|Ending in
+кристаллов. Нужны 60 с активности и две команды.|crystals. Both teams need 60 s of activity.
+ИТОГ|RESULT

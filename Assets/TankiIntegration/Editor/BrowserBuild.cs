@@ -15,6 +15,7 @@ namespace TankiIntegration.Editor
         {
             ConceptSeriesBuild.Install();
             ArmorFinish.Install();
+            PaintCatalog.Validate();
             ExtraArenaInstaller.Install();
             OpenArenaInstaller.Install();
             string output = Path.GetFullPath("Builds/WebGLStaging");
@@ -29,6 +30,7 @@ namespace TankiIntegration.Editor
             if (scenes.Length == 0 || scenes.Any(s => !File.Exists(s)))
                 throw new InvalidOperationException("Enabled game scenes are missing.");
             SandboxImporter.Import();
+            ArenaSurfaces.Install();
             BattleAudioInstaller.Install();
             BrowserAssetBudget.Apply();
             BattleValidation.Validate();

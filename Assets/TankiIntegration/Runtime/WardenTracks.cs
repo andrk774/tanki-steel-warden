@@ -7,6 +7,17 @@ namespace TankiIntegration
   public float halfLength=1.6f,radius=.43f,centerHeight=.54f;
   public bool left;
   float travel,pendingDistance,nextPoseAt;
+  Vector3 rest;
+  Quaternion alignment;
+  bool mounted;
+  public void SetSuspension(float pitch,float roll,float blend)
+  {
+   if(!mounted){rest=transform.localPosition;alignment=transform.localRotation;mounted=true;}
+   // Let the chassis pitch under load without pushing its front shoes through the road.
+   var correction=Quaternion.Inverse(Quaternion.Euler(pitch,0,roll));
+   transform.localRotation=Quaternion.Slerp(transform.localRotation,correction*alignment,blend);
+   transform.localPosition=Vector3.Lerp(transform.localPosition,correction*rest,blend);
+  }
   public float Perimeter=>4*halfLength+2*Mathf.PI*radius;
   public void Move(float distance)
   {

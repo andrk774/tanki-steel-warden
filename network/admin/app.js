@@ -9,6 +9,11 @@ async function action(payload,question){if(!confirm(question))return;try{await a
 function button(label,fn){const b=node('button',label);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn();}finally{b.disabled=false;}};return b;}
 function render(){
  renderContainers();
+ let details=$('community-summary');
+ if(!details){details=node('details');details.id='community-summary';$('stats').after(details);}
+ const info=data.community||{paints:[]};
+ details.replaceChildren(node('summary','Активность и окраски'),node('p','Играли с момента обновления — '+info.observed+' · Вернулись в другой день — '+info.returned+' · Суммарно в игре — '+info.minutes+' мин'));
+ for(const item of info.paints)details.append(node('p',item.name+' · В инвентаре '+item.owned+' · Используют '+item.equipped));
  $('stats').replaceChildren();for(const [label,value]of [['Профилей',data.players.length],['Соединений',data.stats.connections||0],['Комнат',data.stats.rooms||0]]){const c=node('div');c.className='card';c.append(node('span',label),node('strong',String(value)));$('stats').append(c);}
  renderPlayers();$('rooms').replaceChildren();if(!data.rooms.length)$('rooms').append(node('p','Нет активных комнат'));
  for(const r of data.rooms){const box=node('div');box.className='room';box.append(node('h3',r.name+' · '+r.map),node('p',r.finished?'Матч завершён':'Осталось '+Math.ceil(r.remaining)+' с'));if(!r.finished)box.append(button('Завершить матч',()=>action({action:'finish',room:r.name},'Завершить матч в комнате '+r.name+'?')));for(const p of r.players){const row=node('p',p.hull+' / '+p.gun+' · '+p.id.slice(0,8)+' · Уничтожено: '+p.kills+' ');row.append(button('Отключить',()=>action({action:'kick',room:r.name,id:p.id},'Отключить игрока '+p.id+'?')));box.append(row);}$('rooms').append(box);}
@@ -72,7 +77,8 @@ function renderPlayers(){
   }
   const cell=node('td'),role=node('select');for(const [v,label] of roles){const option=node('option',label);option.value=v;role.append(option);}role.value=p.role||'player';role.setAttribute('aria-label','Роль '+p.name);
   const saved=node('div','Сейчас: '+(roles.find(r=>r[0]===(p.role||'player'))?.[1]||p.role));saved.className='saved-value'+(p.role==='owner'?' role-owner':'');
-  cell.append(role,saved,button('Сохранить роль',()=>action({action:'role',id:p.id,role:role.value,revision:p.revision},'Назначить '+p.name+' роль «'+roles.find(r=>r[0]===role.value)[1]+'»?')));row.append(cell);$('players').append(row);
+  cell.append(role,saved,button('Сохранить роль',()=>action({action:'role',id:p.id,role:role.value,revision:p.revision},'Назначить '+p.name+' роль «'+roles.find(r=>r[0]===role.value)[1]+'»?')));cell.append(button(p.beta?'Снять отметку тестера':'Отметить тестером',()=>action({action:'beta',id:p.id,revision:p.revision,value:!p.beta},'Изменить доступ к аватару тестера для '+p.name+'?')));
+  row.append(cell);$('players').append(row);
  }
 }
 $('loginForm').onsubmit=async e=>{e.preventDefault();password=$('password').value;message('');await refresh();};$('refresh').onclick=refresh;$('logout').onclick=()=>{logout();message('Вы вышли');};$('search').oninput=renderPlayers;

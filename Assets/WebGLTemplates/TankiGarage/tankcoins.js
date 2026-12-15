@@ -17,6 +17,10 @@ const dialog=document.createElement('dialog');dialog.style.cssText='background:#
  .container-crate:before{content:'';position:absolute;left:-5px;right:-5px;top:-18px;height:20px;background:linear-gradient(#9baeb5,#3a515f);border:2px solid #bdd8e4;border-radius:5px;transform-origin:50% 100%}
  .container-crate:after{content:'◆';position:absolute;inset:10px;font-size:36px;color:#69dcff;text-shadow:0 0 14px #29bcff}
  .container-stage.waiting .container-crate{animation:crate-wait .65s ease-in-out infinite alternate}
+ .preview-reward{display:block;margin:12px auto 6px;padding:10px 24px;color:#102231;background:#ffbd58;border:1px solid #ffe1b1;border-radius:5px;font:700 15px system-ui;cursor:pointer}
+ .container-reward small{color:#adbfd1;font-size:12px}
+ .container-stage.opening .container-crate{animation:crate-turn .86s ease-out both}
+ @keyframes crate-turn{0%{transform:perspective(380px) rotateY(-30deg) scale(.68)}45%{transform:perspective(380px) rotateY(16deg) scale(1.08)}85%{transform:perspective(380px) rotateY(0deg);filter:brightness(1.85)}100%{opacity:0;transform:translateY(1em) scale(.86)}}
  .container-stage.opening .container-crate:before{animation:crate-lid .8s ease-out forwards}
  .container-stage.opening{animation:crate-flash 1s ease-out}
  .container-reward{animation:reward-in .6s ease-out;padding:18px;border:1px solid #e6b657;border-radius:8px;background:#122534;box-shadow:0 0 30px #e6b65735;max-width:90%}
@@ -28,7 +32,14 @@ const dialog=document.createElement('dialog');dialog.style.cssText='background:#
  @media(prefers-reduced-motion:reduce){.container-stage,.container-crate,.container-crate:before,.container-reward{animation:none!important}}
  `;document.head.append(animationStyle);
  function stage(){dialog.querySelector('.container-stage')?.remove();const s=document.createElement('div');s.className='container-stage waiting';s.setAttribute('role','status');s.setAttribute('aria-label',t('Открываем контейнер…','Opening container…'));const box=document.createElement('div');box.className='container-crate';box.setAttribute('aria-hidden','true');s.append(box);dialog.insertBefore(s,dialog.children[1]||null);return s;}
- async function reveal(s,result){s.className='container-stage opening';if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)await new Promise(r=>setTimeout(r,900));const reward=document.createElement('div');reward.className='container-reward';const name=document.createElement('strong');name.textContent=result.paint;const detail=document.createElement('span');detail.textContent=result.duplicate?t('Повтор · +50 кристаллов','Duplicate · +50 crystals'):t('Добавлено в ваш инвентарь','Added to your inventory');reward.append(name,detail);s.replaceChildren(reward);s.setAttribute('aria-label',name.textContent+' · '+detail.textContent);}
+ async function reveal(s,result){s.className='container-stage opening';if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)await new Promise(r=>setTimeout(r,900));const reward=document.createElement('div');reward.className='container-reward';const name=document.createElement('strong');name.textContent=result.paint;const detail=document.createElement('span');detail.textContent=result.duplicate?t('Повтор · +50 кристаллов','Duplicate · +50 crystals'):t('Добавлено в ваш инвентарь','Added to your inventory');reward.append(name,detail);
+  if(window.previewWardrobeReward&&result.paint&&!document.querySelector('#steel-hangar')?.hidden){
+   const view=document.createElement('button');view.className='preview-reward';view.textContent=t('Осмотреть в 3D','Inspect in 3D');
+   view.onclick=()=>{dialog.close();window.previewWardrobeReward(result.paint);};
+   reward.append(view);
+   const hint=document.createElement('small');hint.textContent=t('Выход по Esc или двойному касанию','Esc or double tap to return');reward.append(hint);
+  }
+  s.replaceChildren(reward);s.setAttribute('aria-label',name.textContent+' · '+detail.textContent);}
  function visibility(){const garage=document.body.dataset.tankiScene==='Garage';bar.hidden=!profile||!garage;if(!garage&&dialog.open)dialog.close();}
  window.addEventListener('tanki-scene',visibility);
  function update(p){profile=p;visibility();bar.textContent=t('Танкоины: ','Tankoins: ')+Number(p.tankcoins||0).toLocaleString(en()?'en-US':'ru-RU')+t(' · Контейнеры',' · Containers');const name=document.querySelector('.auth-account span');if(name)name.style.color=p.cosmetics?.includes('gold-name')?'#ffd369':'';}

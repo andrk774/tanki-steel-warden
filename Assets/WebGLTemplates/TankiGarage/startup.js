@@ -4,6 +4,15 @@
  const loading=document.getElementById('unity-loading-bar'),status=document.getElementById('status'),box=document.getElementById('error');
  let ready=false,loaded=false,timer,downloadTimer,started=false;const lines=[];
  const english=()=>document.documentElement.lang==='en';
+ const meter=document.getElementById('load-meter'),percent=document.getElementById('load-percent');
+ let current=0;
+ function setProgress(fraction){
+  if(!Number.isFinite(fraction))return;
+  current=Math.max(current,Math.min(100,Math.round(100*fraction)));
+  document.getElementById('progress').style.width=current+'%';
+  meter.setAttribute('aria-valuenow',String(current));
+  percent.textContent=current+'%';
+ }
  function note(text){lines.push({time:new Date().toISOString(),text:String(text).slice(0,1600)});if(lines.length>80)lines.shift();}
  function finish(){if(!ready||!loaded)return;clearTimeout(timer);clearTimeout(downloadTimer);loading.style.display='none';box.style.display='none';canvas.focus();}
  function problem(text){
@@ -26,10 +35,19 @@
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();note('webglcontextlost');problem(english()?'The graphics context was lost. Reload the game.':'Потеряно соединение с графическим ускорителем. Перезапустите игру.');});
  window.addEventListener('error',e=>{note(e.message);if(/wasm|WebGL|RuntimeError|memory/i.test(e.message||''))problem(e.message);});
  function loadingWatchdog(){clearTimeout(downloadTimer);downloadTimer=setTimeout(()=>problem(english()?'Loading has stalled. Check the connection and reload.':'Загрузка остановилась. Проверьте соединение и перезапустите игру.'),90000);}
- window.startTanki=()=>{if(started)return;started=true;loadingWatchdog();document.body.appendChild(loader);};
+ window.startTanki=()=>{
+  if(started)return;
+  started=true;
+  document.getElementById('load-version').textContent='v'+config.productVersion;
+  status.textContent=(window.tankiText?.('loading')||(english()?'Preparing the hangar':'Подготовка ангара'))+'…';
+  loading.hidden=false;
+  loadingWatchdog();
+  document.body.appendChild(loader);
+ };
  loader.onerror=()=>problem(english()?'Could not download the game loader.':'Не удалось скачать загрузчик игры.');
- loader.onload=()=>createUnityInstance(canvas,config,p=>{loadingWatchdog();document.getElementById('progress').style.width=Math.round(p*100)+'%';status.textContent=(window.tankiText?.('loading')||'Подготовка ангара')+' · '+Math.round(p*100)+'%';}).then(instance=>{
+ loader.onload=()=>createUnityInstance(canvas,config,p=>{loadingWatchdog();setProgress(p);}).then(instance=>{
   clearTimeout(downloadTimer);
+  setProgress(1);
   window.unityInstance=instance;loaded=true;status.textContent=english()?'Loading profile and garage…':'Загрузка профиля и гаража…';finish();
   if(!ready)timer=setTimeout(()=>{if(ready)return;problem(english()?'The garage did not finish starting. Download diagnostics to investigate.':'Гараж не завершил запуск. Скачайте диагностику для проверки причины.');},30000);
  }).catch(e=>{note(e);problem(String(e));});

@@ -28,7 +28,10 @@ namespace TankiIntegration.Editor
    var grain=new Texture2D(128,128,TextureFormat.RGB24,true);var pixels=new Color[128*128];
    for(int y=0;y<128;y++)for(int x=0;x<128;x++){float c=.38f+((y*37+x/9)%19)*.004f;pixels[y*128+x]=new Color(c,c,c);}
    grain.SetPixels(pixels);grain.Apply();File.WriteAllBytes(Folder+"/steel.png",grain.EncodeToPNG());Object.DestroyImmediate(grain);AssetDatabase.ImportAsset(Folder+"/steel.png");
-   steel.SetTexture("_MainTex",AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"/steel.png"));steel.SetTexture("_PaintMask",Texture2D.blackTexture);steel.SetFloat("_Smoothness",.72f);EditorUtility.SetDirty(steel);
+   // The built-in blackTexture is lost on reload, leaving the shader's white (unpaintable) mask.
+   var paintMask=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/TankiIntegration/Generated/ConceptSeries/paint-mask.png");
+   if(!paintMask)throw new FileNotFoundException("Missing shared armor paint mask");
+   steel.SetTexture("_MainTex",AssetDatabase.LoadAssetAtPath<Texture2D>(Folder+"/steel.png"));steel.SetTexture("_PaintMask",paintMask);steel.SetFloat("_Smoothness",.72f);EditorUtility.SetDirty(steel);
    dark=Material("Track steel",new Color(.055f,.07f,.09f),.8f,.3f);light=Material("Cyan optics",new Color(.05f,.7f,.95f),.1f,.6f,true);amber=Material("Amber markings",new Color(.9f,.52f,.1f),.3f,.35f);
    // Chamfered armor shell, with independent normals on every face.
    var shape=new[]{new Vector2(-.34f,-.5f),new Vector2(.34f,-.5f),new Vector2(.5f,-.32f),new Vector2(.5f,.30f),new Vector2(.32f,.5f),new Vector2(-.32f,.5f),new Vector2(-.5f,.30f),new Vector2(-.5f,-.32f)};

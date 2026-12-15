@@ -32,7 +32,7 @@ function overview(player,players){
 // Called only from server-verified match settlement; no public claim endpoint.
 function settle(player,players,room,event){
  const r=player.referral;
- if(!r||r.rewardedAt||room.practice||!room.finished||room.elapsed<180||player.bannedUntil>Date.now())return false;
+ if(!r||r.rewardedAt||room.practice||room.closed||!room.finished||room.elapsed<180||player.bannedUntil>Date.now())return false;
  const eligible=[...room.players.values()].filter(p=>p.accountId&&p.activeSeconds>=60);
  if(!eligible.some(p=>p.accountId===player.id)||new Set(eligible.map(p=>p.accountId)).size<2)return false;
  const inviter=players.find(p=>p.id===r.inviterId&&p.username);

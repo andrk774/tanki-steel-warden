@@ -60,4 +60,5 @@
 			ENDCG
 		}
 	}
+	Fallback "Projection/Decal/Packed/Specular/Forward"
 }

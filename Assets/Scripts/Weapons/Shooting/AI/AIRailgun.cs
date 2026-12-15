@@ -12,7 +12,7 @@ public class AIRailgun : AIShooting
     public GameObject shellPrefab;
 
 
-    void Start()
+    private new void Start()
     {
         source = GetComponentInParent<IEntity>();
         muzzle = transform.Find("muzzle");
@@ -74,7 +74,7 @@ public class AIRailgun : AIShooting
         }
     }
 
-    void Update()
+    private new void Update()
     {
         if (GameHandler.instance.GameIsPaused || isStunned) return; //Checking pause
 

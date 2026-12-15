@@ -16,7 +16,6 @@ namespace TankiIntegration
         bool confirmingPurchase;
         Text balanceLabel, partTitle, partStats, partStatus, previewTitle, actionLabel;
         Button equipAction, hullTabButton, turretTabButton, paintTabButton;
-        Texture2D factorySwatch;
         ScrollRect catalogScroll;
         RectTransform catalog;
         Image activeHeaderTab;
@@ -44,7 +43,7 @@ namespace TankiIntegration
             Panel(detail.transform,"Accent",0,0,325,3,cyan);
             partTitle=Label(detail.transform,"Part name","",22,23,281,45,27,Color.white,FontStyle.Bold);
             partStatus=Label(detail.transform,"Ownership","",22,77,281,60,16,cyan);
-            partStats=Label(detail.transform,"Parameters","",22,149,281,170,18,Color.white);
+            partStats=Label(detail.transform,"Parameters","",22,149,281,170,17,Color.white);
             equipAction=Btn(detail.transform,"Install part","",22,330,281,58,gold,ApplyEquipment);
             actionLabel=equipAction.GetComponentInChildren<Text>();
             Btn(detail.transform,"Close catalog","ГОТОВО",22,401,281,40,dark.color,CloseEquipment);
@@ -84,6 +83,9 @@ namespace TankiIntegration
                 card.navigation=new Navigation { mode=Navigation.Mode.None };
                 var thumb=Rect(card.transform,"Part thumbnail",8,2,188,95).gameObject.AddComponent<RawImage>();
                 thumb.texture=category==2?PaintSwatch(item as SkinCard):PartThumbnail(item);thumb.raycastTarget=false;
+                card.gameObject.AddComponent<DisplayCard>().image=thumb.rectTransform;
+                Panel(card.transform,"Edge",0,0,204,2,new Color(.43f,.82f,.98f,.55f)).raycastTarget=false;
+                Panel(card.transform,"Bevel",0,149,204,2,new Color(0,0,0,.66f)).raycastTarget=false;
                 Label(card.transform,"Name",ItemName(item).ToUpperInvariant(),12,97,180,25,19,Color.white,FontStyle.Bold);
                 Label(card.transform,"State","",12,126,180,22,12,muted);
                 partCards.Add(card);
@@ -94,6 +96,16 @@ namespace TankiIntegration
             SelectPart(selectedPart);
         }
 
+        static string Comparison(string selected,string equipped)
+        {
+            return "УРОВЕНЬ "+BattleRules.Level(selected)+" / 3\n"+(selected!=equipped?"Δ  "+equipped.ToUpperInvariant():"");
+        }
+        static string Row(string title,float value,float basis,string unit="",bool lower=false)
+        {
+            float d=value-basis;
+            string shade=(d>0)!=lower?"#77f6c1":"#ff9882";
+            return "\n"+title+"  "+value.ToString("0.##")+unit+(Mathf.Abs(d)<.005f?"":"  <color="+shade+">"+d.ToString("+0.##;-0.##")+"</color>");
+        }
         static string ItemName(Object item) { return !item?"ШТАТНАЯ":item is TankHull h?h.Name:item is TankTurret t?t.Name:((SkinCard)item).Name; }
         bool IsOwned(Object item) { return !item || (item is TankHull h?info.tanksList.unlockedHulls.Contains(h):item is TankTurret t?info.tanksList.unlockedTurrets.Contains(t):info.skinsList.unlockedSkins.Contains((SkinCard)item)); }
         bool IsInstalled(Object item) { return item is TankHull h?info.chosenHull==h:item is TankTurret t?info.chosenTurret==t:info.chosenSkin==(SkinCard)item; }
@@ -122,13 +134,25 @@ namespace TankiIntegration
             partStatus.text=installed?"УСТАНОВЛЕНО НА ТАНК":purchased?"ДОСТУПНО · ПРЕДПРОСМОТР":"НЕ ПРИОБРЕТЕНО\nЦена: "+ItemPrice(item).ToString("N0")+" кристаллов";
             if(item is TankHull h)
             {
-                float turn=1/Mathf.Sqrt(BattleMotion.Mass(h.Name));
-                partStats.text="УРОВЕНЬ "+BattleRules.Level(h.Name)+" / 3\n\nБроня: "+(BattleRules.Armor(h.Name)*BattleRules.ArmorMultiplier(h.Name)).ToString("0")+"\nЩит: "+BattleRules.Shield(h.Name).ToString("0")+"\nСкорость: "+(BattleRules.MoveSpeed(h.Name)*BattleRules.SpeedMultiplier(h.Name)).ToString("0.#")+" м/с\nПоворот: "+(55*turn).ToString("0")+"–"+(85*turn).ToString("0")+"°/с";
+                var current=info.chosenHull.Name;
+                float Armor(string id)=>BattleRules.Armor(id)*BattleRules.ArmorMultiplier(id);
+                float Speed(string id)=>BattleRules.MoveSpeed(id)*BattleRules.SpeedMultiplier(id);
+                float Turn(string id)=>85/Mathf.Sqrt(BattleMotion.Mass(id));
+                partStats.text=Comparison(h.Name,current)
+                    +Row("Броня",Armor(h.Name),Armor(current))
+                    +Row("Щит",BattleRules.Shield(h.Name),BattleRules.Shield(current))
+                    +Row("Скорость",Speed(h.Name),Speed(current)," м/с")
+                    +Row("Поворот",Turn(h.Name),Turn(current),"°/с");
             }
-            else if(item is TankTurret)
+            else if(item is TankTurret t)
             {
-                var t=(TankTurret)item;int tier=installed?Mathf.Clamp(info.turretTier,0,t.modifications.Count-1):0;var m=t.modifications[tier];
-                partStats.text="УРОВЕНЬ "+BattleRules.Level(t.Name)+" / 3\n\nУрон: "+(BattleRules.Damage(t.Name)*BattleRules.DamageMultiplier(t.Name)).ToString("0.#")+"\nПерезарядка: "+BattleRules.Reload(t.Name).ToString("0.##")+" с\nДальность: "+BattleRules.Range(t.Name)+" м\nПоворот: 155°/с";
+                var current=info.chosenTurret.Name;
+                float Damage(string id)=>BattleRules.Damage(id)*BattleRules.DamageMultiplier(id);
+                partStats.text=Comparison(t.Name,current)
+                    +Row("Урон",Damage(t.Name),Damage(current))
+                    +Row("Перезарядка",BattleRules.Reload(t.Name),BattleRules.Reload(current)," с",true)
+                    +Row("Дальность",BattleRules.Range(t.Name),BattleRules.Range(current)," м")
+                    +Row("Поворот",155,155,"°/с");
             }
             else partStats.text=RareCosmetics.Rarity(ItemName(item))+"\n\n"+"ОКРАСКА КОМПЛЕКТА\n\nПрименяется к корпусу и башне.\n\nНе изменяет боевые характеристики.";
             bool affordable=info.CurrencyProp.Amount>=ItemPrice(item);
@@ -167,7 +191,7 @@ namespace TankiIntegration
             if(AdminProfileSync.Online){SaveAccountEquipment(item);return;}
             if(item is TankHull hull) { info.chosenHull=hull;info.hullTier=0; }
             else if(item is TankTurret turret) { info.chosenTurret=turret;info.turretTier=0; }
-            else info.chosenSkin=(SkinCard)item;
+            else { info.chosenSkin=(SkinCard)item;WardenStyle.FollowEquipped(); }
             confirmingPurchase=false;info.SaveGame();PlayerPrefs.Save();
             RefreshTank();RefreshEquipmentDetails();message.text="Комплектация сохранена";
             Debug.Log("GARAGE_INSTALLED: "+info.chosenHull.Name+" / "+info.chosenTurret.Name+"; paint="+ItemName(info.chosenSkin));
@@ -176,7 +200,7 @@ namespace TankiIntegration
         void SaveAccountEquipment(Object item)
         {
             AdminProfileSync.Action(item is TankHull?"hull":item is TankTurret?"gun":"paint",item?ItemName(item):"",(ok,status)=>
-            {if(!this)return;confirmingPurchase=false;message.text=status;if(ok){previewHull=info.chosenHull;previewTurret=info.chosenTurret;previewSkin=info.chosenSkin;RefreshTank();}if(equipmentRoot)RefreshEquipmentDetails();});
+            {if(!this)return;confirmingPurchase=false;message.text=status;if(ok){if(equipmentCategory==2)WardenStyle.FollowEquipped();previewHull=info.chosenHull;previewTurret=info.chosenTurret;previewSkin=info.chosenSkin;RefreshTank();}if(equipmentRoot)RefreshEquipmentDetails();});
         }
         void UpgradeDialog()
         {
@@ -228,13 +252,7 @@ namespace TankiIntegration
 
         Texture PaintSwatch(SkinCard skin)
         {
-            if(skin)return skin.skinTexture;
-            if(!factorySwatch)
-            {
-                factorySwatch=new Texture2D(2,2);factorySwatch.SetPixels(new[]{new Color(.83f,.24f,.075f),new Color(.7f,.2f,.06f),new Color(.7f,.2f,.06f),new Color(.83f,.24f,.075f)});
-                factorySwatch.Apply();owned.Add(factorySwatch);
-            }
-            return factorySwatch;
+            return skin ? skin.skinTexture : BorealFinish.Swatch;
         }
 
         RenderTexture PartThumbnail(Object item)
@@ -245,6 +263,7 @@ namespace TankiIntegration
             var stage=new GameObject("Thumbnail stage");stage.transform.position=new Vector3(1000,1000,1000);
             var part=Visual((detailed?detailed:original).transform,stage.transform);
             part.gameObject.SetActive(true);part.localPosition=Vector3.zero;part.localRotation=Quaternion.Euler(0,145,0);
+            BorealFinish.Thumbnail(part,item is TankTurret);
             foreach(Transform child in stage.GetComponentsInChildren<Transform>(true))child.gameObject.layer=31;
             var renderers=part.GetComponentsInChildren<Renderer>();var bounds=new Bounds(stage.transform.position,Vector3.one);
             if(renderers.Length>0) { bounds=renderers[0].bounds;foreach(var r in renderers)bounds.Encapsulate(r.bounds); }

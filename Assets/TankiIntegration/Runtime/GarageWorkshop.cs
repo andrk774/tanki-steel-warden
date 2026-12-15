@@ -4,6 +4,14 @@ namespace TankiIntegration
 {
     public sealed partial class GarageMenu
     {
+        Material DeckSteel(string label, int u = 1, int v = 1)
+        {
+            var deck = Mat(label, new Color(.88f,.93f,1f), .53f, .57f);
+            deck.mainTexture = Resources.Load<Texture2D>("WorldArt/HangarDeck");
+            deck.mainTextureScale = new Vector2(u, v);
+            return deck;
+        }
+
         void PlatformDeck(Material rubber,Material chrome,Material enamel)
         {
             var perforated=Mat("Perforated service steel",new Color(.52f,.56f,.59f),.62f,.36f);
@@ -19,24 +27,7 @@ namespace TankiIntegration
             }
             texture.SetPixels(pixels);texture.Apply(true);texture.wrapMode=TextureWrapMode.Repeat;texture.anisoLevel=8;
             owned.Add(texture);perforated.mainTexture=texture;perforated.mainTextureScale=new Vector2(1,1.4f);
-            var ribbed=Mat("Rolled ribbed steel",new Color(.42f,.46f,.49f),.64f,.32f);
-            var ribs=new Texture2D(n,n,TextureFormat.RGB24,true);
-            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
-            {
-                // Paired diagonal raised treads, with a lit bevel and a darker recess.
-                int cellX=x%32,cellY=y%32;
-                int diagonal=((x/32+y/32)%2==0?cellX+cellY:cellX-cellY+32)%32;
-                float v=.53f+(float)random.NextDouble()*.055f;
-                if(cellX>5 && cellX<27 && cellY>5 && cellY<27)
-                {
-                    if(diagonal<3)v=.86f;
-                    else if(diagonal<6)v=.64f;
-                    else if(diagonal<8)v=.24f;
-                }
-                pixels[y*n+x]=new Color(v,v,v);
-            }
-            ribs.SetPixels(pixels);ribs.Apply(true);ribs.wrapMode=TextureWrapMode.Repeat;ribs.anisoLevel=8;
-            owned.Add(ribs);ribbed.mainTexture=ribs;
+            var ribbed = DeckSteel("Rolled tread plate");
             var smooth=Mat("Brushed removable plate",new Color(.46f,.48f,.5f),.7f,.4f);
             SurfaceFinish(smooth,729,.62f,.06f);
             foreach(float side in new[]{-1f,1f})

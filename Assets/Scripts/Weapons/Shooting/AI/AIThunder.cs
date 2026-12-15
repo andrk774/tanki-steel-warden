@@ -8,7 +8,7 @@ public class AIThunder : AIShooting
 
     public float projectileSpeed;
     float timeOfLife;
-    void Start()
+    private new void Start()
     {
         //Base setup for shooting
         source = GetComponentInParent<TankEntity>();
@@ -64,7 +64,7 @@ public class AIThunder : AIShooting
         }
     }
 
-    private void Update()
+    private new void Update()
     {
         if (GameHandler.instance.GameIsPaused || isStunned) //Checking pause
         {            

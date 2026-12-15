@@ -17,7 +17,7 @@ public class AITwins : AIShooting
     public float projectileSpeed;
     float timeOfLife;
 
-    void Start()
+    private new void Start()
     {
 
         source = GetComponentInParent<IEntity>();
@@ -84,7 +84,7 @@ public class AITwins : AIShooting
         }
     }
 
-    void Update()
+    private new void Update()
     {
         if (GameHandler.instance.GameIsPaused || isStunned) return; //Checking pause
 

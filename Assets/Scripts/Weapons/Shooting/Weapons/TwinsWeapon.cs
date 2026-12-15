@@ -37,7 +37,7 @@ public class TwinsWeapon : Weapon
 
     }
 
-    void Update()
+    private new void Update()
     {
         //print("update start");
         if (GameHandler.instance.GameIsPaused) return; //Checking pause

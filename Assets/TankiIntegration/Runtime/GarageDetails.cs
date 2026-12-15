@@ -15,12 +15,12 @@ namespace TankiIntegration
             var chrome=Mat("Machined edges",new Color(.4f,.45f,.5f),.7f,.42f);
             var red=Mat("Warm maintenance lights",new Color(1,.055f,.018f),0,.5f,true);
             var screen=Mat("Diagnostic display",new Color(.03f,.52f,.63f),0,.5f,true);
-            var plate=Mat("Deck grip",new Color(.23f,.26f,.28f),.7f,.43f);
+            var plate=DeckSteel("Deck grip");
+            var catwalk=DeckSteel("Walkway tread",1,10);
             SurfaceFinish(metal,193,.55f,.16f);
-            SurfaceFinish(plate,82,.6f,.13f);
             SurfaceFinish(pale,49,.72f,.09f);
             EnvironmentReflection();
-            ServicePit(rubber,chrome,red,plate);
+            ServicePit(rubber,chrome,red,plate,catwalk);
             PlatformDeck(rubber,chrome,orange);
             WorkshopEquipment(orange,chrome,rubber,screen);
 
@@ -63,7 +63,7 @@ namespace TankiIntegration
             // Raised side galleries and their supporting diagonal braces.
             foreach(float s in new[]{-1f,1f})
             {
-                Box("Side gallery",new Vector3(s*15,3.7f,-2),new Vector3(3,.3f,20),metal);
+                Box("Side gallery",new Vector3(s*15,3.7f,-2),new Vector3(3,.3f,20),catwalk);
                 for(int j=-5;j<=4;j++)
                 {
                     float z=j*2;
@@ -115,7 +115,6 @@ namespace TankiIntegration
                 }
             }
             BayLabel("07",new Vector3(-5.7f,5.8f,-12.3f),1.4f,new Color(.66f,.73f,.78f));
-            BayLabel("SERVICE / 01",new Vector3(-6,3.2f,-12.3f),.34f,cyan);
             // Side lighting gives armor silhouettes separation without flattening the surfaces.
             Spot("Neutral tank softbox",new Vector3(1,10,4),new Vector3(0,2,0),new Color(1,.98f,.94f),6,20,52);
             Spot("Warm service key",new Vector3(-6,8,6),new Vector3(0,2,0),new Color(1,.88f,.75f),3,22,55);
@@ -126,14 +125,14 @@ namespace TankiIntegration
                 Spot("Manipulator work light",new Vector3(side*5.3f,.3f,6.5f),new Vector3(side*4.8f,-1,0),new Color(.72f,.83f,1),2.5f,11,85);
         }
 
-        void ServicePit(Material rubber,Material chrome,Material red,Material plate)
+        void ServicePit(Material rubber,Material chrome,Material red,Material plate,Material catwalk)
         {
             Box("Pit bottom",new Vector3(0,-4.2f,0),new Vector3(14,.4f,18),rubber);
             foreach(float side in new[]{-1f,1f})
             {
                 Box("Pit side retaining wall",new Vector3(side*7,-2,0),new Vector3(.25f,4,18),dark);
                 Box("Pit end retaining wall",new Vector3(0,-2,side*9),new Vector3(14,4,.25f),dark);
-                Box("Suspended service catwalk",new Vector3(side*5.8f,-.14f,0),new Vector3(1.7f,.28f,17.4f),plate);
+                Box("Suspended service catwalk",new Vector3(side*5.8f,-.14f,0),new Vector3(1.7f,.28f,17.4f),catwalk);
                 Box("Walkway outer rim",new Vector3(side*6.68f,.06f,0),new Vector3(.12f,.12f,17.4f),metal);
                 Box("Walkway inner rim",new Vector3(side*4.92f,.06f,0),new Vector3(.12f,.12f,17.4f),metal);
                 Box("Pit end coping",new Vector3(0,.03f,side*9),new Vector3(14,.12f,.24f),metal);
@@ -257,7 +256,7 @@ namespace TankiIntegration
                 mesh.CombineMeshes(instances.ToArray());owned.Add(mesh);
                 var go=new GameObject(mesh.name);go.transform.SetParent(root,false);go.AddComponent<MeshFilter>().sharedMesh=mesh;go.AddComponent<MeshRenderer>().sharedMaterial=group.Key;
             }
-            foreach(var r in renderers)Destroy(r.gameObject);
+            foreach(var r in renderers)if(r)ReleasePreviewObject(r.gameObject);
         }
     }
 }

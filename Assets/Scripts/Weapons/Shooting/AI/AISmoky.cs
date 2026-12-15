@@ -7,7 +7,7 @@ public class AISmoky : AIShooting
     public ParticleSystem shotEffect;
     public ParticleSystem hitEffect;       
 
-    void Start()
+    private new void Start()
     {
         source = GetComponentInParent<TankEntity>();
         muzzle = transform.Find("muzzle");
@@ -65,7 +65,7 @@ public class AISmoky : AIShooting
         }
     }
 
-    void Update()
+    private new void Update()
     {
         if (GameHandler.instance.GameIsPaused || isStunned) return; //Checking pause
 

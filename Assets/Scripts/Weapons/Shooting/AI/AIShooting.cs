@@ -7,7 +7,6 @@ public class AIShooting : Weapon
       
 
    
-    protected Vector3 shotVector;
 
     //public float angle;
     //protected List<ushort> disperseAngles;

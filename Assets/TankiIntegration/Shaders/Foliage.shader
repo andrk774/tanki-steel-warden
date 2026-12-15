@@ -12,12 +12,19 @@
         Tags { "Queue"="AlphaTest" "RenderType"="TransparentCutout" }
         Cull Off
         CGPROGRAM
-        #pragma surface surf Standard alphatest:_Cutoff addshadow fullforwardshadows
+        #pragma surface surf Standard alphatest:_Cutoff addshadow fullforwardshadows vertex:sway
         #pragma target 3.0
         sampler2D _MainTex;
         fixed4 _Color;
         half _Glossiness;
         struct Input { float2 uv_MainTex; };
+        void sway(inout appdata_full v)
+        {
+            float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
+            float phase=p.x*.29+p.z*.38+_Time.y*1.57;
+            float swayAmount=(sin(phase)+.31*sin(phase*2.8))*saturate(v.texcoord.y)*.095;
+            v.vertex.xyz+=mul((float3x3)unity_WorldToObject,float3(swayAmount,0,swayAmount*.53));
+        }
         void surf(Input IN, inout SurfaceOutputStandard o)
         {
             fixed4 color = tex2D(_MainTex, IN.uv_MainTex) * _Color;

@@ -19,6 +19,11 @@ mergeInto(LibraryManager.library, {
   var name=UTF8ToString(scene);document.body.dataset.tankiScene=name;
   window.dispatchEvent(new CustomEvent('tanki-scene',{detail:name}));
  },
+ WardenHangar: function(ptr) {
+  if(typeof window.wardenHangar !== 'function')return 0;
+  try { return window.wardenHangar(UTF8ToString(ptr)) ? 1 : 0; }
+  catch(err){ console.error(err);return 0; }
+ },
  TankiLocaleGet: function() {
   var language='ru';try {language=localStorage.getItem('tanki.language')==='en'?'en':'ru';}catch(e){}
   var result=_malloc(lengthBytesUTF8(language)+1);stringToUTF8(language,result,lengthBytesUTF8(language)+1);return result;

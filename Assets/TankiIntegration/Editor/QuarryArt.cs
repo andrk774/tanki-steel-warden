@@ -10,26 +10,6 @@ namespace TankiIntegration.Editor
     public static class QuarryArt
     {
         const string Folder="Assets/TankiIntegration/Generated/Arenas";
-        static Material Surface(string name,Color tint,float scale,float metal=0)
-        {
-            string file=Folder+"/"+name+".png";
-            if(!File.Exists(file))
-            {
-                var t=new Texture2D(256,256,TextureFormat.RGB24,false);
-                for(int y=0;y<256;y++)for(int x=0;x<256;x++)
-                {
-                    float n=Mathf.PerlinNoise(x*.08f,y*.08f)*.26f+Mathf.PerlinNoise(x*.67f,y*.67f)*.16f;
-                    float seam=name.Contains("concrete")&&(x%128<2||y%128<2)?.55f:1;
-                    if(name.Contains("layered"))seam=.75f+.25f*Mathf.Sin(y*.21f+Mathf.PerlinNoise(x*.03f,y*.01f)*3);
-                    t.SetPixel(x,y,new Color(.58f+n,.58f+n,.58f+n)*seam);
-                }
-                t.Apply();File.WriteAllBytes(file,t.EncodeToPNG());Object.DestroyImmediate(t);AssetDatabase.ImportAsset(file);
-                var imp=(TextureImporter)AssetImporter.GetAtPath(file);imp.wrapMode=TextureWrapMode.Repeat;imp.anisoLevel=4;imp.SaveAndReimport();
-            }
-            string path=Folder+"/"+name+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);
-            if(!m){m=new Material(Shader.Find("Standard"));AssetDatabase.CreateAsset(m,path);}
-            m.color=tint;m.mainTexture=AssetDatabase.LoadAssetAtPath<Texture2D>(file);m.mainTextureScale=Vector2.one*scale;m.SetFloat("_Metallic",metal);m.SetFloat("_Glossiness",metal>0?.34f:.12f);EditorUtility.SetDirty(m);return m;
-        }
         static GameObject Part(Transform parent,string name,Vector3 p,Vector3 size,Material mat,PrimitiveType type=PrimitiveType.Cube)
         {
             var g=GameObject.CreatePrimitive(type);g.name=name;g.transform.SetParent(parent,false);g.transform.localPosition=p;g.transform.localScale=size;
@@ -39,12 +19,12 @@ namespace TankiIntegration.Editor
         {
             var scene=EditorSceneManager.OpenScene("Assets/Scenes/QuarryBattle.unity");
             var terrain=scene.GetRootGameObjects().First(g=>g.name=="QuarryBattle terrain");
-            var sand=Surface("Quarry gravel",new Color(.65f,.56f,.41f),32);
-            var stone=Surface("Quarry layered stone",new Color(.60f,.52f,.40f),3);
-            var concrete=Surface("Quarry concrete",new Color(.61f,.63f,.61f),4);
-            var yellow=Surface("Quarry safety yellow",new Color(.95f,.62f,.12f),1,.3f);
-            var steel=Surface("Quarry steel",new Color(.24f,.29f,.31f),2,.65f);
-            var rust=Surface("Quarry cargo",new Color(.51f,.25f,.13f),2,.4f);
+            var sand = ArenaSurfaces.Quarry("gravel");
+            var stone = ArenaSurfaces.Quarry("layered stone");
+            var concrete = ArenaSurfaces.Quarry("concrete");
+            var yellow = ArenaSurfaces.Quarry("safety yellow", .3f);
+            var steel = ArenaSurfaces.Quarry("steel", .65f);
+            var rust = ArenaSurfaces.Quarry("cargo", .4f);
             var old=terrain.transform.Find("Quarry art v1");if(old)Object.DestroyImmediate(old.gameObject);
             var art=new GameObject("Quarry art v1").transform;art.SetParent(terrain.transform,false);
             foreach(Transform t in terrain.transform)

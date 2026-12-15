@@ -95,6 +95,7 @@ namespace TankiIntegration
             info.chosenTurret=info.tanksList.unlockedTurrets.Find(t=>t.Name==p.loadout.gun)??info.tanksList.unlockedTurrets.First();
             info.chosenSkin=info.skinsList.unlockedSkins.Find(s=>s.Name==p.loadout.paint);info.hullTier=info.turretTier=0;
             foreach(var part in info.tanksList.allHulls.Where(h=>h).Select(h=>h.Name).Concat(info.tanksList.allTurrets.Where(t=>t).Select(t=>t.Name)))PlayerPrefs.SetInt("Sandbox.Upgrade."+part,p.upgrades?.FirstOrDefault(u=>u.part==part)?.level??0);
+            if(!ready)WardenStyle.Load(p.id);
             p.modules?.Apply();revision=p.revision;info.SaveGame();PlayerPrefs.Save();
         }
         void OnGUI(){if(ready)return;GUI.depth=-100;GUI.Box(new Rect(0,0,Screen.width,Screen.height),"");GUI.Label(new Rect(Screen.width/2-240,Screen.height/2-30,480,100),GameLanguage.Tr(error));}
