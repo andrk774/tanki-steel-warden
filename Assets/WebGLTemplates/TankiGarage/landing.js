@@ -15,7 +15,7 @@
       garageTitle: 'Твоя сборка. Твой характер.', garageText: 'Лёгкий корпус или запас брони? Скорострельность или мощный выстрел? Сравни характеристики, выбери башню и дополни танк модулями.',
       garageCaption: '02 / АНГАР · Реальный кадр прототипа', garageAction: 'Собрать свой танк',
       footageTitle: 'Из ангара — в бой.', footageText: 'Короткий обзор из настоящих снимков прототипа.',
-      montage: 'Монтаж снимков локальной сборки от 27 ноября 2026 года. Это не видеозапись игрового процесса; интерфейс текущей версии может отличаться.',
+      montage: 'В этом ролике собраны скриншоты локальной WebGL-сборки от 15 декабря 2026 года.',
       videoFallback: 'Ваш браузер не поддерживает видео.', download: 'Открыть MP4',
       finalTitle: 'Первый выезд начинается здесь.', finalText: 'Движение, прицеливание, стрельба и модули — шаг за шагом.',
       footer: 'Самостоятельный прототип в разработке. Не официальный клиент Tanki Online или Tanki X.',
@@ -35,7 +35,7 @@
       garageTitle: 'Your build. Your signature.', garageText: 'A light hull or more armour? Rapid fire or a heavy shot? Compare equipment, choose a turret and complete your tank with modules.',
       garageCaption: '02 / GARAGE · Actual prototype frame', garageAction: 'Build your tank',
       footageTitle: 'From the garage to the arena.', footageText: 'A short overview made from actual prototype screenshots.',
-      montage: 'Screenshot montage from a local build recorded on November 27, 2026. This is not a gameplay recording; the current interface may differ.',
+      montage: 'A montage of screenshots from the local WebGL build captured on December 15, 2026.',
       videoFallback: 'Your browser does not support video.', download: 'Open MP4',
       finalTitle: 'Your first sortie starts here.', finalText: 'Movement, aiming, firing and modules — one step at a time.',
       footer: 'Independent prototype in development. Not an official Tanki Online or Tanki X client.',
@@ -57,10 +57,10 @@
     </header>
     <section class="sw-hero sw-wrap" id="sw-home"><div class="sw-hero-copy"><p class="sw-kicker" data-copy="eyebrow"></p><h1>STEEL<br><span>WARDEN</span></h1><p class="sw-intro" data-copy="intro"></p>
       <div class="sw-actions"><button class="sw-button" type="button" data-play><span data-copy="play"></span><span class="sw-arrow" aria-hidden="true"></span></button><a class="sw-text-button" href="#sw-footage"><span aria-hidden="true">▷</span> <span data-copy="watch"></span></a></div><p class="sw-note" data-copy="note"></p></div>
-      <figure class="sw-hero-frame"><img src="media/sandbox.png" width="960" height="540" data-alt="screenshotAlt" fetchpriority="high"><figcaption><b data-copy="scene"></b><span data-copy="sceneNote"></span></figcaption><span class="sw-cross" aria-hidden="true">+</span></figure>
+      <figure class="sw-hero-frame"><img src="media/sandbox.png" width="1366" height="768" data-alt="screenshotAlt" fetchpriority="high"><figcaption><b data-copy="scene"></b><span data-copy="sceneNote"></span></figcaption><span class="sw-cross" aria-hidden="true">+</span></figure>
     </section>
     <section class="sw-section sw-wrap" id="sw-modes" tabindex="-1"><div class="sw-section-heading"><p class="sw-kicker">01 / <span data-copy="modes"></span></p><h2 data-copy="modesTitle"></h2><p data-copy="modesIntro"></p></div><div class="sw-mode-grid"></div><div class="sw-network"><span class="sw-network-mark" aria-hidden="true">↗↗</span><div><h3 data-copy="network"></h3><p data-copy="networkText"></p></div><button class="sw-button sw-small" type="button" data-play data-copy="play"></button></div></section>
-    <section class="sw-garage sw-wrap sw-section" id="sw-garage"><figure><img src="media/garage.png" width="960" height="540" loading="lazy" data-alt="garageAlt"><figcaption data-copy="garageCaption"></figcaption></figure><div><p class="sw-kicker">02 / <span data-copy="garage"></span></p><h2 data-copy="garageTitle"></h2><p data-copy="garageText"></p><button class="sw-button" type="button" data-play data-copy="garageAction"></button></div></section>
+    <section class="sw-garage sw-wrap sw-section" id="sw-garage"><figure><img src="media/garage.png" width="1366" height="768" loading="lazy" data-alt="garageAlt"><figcaption data-copy="garageCaption"></figcaption></figure><div><p class="sw-kicker">02 / <span data-copy="garage"></span></p><h2 data-copy="garageTitle"></h2><p data-copy="garageText"></p><button class="sw-button" type="button" data-play data-copy="garageAction"></button></div></section>
     <section class="sw-section sw-wrap" id="sw-footage"><p class="sw-kicker">03 / <span data-copy="footage"></span></p><h2 data-copy="footageTitle"></h2><p data-copy="footageText"></p><video controls playsinline preload="none" poster="media/sandbox.png" aria-describedby="sw-montage"><source src="media/overview.mp4" type="video/mp4"><span data-copy="videoFallback"></span></video><div class="sw-video-caption"><p id="sw-montage" data-copy="montage"></p><a href="media/overview.mp4" data-copy="download"></a></div></section>
     <section class="sw-final sw-wrap"><p class="sw-kicker">STEEL WARDEN</p><h2 data-copy="finalTitle"></h2><p data-copy="finalText"></p><button type="button" class="sw-button" data-play data-copy="play"></button><p class="sw-load-error" role="alert" hidden></p></section>
     <footer class="sw-footer sw-wrap"><strong>STEEL WARDEN / PROTOTYPE</strong><p data-copy="footer"></p></footer>`;
