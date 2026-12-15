@@ -40,7 +40,7 @@ namespace TankiIntegration
             foreach(var bot in bots)if(bot)Destroy(bot.gameObject);bots.Clear();
             DrawBase();
             SetupTeams();
-            if(Mission==3 || Mission==4)return;
+            if(Mission==3 || Mission==4 || Mission==7)return;
             string[] hulls={"Hunter","Viking","Titan"};
             string[] guns=wave==1?new[]{"Smoky","Twins","Railgun"}:wave==2?new[]{"Firebird","M65 Vulcan","Smoky"}:new[]{"Twins","Railgun","Firebird"};
             for(int i=0;i<3;i++)
@@ -104,20 +104,26 @@ namespace TankiIntegration
         }
         void SelectMission(int mode,int difficulty)
         {
-            Mission=Mathf.Clamp(mode,0,6);Difficulty=Mathf.Clamp(difficulty,0,2);wave=1;holdProgress=0;nextWave=0;movementEnabled=false;
+            Mission=Mathf.Clamp(mode,0,7);Difficulty=Mathf.Clamp(difficulty,0,2);wave=1;holdProgress=0;nextWave=0;movementEnabled=false;
             PlayerPrefs.SetInt("Sandbox.Mission",mode);PlayerPrefs.SetInt("Sandbox.Difficulty",difficulty);PlayerPrefs.Save();
             SpawnWave();
+            TrainingCheckpoint(0);
         }
-        string Objective => nextWave>0?"Следующая волна через "+Mathf.Max(0,Mathf.CeilToInt(nextWave-Time.time))+" с":TeamMode?(Mission==5?"Командный бой":"Точки A / B / C")+" · "+(int)teamScores[0]+" : "+(int)teamScores[1]:Mission==4?"Свободный проезд · Без противников":Mission==3?"Сетевой бой · Уничтожено: "+kills:Mission==1?"Волна "+wave+" / 3 · Уничтожено: "+kills:Mission==2?"Удержание базы: "+Mathf.Min(90,(int)holdProgress)+" / 90 с":"Уничтожено: "+kills+" / 3";
+        string Objective => Mission==7?WardenText("Обучение · без наград","Training · no rewards"):nextWave>0?"Следующая волна через "+Mathf.Max(0,Mathf.CeilToInt(nextWave-Time.time))+" с":TeamMode?(Mission==5?"Командный бой":"Точки A / B / C")+" · "+(int)teamScores[0]+" : "+(int)teamScores[1]:Mission==4?"Свободный проезд · Без противников":Mission==3?"Сетевой бой · Уничтожено: "+kills:Mission==1?"Волна "+wave+" / 3 · Уничтожено: "+kills:Mission==2?"Удержание базы: "+Mathf.Min(90,(int)holdProgress)+" / 90 с":"Уничтожено: "+kills+" / 3";
         void BriefingOptions()
         {
-            string[] modes={"ЗАЧИСТКА","ТРИ ВОЛНЫ","ОБОРОНА","ПО СЕТИ","ПРОЕЗД","КОМАНДЫ","ТОЧКИ"};
+            string[] modes={"ЗАЧИСТКА","ТРИ ВОЛНЫ","ОБОРОНА","ПО СЕТИ","ПРОЕЗД","КОМАНДЫ","ТОЧКИ","ОБУЧЕНИЕ"};
             string[] difficulties={"НОВИЧОК","ОБЫЧНЫЙ","ВЕТЕРАН"};
             for(int i=0;i<modes.Length;i++)
             {
                 GUI.color=Mission==i?new Color(.3f,.9f,1):Color.white;
-                var tabStyle=new GUIStyle(choiceStyle){fontSize=13,padding=new RectOffset(2,2,2,2)};
-                if(GUI.Button(new Rect(466+i*93,322,89,44),GameLanguage.Tr(modes[i]),tabStyle))SelectMission(i,Difficulty);
+                var tabStyle=new GUIStyle(choiceStyle){fontSize=11,padding=new RectOffset(2,2,2,2)};
+                if(GUI.Button(new Rect(466+i*82,322,79,44),GameLanguage.Tr(modes[i]),tabStyle))SelectMission(i,Difficulty);
+            }
+            if(Mission==7)
+            {
+                GUI.color=Color.white;
+                Text(WardenText("Четыре шага: движение, прицел, выстрел и модуль.\nБез противников и наград. Доступно обычному аккаунту.\nEsc — пауза и возвращение в ангар.","Four steps: movement, aim, fire and a module.\nNo enemies or rewards. Available to every account.\nEsc — pause and return to the garage."),466,418,660,124,smallStyle);return;
             }
             if(Mission==4)
             {

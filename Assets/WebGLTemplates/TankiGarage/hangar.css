@@ -172,3 +172,12 @@ body.in-game .sw-board{border-top-color:#ffc262}
  #steel-hangar.designing{background:none}
  #steel-hangar .design-drawer .drawer-title{position:sticky;top:-1em;background:#102338;z-index:2;padding:.65em}
 }
+
+body.sw-ready .sw-lobby-launcher{display:none}
+#steel-hangar .wd-modes{display:grid;grid-template-columns:1fr 1fr;gap:.55em}
+#steel-hangar .wd-modes button{border:1px solid var(--edge);border-radius:6px;color:#d0eafe;font-size:.9em;font-weight:700;background:#0e2031e8;min-height:clamp(30px,4.7vh,50px)}
+#steel-hangar .wd-modes button:hover{background:#224359}
+@media(max-width:780px) and (orientation:portrait){
+ #steel-hangar .wd-modes{grid-column:1/-1}
+ #steel-hangar .gauges{bottom:calc(10% + 140px + 4.7vh)}
+}

@@ -59,7 +59,7 @@ namespace TankiIntegration
             catalogScroll.viewport=viewport;catalogScroll.content=catalog;
             catalogScroll.horizontal=true;catalogScroll.vertical=false;
             catalogScroll.movementType=ScrollRect.MovementType.Clamped;catalogScroll.scrollSensitivity=35;
-            Label(tray.transform,"Catalog note","Выбор карточки меняет только предпросмотр. Для боя нажмите «Установить».",44,244,1100,24,14,muted);
+            Label(tray.transform,"Catalog note","Слева — установленная деталь, справа — выбранная. Учитываются её улучшения, без эффектов модулей.\nКарточка меняет только предпросмотр. Для боя нажмите «Установить».",44,233,1200,42,12,muted);
             Btn(tray.transform,"Workshop","УЛУЧШЕНИЯ",1320,238,236,34,ink,UpgradeDialog);
             SwitchEquipmentTab(category);
         }
@@ -125,6 +125,7 @@ namespace TankiIntegration
             Debug.Log("GARAGE_SELECTION: "+ItemName(catalogItems[selectedPart])+"; owned="+IsOwned(catalogItems[selectedPart]));
         }
 
+
         void RefreshEquipmentDetails()
         {
             var item=catalogItems[selectedPart];bool purchased=IsOwned(item),installed=IsInstalled(item);
@@ -132,6 +133,7 @@ namespace TankiIntegration
             previewTitle.text=previewHull.Name.ToUpperInvariant()+" / "+previewTurret.Name.ToUpperInvariant();
             partStatus.color=installed?cyan:purchased?gold:muted;
             partStatus.text=installed?"УСТАНОВЛЕНО НА ТАНК":purchased?"ДОСТУПНО · ПРЕДПРОСМОТР":"НЕ ПРИОБРЕТЕНО\nЦена: "+ItemPrice(item).ToString("N0")+" кристаллов";
+            partStats.fontSize=15;
             if(item is TankHull h)
             {
                 var current=info.chosenHull.Name;

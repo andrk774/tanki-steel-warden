@@ -29,7 +29,7 @@
  '<div class="wallet"><strong>'+icon('crystal')+'<span></span></strong><button class="coins">'+icon('box')+'<span></span><b>+</b></button>'+action('settings')+'</div></header>'+
  '<nav class="parts"><h2></h2>'+['hull','gun','paint','modules'].map(item).join('')+'</nav>'+
  '<aside><div class="map"><div class="zone"></div><div class="select-map"><small></small><strong></strong></div>'+action('previous','back')+action('next')+'</div>'+
- '<div class="battle-options">'+action('play')+'</div><div class="party-anchor"></div></aside>'+
+ '<div class="battle-options">'+action('play')+'</div><div class="party-anchor"></div><div class="wd-modes"><button data-action="training"></button><button data-action="rooms"></button></div></aside>'+
  '<section class="gauges">'+['armor','shield','speed'].map(stat).join('')+'</section>'+
  '<div class="orbit">'+icon('orbit')+'<span></span></div>'+
  '<footer><div class="locale"></div><div class="social"></div>'+action('help')+'<span class="version"></span><div class="signout"></div></footer>';
@@ -97,6 +97,8 @@
  drawer.hidden=true;drawer.setAttribute('role','dialog');hu.append(drawer);
  let updateFinishes=null,draft=null,view=false,preview=false,edited='body',editTimer;
  function labels(){
+  get('[data-action=training]').textContent=t('Обучение','Training');
+  get('[data-action=rooms]').textContent=t('Комнаты','Rooms');
   styleBtn.textContent=t('Мастерская','Workshop');
   viewBtn.textContent=t('Осмотр','Inspect');
   viewBtn.title=t('Скрыть меню. Для выхода нажмите Esc или дважды коснитесь экрана','Hide UI. Press Esc or double tap to exit');

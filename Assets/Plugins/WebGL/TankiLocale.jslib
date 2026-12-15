@@ -1,4 +1,7 @@
 mergeInto(LibraryManager.library, {
+ TankiGarageReady: function(target) {window.tankiGarageTarget=UTF8ToString(target);window.dispatchEvent(new Event('tanki-garage-ready'));},
+ TankiLobbyOpen: function() {if(window.openTankiLobby)window.openTankiLobby();},
+ TankiLobbyResult: function(success,message) {if(window.tankiLobbyResult)window.tankiLobbyResult(success===1,UTF8ToString(message));},
  TankiMovementKeys: function() {
   if(!window.tankiMovementKeysInstalled){
    window.tankiMovementKeysInstalled=true;window.tankiMovementKeysPending=0;
@@ -17,6 +20,7 @@ mergeInto(LibraryManager.library, {
  },
  TankiSceneChanged: function(scene) {
   var name=UTF8ToString(scene);document.body.dataset.tankiScene=name;
+  if(name!=='Garage')window.tankiGarageTarget=null;
   window.dispatchEvent(new CustomEvent('tanki-scene',{detail:name}));
  },
  WardenHangar: function(ptr) {

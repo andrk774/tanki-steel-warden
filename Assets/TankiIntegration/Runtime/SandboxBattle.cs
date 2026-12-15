@@ -44,7 +44,7 @@ namespace TankiIntegration
         {
             Time.timeScale=1;state=State.Briefing;AudioListener.volume=BattleSoundSettings.Master;
             Difficulty=Mathf.Clamp(PlayerPrefs.GetInt("Sandbox.Difficulty",1),0,2);
-            Mission=Mathf.Clamp(PlayerPrefs.GetInt("Sandbox.Mission",0),0,6);
+            Mission=Mathf.Clamp(PlayerPrefs.GetInt("Sandbox.Mission",0),0,7);
             if(!GameInfoSaver.instance){SceneManager.LoadScene("Garage");return;}
             if(!navigation || spawnPoints==null || spawnPoints.Length<4)throw new System.InvalidOperationException("Sandbox navigation/spawns missing");
             navInstance=NavMesh.AddNavMeshData(navigation);
@@ -84,7 +84,15 @@ namespace TankiIntegration
             viewYaw=playerTank.transform.eulerAngles.y;UpdateCamera(true);
             effects=gameObject.AddComponent<BattleEffects>();projectiles=gameObject.AddComponent<BattleProjectiles>();BrowserGraphics.Apply();
             SetupAtmosphere(sun);
+            TrainingCheckpoint(0);
             if(entry!=null)ConnectNetwork();
+            else if(BattleEntry.AutoStart)
+            {
+                BattleEntry.AutoStart=false;
+                if(Mission==3&&!string.IsNullOrEmpty(BattleEntry.Room))roomName=BattleEntry.Room;
+                BattleEntry.Room=null;
+                if(AdminProfileSync.Online)ConnectNetwork();else state=State.Playing;
+            }
             Debug.Log("SANDBOX_READY: bots="+bots.Count+"; nav=True; loadout="+info.chosenHull.Name+" / "+info.chosenTurret.Name);
         }
         BattleTank CreateTank(bool player,string hull,string gun,SkinCard skin,float hp,float sp,float speed,Vector3 point)
@@ -106,9 +114,9 @@ namespace TankiIntegration
             if(networkActive)UpdateNetwork();
             if(Running && !networkActive)
             {
-                elapsed+=Time.deltaTime;remaining=Mission==4?0:Mathf.Max(0,300-elapsed);
+                elapsed+=Time.deltaTime;remaining=Mission==4?0:Mathf.Max(0,(Mission==7?600:300)-elapsed);
                 if(Mission!=4 && remaining<=0){if(TeamMode)FinishTeams("Время боя истекло");else Finish(false,"Время операции истекло");}
-                AdvanceMission();
+                if(Mission==7)AdvanceTraining();else AdvanceMission();
             }
             // Read-only development telemetry supports browser verification without gameplay shortcuts.
             if(Debug.isDebugBuild && Time.unscaledTime>telemetryAt)
@@ -234,7 +242,7 @@ namespace TankiIntegration
             if(!Running)return; // One settlement per mission, even on repeated death callbacks.
             state=draw?State.Draw:victory?State.Victory:State.Defeat;defeatReason=reason;
             reward=victory&&!draw?(Mission==1?350:TeamMode?300:Mission==2?250:150)*new[]{80,100,130}[Difficulty]/100:0;
-            if(Application.platform==RuntimePlatform.WebGLPlayer||developerUsed)reward=0;
+            if(Application.platform==RuntimePlatform.WebGLPlayer||developerUsed||Mission==7)reward=0;
             if(reward>0)
             {
                 var currency=GameInfoSaver.instance.CurrencyProp;
@@ -331,6 +339,7 @@ namespace TankiIntegration
                 if(screen.z>0 && (CanSee(playerTank,bot)||playerTank.module&&playerTank.module.ActiveFor(9)>0))
                 {float x=screen.x/Screen.width*1600,y=(1-screen.y/Screen.height)*900;Paint(new Rect(x-36,y,72,6),ink);Paint(new Rect(x-36,y,72*bot.health/bot.maxHealth,6),teamColor);}
             }
+            TrainingHUD();
             if(networkActive){NetworkMenu();if(networkFinished)return;}
             if(watching&&Running)return;
             if(Running)DeveloperHUD();
@@ -366,7 +375,7 @@ namespace TankiIntegration
             }
             else
             {
-                Text(state==State.Draw?"НИЧЬЯ":state==State.Victory?"ПОБЕДА":"ПОРАЖЕНИЕ",466,260,660,55,titleStyle);
+                Text(Mission==7&&state==State.Victory?WardenText("ОБУЧЕНИЕ ЗАВЕРШЕНО","TRAINING COMPLETE"):state==State.Draw?"НИЧЬЯ":state==State.Victory?"ПОБЕДА":"ПОРАЖЕНИЕ",466,260,660,55,titleStyle);
                 Text((TeamMode?"Счёт: "+Mathf.FloorToInt(teamScores[0])+" : "+Mathf.FloorToInt(teamScores[1])+" · ":"")+(state==State.Victory?"Операция завершена.":defeatReason),466,327,650,55,smallStyle);
                 Text("Уничтожено: "+kills+"     Точность: "+(shots>0?Mathf.RoundToInt(100f*hits/shots):0)+"%\nВремя: "+(int)elapsed+" с     Награда: "+reward+" кристаллов",466,395,660,100);
                 if(Button("ЕЩЁ БОЙ",466,568,300))RestartMission();if(Button("В АНГАР",812,568,300))ReturnToGarage();

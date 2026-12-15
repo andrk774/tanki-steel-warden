@@ -11,7 +11,7 @@ namespace TankiIntegration
         [Serializable] class ActionRequest {public string category,item;public int revision;}
         [Serializable] class Loadout {public string hull,gun,paint;}
         [Serializable] class Upgrade {public string part;public int level;}
-        [Serializable] class Response {public string id,name,error,role;public int balance,revision;public string[] inventory;public Upgrade[] upgrades;public Loadout loadout;public ModuleProgress modules;}
+        [Serializable] class Response {public bool trainingCompleted;public string id,name,error,role;public int balance,revision;public string[] inventory;public Upgrade[] upgrades;public Loadout loadout;public ModuleProgress modules;}
         public static bool DeveloperAllowed=>Online?instance&&instance.ready&&instance.role=="owner":Debug.isDebugBuild;
         string role="player";
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern int TankiCanvasFocused();
@@ -42,6 +42,8 @@ namespace TankiIntegration
         }
         public static bool Online=>Application.platform==RuntimePlatform.WebGLPlayer;
         public static bool Ready=>!Online||instance&&instance.ready;
+        public static bool TrainingCompleted=>Online?instance&&instance.trainingCompleted:PlayerPrefs.GetInt("SteelWarden.TrainingCompleted",0)==1;
+        bool trainingCompleted;
         bool ready,busy;int revision=-1;string error="Загрузка профиля…",url;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Install(){if(!Online||instance)return;var go=new GameObject("Admin profile synchronization");DontDestroyOnLoad(go);instance=go.AddComponent<AdminProfileSync>();}
@@ -86,6 +88,7 @@ namespace TankiIntegration
                 var backup=new Response{balance=info.CurrencyProp.Amount,inventory=info.tanksList.unlockedHulls.Where(h=>h).Select(h=>h.Name).Concat(info.tanksList.unlockedTurrets.Where(t=>t).Select(t=>t.Name)).Concat(info.skinsList.unlockedSkins.Where(s=>s).Select(s=>"paint:"+s.Name)).ToArray(),loadout=new Loadout{hull=info.chosenHull?info.chosenHull.Name:"",gun=info.chosenTurret?info.chosenTurret.Name:"",paint=info.chosenSkin?info.chosenSkin.Name:""},upgrades=parts.Select(part=>new Upgrade{part=part,level=BattleRules.Level(part)}).ToArray()};
                 PlayerPrefs.SetString("Garage.LegacyEquipmentBackup",JsonUtility.ToJson(backup));PlayerPrefs.Save();
             }
+            trainingCompleted=p.trainingCompleted;
             info.CurrencyProp.SetCurrency(p.balance);info.enterName=p.name;
             if(p.revision==revision&&ready)return;
             info.tanksList.unlockedHulls=ownedHulls;

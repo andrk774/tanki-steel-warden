@@ -5,7 +5,10 @@
   "description": "Unity WebGL tank game prototype and Node.js server",
   "scripts": {
     "start": "node serve-webgl.cjs",
-    "test": "node --test tests/*.test.cjs"
+    "test": "node --test tests/*.test.cjs",
+    "test:landing": "node tests/browser/landing.cjs",
+    "test:lobby": "node tests/browser/lobby.cjs"
   },
-  "engines": { "node": ">=22" }
+  "engines": { "node": ">=22" },
+  "devDependencies": { "playwright": "1.65.0" }
 }

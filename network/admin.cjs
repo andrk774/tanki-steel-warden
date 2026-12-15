@@ -36,10 +36,10 @@ function createAdmin(options={}){
   const stats=career(p);stats.battles++;if(won)stats.wins++;
   stats.kills+=result.kills||0;stats.deaths+=result.deaths||0;p.career=stats;
  }
- const clean=p=>({id:p.id,career:career(p),avatar:p.avatar||1,beta:!!p.beta,league:league(p),rating:p.rating||0,name:p.name,role:p.role||'player',bannedUntil:p.bannedUntil||0,mutedUntil:p.mutedUntil||0,balance:p.balance,tankcoins:p.tankcoins,premiumUntil:p.premiumUntil,cosmetics:p.cosmetics,containers:p.containers,availablePaints:Object.keys(paints),paintOdds:require('./cosmetics.cjs').odds(paints),lastContainer:p.lastContainer,revision:p.revision,inventory:p.inventory,upgrades:p.upgrades,loadout:p.loadout,modules:p.modules,lastSeen:p.lastSeen,online:Date.now()-(seen.get(p.id)||0)<15000});
+ const clean=p=>({trainingCompleted:!!p.trainingCompleted,id:p.id,career:career(p),avatar:p.avatar||1,beta:!!p.beta,league:league(p),rating:p.rating||0,name:p.name,role:p.role||'player',bannedUntil:p.bannedUntil||0,mutedUntil:p.mutedUntil||0,balance:p.balance,tankcoins:p.tankcoins,premiumUntil:p.premiumUntil,cosmetics:p.cosmetics,containers:p.containers,availablePaints:Object.keys(paints),paintOdds:require('./cosmetics.cjs').odds(paints),lastContainer:p.lastContainer,revision:p.revision,inventory:p.inventory,upgrades:p.upgrades,loadout:p.loadout,modules:p.modules,lastSeen:p.lastSeen,online:Date.now()-(seen.get(p.id)||0)<15000});
  async function body(req){if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))throw Error('JSON required');let b='';for await(const part of req){b+=part;if(Buffer.byteLength(b)>4096)throw Error('Payload too large');}const v=JSON.parse(b);if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid body');return v;}
  async function handle(req,res,arena){
-  const url=req.url.split('?')[0];if(!['/admin','/admin/','/admin/app.js','/admin/support.js','/admin/api','/player/support','/player/squad','/player/sync','/player/friends','/player/chat','/player/action','/player/referrals','/auth/me','/auth/login','/auth/register','/auth/logout'].includes(url))return false;
+  const url=req.url.split('?')[0];if(!['/admin','/admin/','/admin/app.js','/admin/support.js','/admin/api','/player/support','/player/squad','/player/lobby','/player/sync','/player/friends','/player/chat','/player/action','/player/referrals','/auth/me','/auth/login','/auth/register','/auth/logout'].includes(url))return false;
   const reply=(code,obj)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj));};
   if(req.headers.origin&&req.headers.origin!==(options.publicOrigin||'http://'+req.headers.host)){reply(403,{error:'Запрос с другого сайта запрещён'});return true;}
   if(['/admin','/admin/','/admin/app.js','/admin/support.js'].includes(url)){
@@ -47,6 +47,12 @@ function createAdmin(options={}){
    res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type',url.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8');res.end(req.method==='HEAD'?'':fs.readFileSync(path.join(__dirname,'admin',url.endsWith('.js')?path.basename(url):'index.html')));return true;
   }
   try{
+   if(url==='/player/lobby'){
+    const p=authenticate(req);if(!p){reply(401,{error:'login_required'});return true;}
+    if(req.method!=='POST'){reply(405,{error:'post_required'});return true;}
+    const m=await body(req);if(!arena?.lobby){reply(503,{error:'server_unavailable'});return true;}
+    try{reply(200,arena.lobby.handle(p,m,db.players));}catch(e){reply(409,{error:e.message});}return true;
+   }
    if(url==='/player/support'){
     const p=authenticate(req);if(!p){reply(401,{error:'Login required'});return true;}
     if(req.method!=='POST'){reply(405,{error:'POST required'});return true;}
@@ -229,7 +235,7 @@ function createAdmin(options={}){
   }catch(e){reply(400,{error:'Не удалось обработать запрос'});}return true;
  }
  return {handle,authenticate,collectDrop(room,result,drop){
-  if(!room.started||room.finished||room.closed||room.practice||!room.drops?.includes(drop)||room.elapsed<drop.land)return false;
+  if(!room.started||room.finished||room.closed||room.practice||room.solo===7||!room.drops?.includes(drop)||room.elapsed<drop.land)return false;
   const p=db.players.find(p=>p.id===result.accountId);
   if(!p||p.bannedUntil>Date.now())return false;
   economy.initialize(p);
@@ -239,37 +245,37 @@ function createAdmin(options={}){
   else if(drop.kind!==1)return false;
   p.revision++;event('Боевой ящик',{player:p.id,match:room.id,drop:drop.id,kind:drop.kind,amount:drop.amount,module:drop.module});save();return true;
  },settle(room){
-  if(room.closed||room.practice){room.rewardSettled=true;return;}
-  if(room.solo!==undefined){
-   if(!room.finished||room.rewardSettled)return;room.rewardSettled=true;
-   const result=[...room.players.values()].find(p=>!p.bot);
-   const p=result&&db.players.find(p=>p.id===result.accountId);
-   if(!p||p.bannedUntil>Date.now()||result.activeSeconds<30)return;
-   record(p,result,room.victory);
-   if(!room.victory){save();return;}
-   // Only server-created operations can reach this path. No victory-claim endpoint.
-   const base=({0:150,1:350,2:250,5:300,6:300})[room.solo],award=Math.floor(base*[.8,1,1.3][room.difficulty]);
-   const before=p.balance;p.balance=Math.min(2000000000,p.balance+award);room.award=p.balance-before;
-   p.revision++;event('Награда за одиночный бой',{player:p.id,match:room.id,mode:room.solo,award:room.award});save();return;
+  if(!room.finished||room.rewardSettled)return;
+  room.rewardSettled=true;room.rewardResults=new Map();
+  const humans=[...room.players.values()].filter(p=>!p.bot);
+  const eligible=humans.filter(p=>p.accountId&&p.activeSeconds>=60&&db.players.some(a=>a.id===p.accountId&&!(a.bannedUntil>Date.now())));
+  const ranked=room.solo===undefined&&!room.closed&&!room.practice&&(room.elapsed>=180||room.early)
+   &&new Set(eligible.map(p=>p.accountId)).size>=2&&(!room.teamBattle||new Set(eligible.map(p=>p.team)).size>=2);
+  let changed=false;
+  for(const result of humans){
+   const p=db.players.find(p=>p.id===result.accountId);
+   const reward=require('./rewards.cjs').quote(room,result,p,eligible);
+   room.rewardResults.set(result.id,reward);
+   if(!p||p.bannedUntil>Date.now())continue;
+   if(room.solo===7&&room.training?.step===4&&!p.trainingCompleted){p.trainingCompleted=true;p.revision++;changed=true;}
+   if(!room.closed&&!room.practice&&room.solo!==undefined&&room.solo!==7&&result.activeSeconds>=30){
+    record(p,result,room.victory);changed=true;
+   }
+   if(ranked&&eligible.includes(result)){
+    const won=room.teamBattle?room.scores[result.team]>room.scores[1-result.team]:result.kills>0&&result.kills===Math.max(...eligible.map(x=>x.kills));
+    if(room.teamBattle&&room.scores[0]!==room.scores[1])p.rating=Math.max(0,(p.rating||0)+(won?25:-10));
+    record(p,result,won);community.contribute(db,p);result.award=reward.award;changed=true;
+   }
+   if(!reward.award)continue;
+   p.balance+=reward.award;p.revision++;changed=true;
+   if(room.solo!==undefined)room.award=reward.award;
+   event(room.solo!==undefined?'Награда за одиночный бой':'Награда за сетевой бой',{player:p.id,match:room.id,mode:room.solo,award:reward.award});
   }
-
-  if(room.rewardSettled)return;
-  if(!room.finished||room.elapsed<180&&!room.early)return;
-  room.rewardSettled=true;
-  const players=[...room.players.values()].filter(p=>p.accountId&&p.activeSeconds>=60);
-  if(new Set(players.map(p=>p.accountId)).size<2)return;
-  if(room.teamBattle&&new Set(players.map(p=>p.team)).size<2)return;
-  const best=Math.max(...players.map(p=>p.kills));
-  for(const result of players){const p=db.players.find(p=>p.id===result.accountId);if(!p||p.bannedUntil>Date.now())continue;
-   const won=room.teamBattle?room.scores[result.team]>room.scores[1-result.team]:result.kills===best&&best>0;
-   if(room.teamBattle&&room.scores[0]!==room.scores[1])p.rating=Math.max(0,(p.rating||0)+(won?25:-10));
-   record(p,result,won);
-   community.contribute(db,p);
-   const base=50+Math.min(20,result.kills)*10+(won?100:0);
-   const award=Math.min(2000000000-p.balance,p.premiumUntil>Date.now()?Math.floor(base*2.5):base);
-   p.balance+=award;result.award=award;p.revision++;event('Награда за сетевой бой',{player:p.id,match:room.id,award});}
-  for(const result of players){const p=db.players.find(p=>p.id===result.accountId);if(p)referrals.settle(p,db.players,room,event);}
-  save();
+  if(ranked){
+   for(const result of eligible){const p=db.players.find(p=>p.id===result.accountId);if(p)referrals.settle(p,db.players,room,event);}
+   changed=true;
+  }
+  if(changed)save();
  }};
 }
 module.exports={createAdmin};

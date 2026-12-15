@@ -1,0 +1,52 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {createLobby,LEASE_MS}=require('../network/lobby.cjs');
+const {fixture}=require('./helpers/server.cjs'),{client}=require('./helpers/client.cjs');
+test('matchmaking accounts for reservations, expiry, map and room state',()=>{
+ let now=1000;const rooms=new Map(),maps=new Map([['SandboxBattle',{}],['QuarryBattle',{}]]);
+ const lobby=createLobby(rooms,maps,{clock:()=>now});const accounts=Array.from({length:9},(_,i)=>({id:'p'+i,name:'Pilot '+i}));
+ const picked=accounts.map(p=>lobby.handle(p,{action:'quick',map:'SandboxBattle'},accounts).joined.room);
+ assert.equal(new Set(picked.slice(0,8)).size,1);assert.notEqual(picked[8],picked[0]);
+ assert.equal(lobby.handle(accounts[0],{action:'list'},accounts).rooms.find(r=>r.name===picked[0]).available,1);
+ assert.equal(lobby.handle(accounts[8],{action:'list'},accounts).rooms.find(r=>r.name===picked[0]).available,0);
+ assert.equal(lobby.handle(accounts[0],{action:'quick',map:'SandboxBattle'},accounts).joined.room,picked[0]);
+ const different=lobby.handle(accounts[0],{action:'quick',map:'QuarryBattle'},accounts).joined;
+ assert.equal(different.map,'QuarryBattle');assert(!rooms.get(picked[0]).reservations.has('p0'));
+ const privateRoom={players:new Map([['bot',{bot:true}]]),solo:0};rooms.set('solo',privateRoom);rooms.set('practice',{...privateRoom,solo:undefined,practice:true});
+ assert(!lobby.handle(accounts[0],{action:'list'},accounts).rooms.some(r=>r.name==='solo'||r.name==='practice'));
+ now+=LEASE_MS+1;lobby.cleanup();assert.equal(lobby.handle(accounts[0],{action:'list'},accounts).reservation,null);
+ assert.equal(lobby.handle(accounts[0],{action:'list'},accounts).rooms.length,0);
+});
+test('friends can reserve together; completed matches leave the list',()=>{
+ const rooms=new Map(),maps=new Map([['SandboxBattle',{}]]);let now=1000;
+ const lobby=createLobby(rooms,maps,{clock:()=>now});const a={id:'a',name:'Alpha',friends:['b']},b={id:'b',name:'Beta',friends:['a']},accounts=[a,b];
+ const host=lobby.handle(a,{action:'invite',friendId:'b',map:'SandboxBattle'},accounts).reservation;
+ const incoming=lobby.handle(b,{action:'list'},accounts);assert.equal(incoming.invitations.length,1);
+ const guest=lobby.handle(b,{action:'accept',id:incoming.invitations[0].id},accounts).joined;assert.equal(guest.room,host.room);
+ const room=rooms.get(host.room);assert.equal(room.reservations.size,2);
+ assert.equal(lobby.handle(b,{action:'list'},accounts).invitations.length,0);
+ room.finished=true;assert.equal(lobby.handle(a,{action:'list'},accounts).rooms.length,0);
+ now+=LEASE_MS+1;lobby.cleanup();assert(!rooms.has(host.room));
+});
+test('real API and WebSockets: friends enter one room and reconnect without a duplicate tank',async()=>{
+ const f=await fixture();let a,b,resumed;
+ try {
+  const one=await f.request('/auth/register',{username:'pilotone',password:'local-test-password'}),two=await f.request('/auth/register',{username:'pilottwo',password:'local-test-password'});
+  assert.equal(one.status,200);assert.equal(two.status,200);
+  assert.equal((await f.request('/player/lobby',{action:'list'})).status,401);
+  await f.request('/player/friends',{action:'add',username:'pilottwo'},one.cookie);
+  await f.request('/player/friends',{action:'accept',username:'pilotone'},two.cookie);
+  const invite=await f.request('/player/lobby',{action:'invite',friendId:two.data.id,map:'QuarryBattle'},one.cookie);assert.equal(invite.status,200);
+  const incoming=await f.request('/player/lobby',{action:'list'},two.cookie);
+  const accepted=await f.request('/player/lobby',{action:'accept',id:incoming.data.invitations[0].id},two.cookie);assert.equal(accepted.status,200);
+  const join={room:invite.data.reservation.room,map:'QuarryBattle'};assert.equal(accepted.data.joined.room,join.room);
+  a=await client(f,one.cookie,join);const original=await a.wait(p=>p.type==='welcome');
+  b=await client(f,two.cookie,join);await b.wait(p=>p.type==='welcome');
+  const state=await b.wait(p=>p.type==='state'&&p.started&&p.players.length===2);assert.equal(state.map,'QuarryBattle');
+  assert.equal(f.server.arena.rooms.get(join.room).reservations.size,0);
+  const gone=new Promise(resolve=>a.ws.once('close',resolve));a.ws.terminate();await gone;
+  for(let n=0;n<100&&!f.server.arena.rooms.get(join.room).players.get(original.id).disconnectedUntil;n++)await new Promise(resolve=>setTimeout(resolve,5));
+  resumed=await client(f,one.cookie,join);const welcome=await resumed.wait(p=>p.type==='welcome');
+  assert.equal(welcome.resumed,true);assert.equal(welcome.id,original.id);assert.equal(f.server.arena.rooms.get(join.room).players.size,2);
+ }finally{for(const c of [a,b,resumed])if(c)await c.close();await f.close();}
+});

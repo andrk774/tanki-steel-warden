@@ -19,7 +19,9 @@ namespace TankiIntegration
         [System.Serializable] public class NetworkShot {public string id,gun;public Vector3 a,b;public bool impact,launch,impactOnly,device;}
         [System.Serializable] public class NetworkBolt {public string id;public Vector3 position;}
         [System.Serializable] public class NetworkDevice {public string id;public int kind;public float x,y,z;}
-        [System.Serializable] public class NetworkPacket {public SupplyPacket[] drops;public SupplyPacket lastDrop;public string type,id,room,message,map;public int protocol;public bool started,finished,developer,practice,solo,victory,draw,teamBattle,closed;public int mercy;public int award,wave;public float hold;public Vector3 objective;public ControlPoint[] points;public float[] scores;public float remaining;public NetworkPlayer[] players;public NetworkShot[] shots;public NetworkBolt[] projectiles;public NetworkDevice[] devices;}
+        [System.Serializable] public class NetworkReward {public int award,@base,bonus,activeSeconds,requiredSeconds;public float multiplier;public string reason;}
+        NetworkReward serverReward;
+        [System.Serializable] public class NetworkPacket {public int trainingStep;public NetworkReward reward;public SupplyPacket[] drops;public SupplyPacket lastDrop;public string type,id,room,message,map;public int protocol;public bool started,finished,developer,practice,solo,victory,draw,teamBattle,closed;public int mercy;public int award,wave;public float hold;public Vector3 objective;public ControlPoint[] points;public float[] scores;public float remaining;public NetworkPlayer[] players;public NetworkShot[] shots;public NetworkBolt[] projectiles;public NetworkDevice[] devices;}
         [System.Serializable] class NetworkInput {public string type="input";public float drive,turn,aim,pitch;public bool fire;}
         readonly Dictionary<string,Transform> moduleDevices=new Dictionary<string,Transform>();
         readonly Dictionary<string,BattleTank> peers=new Dictionary<string,BattleTank>();
@@ -30,7 +32,7 @@ namespace TankiIntegration
         public static Entry PendingEntry;
         bool watching,teamBattle,closedMatch;
         string roomName="sandbox",networkId,networkStatus="";
-        bool networkActive,networkStarted,networkFinished,networkSolo,soloVictory;int serverAward;float networkSendAt,lastPacket;
+        bool networkActive,networkStarted,networkFinished,networkSolo,soloVictory;float networkSendAt,lastPacket;
         public bool NetworkActive=>networkActive;
         void ConnectNetwork()
         {
@@ -61,13 +63,16 @@ namespace TankiIntegration
             if(packet.type=="error"){OnArenaClosed(packet.message);return;}
             if(packet.type!="state" || networkId==null || packet.players==null)return;
             SyncSupplies(packet);
+            if(Mission==7){trainingStep=packet.trainingStep;if(trainingStep==4)TrainingCompleted();}
+            serverReward=packet.reward;
             if(peers.Count!=packet.players.Length)Debug.Log("ARENA_PLAYERS: "+packet.players.Length);
-            networkStarted=packet.started;networkFinished=packet.finished;remaining=packet.remaining;networkSolo=packet.solo;soloVictory=packet.victory;serverAward=packet.award;wave=packet.wave;holdProgress=packet.hold;SyncServerObjectives(packet);
+            networkStarted=packet.started;networkFinished=packet.finished;remaining=packet.remaining;networkSolo=packet.solo;soloVictory=packet.victory;wave=packet.wave;holdProgress=packet.hold;SyncServerObjectives(packet);
             teamBattle=packet.teamBattle;closedMatch=packet.closed;
             networkStatus=packet.finished?"Матч завершён":packet.started?"Комната: "+roomName+" · Игроков: "+packet.players.Length:"Ожидание второго игрока…";
             if(networkSolo)networkStatus=packet.finished?(packet.draw?"Ничья":soloVictory?"Победа — сервер подтвердил результат":"Операция завершена"):(TeamMode?"Команды · "+Mathf.FloorToInt(teamScores[0])+" : "+Mathf.FloorToInt(teamScores[1]):Mission==1?"Волна "+wave+" / 3":Mission==2?"Удержание: "+Mathf.FloorToInt(holdProgress)+" / 90 с":"Зачистка · серверный бой с ботами");
             if(teamBattle)networkStatus=(watching?"Наблюдение":closedMatch?"Закрытый бой":"Командный бой")+"  ·  "+(int)teamScores[0]+" : "+(int)teamScores[1]+(!networkStarted?"  ·  Ожидание команд":"")+(packet.mercy>0?"  ·  До завершения "+packet.mercy+" с":"");
             else if(watching)networkStatus="Наблюдение за другом";
+            if(Mission==7)networkStatus=WardenText("Обучение · серверный полигон","Training · server arena");
             foreach(var p in packet.players)
             {
                 if(!peers.TryGetValue(p.id,out var tank))
@@ -127,6 +132,13 @@ namespace TankiIntegration
             if(!networkFinished)Text(networkStatus,42,121,810,35,smallStyle);
             if((!networkSolo || TeamMode) && playerTank.dead && targets.TryGetValue(networkId??"",out var self))Text("Возрождение: "+Mathf.CeilToInt(self.respawn)+" с",580,180,500,45,titleStyle);
             if(!networkFinished)return;
+            if(Mission==7)
+            {
+                Paint(new Rect(420,225,760,450),new Color(.025f,.045f,.06f,.96f));
+                Text(trainingStep==4?WardenText("ОБУЧЕНИЕ ЗАВЕРШЕНО","TRAINING COMPLETE"):WardenText("ОБУЧЕНИЕ ОСТАНОВЛЕНО","TRAINING STOPPED"),466,270,660,55,titleStyle);
+                Text(RewardExplanation(),466,355,650,110,smallStyle);
+                if(Button("В АНГАР",466,560,646))ReturnToGarage();return;
+            }
             Paint(new Rect(420,225,760,450),new Color(.025f,.045f,.06f,.96f));string result="РЕЗУЛЬТАТЫ МАТЧА";
             if(teamBattle){
                 result=watching?"ИТОГ":teamScores[0]==teamScores[1]?"НИЧЬЯ":teamScores[playerTank.team]>teamScores[1-playerTank.team]?"ПОБЕДА":"ПОРАЖЕНИЕ";
@@ -135,7 +147,7 @@ namespace TankiIntegration
             Text(result,466,260,650,50,titleStyle);
             int row=0;foreach(var p in targets.Values.OrderByDescending(p=>p.kills).ThenBy(p=>p.deaths))
             Text((p.id==networkId&&!watching?"ВЫ":string.IsNullOrEmpty(p.name)?p.id.Substring(0,6):p.name)+"  ·  "+p.hull+" / "+p.gun+"     "+p.kills+" / "+p.deaths,466,324+row++*25,660,28,smallStyle);
-            Text(watching?"Наблюдение завершено":closedMatch?"Закрытый бой без наград":teamBattle?("Награда: "+serverAward+" кристаллов. Нужны 60 с активности и две команды."):networkSolo?"Награда: "+serverAward+" кристаллов. Нужны победа и 30 с активности.":networkPractice?"Тренировочная комната: наград нет.":"Награда сервера — в балансе аккаунта. Нужно 60 с активной игры и 2 участника.",466,539,650,30,smallStyle);
+            Text(watching?"Наблюдение завершено":closedMatch?"Закрытый бой без наград":RewardExplanation(),466,532,650,52,smallStyle);
             if(Button("В АНГАР",466,585,646))ReturnToGarage();
         }
         void SyncServerObjectives(NetworkPacket packet)

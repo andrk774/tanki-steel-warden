@@ -1,0 +1,37 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright');
+const {fixture}=require('../helpers/server.cjs');
+(async()=>{
+  const f=await fixture({web:true});const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||undefined});
+  try {
+    for(const width of [390,768,1280]) {
+      const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});const errors=[],buildRequests=[];
+      page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(r.url().includes('/Build/'))buildRequests.push(r.url());});
+      await page.goto(f.url);await page.locator('.sw-hero img').waitFor();
+      assert.equal(await page.title(),'Steel Warden — Играть');
+      await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement.className),'sw-skip');
+      assert.equal(await page.locator('.sw-mode-grid article').count(),5);
+      assert(await page.locator('.sw-hero img').evaluate(i=>i.complete&&i.naturalWidth>0));
+      assert(await page.locator('#tanki-landing').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'no horizontal overflow '+width);
+      await page.getByRole('button',{name:'EN',exact:true}).click();
+      assert.equal(await page.locator('html').getAttribute('lang'),'en');
+      assert.match(await page.locator('#sw-modes h2').textContent(),/Every battle/);
+      await page.reload();assert.equal(await page.locator('html').getAttribute('lang'),'en');
+      await page.getByRole('button',{name:'RU',exact:true}).click();
+      await page.locator('video').evaluate(v=>v.load());await page.waitForFunction(()=>document.querySelector('video').readyState>=1);
+      assert(Math.abs(await page.locator('video').evaluate(v=>v.duration)-14)<.2);
+      assert.equal(buildRequests.length,0,'Unity remains lazy');
+      if(process.env.SW_SCREENSHOT_DIR){fs.mkdirSync(process.env.SW_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.SW_SCREENSHOT_DIR,'landing-'+width+'.png'),fullPage:true});}
+      await page.route('**/auth.js',route=>route.abort());
+      await page.locator('[data-play]').first().click();await page.locator('.sw-load-error:not([hidden])').waitFor();
+      assert(await page.locator('[data-play]').first().isEnabled());
+      await page.unroute('**/auth.js');await page.locator('[data-play]').first().click();
+      await page.waitForFunction(()=>!document.getElementById('tanki-landing'));
+      assert(await page.locator('#auth-overlay').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'sign-in overflow '+width);
+      assert.equal(buildRequests.length,0,'sign-in does not load Unity');
+      assert.deepEqual(errors,[]);await page.close();
+      console.log('PASS landing '+width+': RU/EN, overflow, real images/video, lazy Unity, sign-in retry');
+    }
+  } finally {await browser.close();await f.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

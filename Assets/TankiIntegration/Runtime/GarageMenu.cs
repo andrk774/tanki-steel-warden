@@ -56,6 +56,7 @@ namespace TankiIntegration
             RefreshTank();
             Debug.Log("TANKI_GARAGE_READY");
             AdminProfileSync.StartupStatus("garage-ready");
+            TankiGarageReady(gameObject.name);
         }
 
         static void LegacyReturn(Scene scene, LoadSceneMode mode)
@@ -354,14 +355,16 @@ namespace TankiIntegration
             balanceLabel=Label(ui,"Currency",info.CurrencyProp.Amount.ToString("N0"),1300,39,260,33,25,cyan,FontStyle.Bold);
             mainContent=Rect(ui,"Hangar content",0,0,1600,900).gameObject;ui=mainContent.transform;
             var glass=new Color(.025f,.045f,.065f,.88f);
-            Panel(ui,"Navigation backplate",24,140,268,420,new Color(.018f,.032f,.045f,.86f));
+            Panel(ui,"Navigation backplate",24,140,268,550,new Color(.018f,.032f,.045f,.86f));
             Label(ui,"Menu eyebrow","ГЛАВНОЕ МЕНЮ",46,160,224,23,12,muted);
             MenuNav(ui,"Equipment","01","ГАРАЖ",214,Equipment);
             MenuNav(ui,"Missions","02","БОЕВОЙ ВЫЕЗД",288,ShowSortie);
-            MenuNav(ui,"Settings","03","НАСТРОЙКИ",362,Settings);
-            MenuNav(ui,"Help","04","УПРАВЛЕНИЕ",436,Help);
+            MenuNav(ui,"Network","03","СЕТЕВОЙ БОЙ",362,OpenLobby);
+            MenuNav(ui,"Training","04","ОБУЧЕНИЕ",436,StartTraining);
+            MenuNav(ui,"Settings","05","НАСТРОЙКИ",510,Settings);
+            MenuNav(ui,"Help","06","УПРАВЛЕНИЕ",584,Help);
             Panel(ui,"Navigation accent",24,214,3,56,cyan);
-            message=Label(ui,"Status","Техника готова",46,514,224,28,13,cyan);
+            message=Label(ui,"Status","Техника готова",46,658,224,28,13,cyan);
             Panel(ui,"Mission",1240,190,328,228,glass);
             Label(ui,"Mission caption","БОЕВОЙ ВЫЕЗД",1262,212,282,24,12,muted);
             missionNumber=Label(ui,"Mission number","01",1262,250,48,42,29,cyan,FontStyle.Bold);
@@ -375,7 +378,7 @@ namespace TankiIntegration
             Label(ui,"Loadout caption","ОСНАЩЕНИЕ",1262,472,282,22,12,muted);
             tankName=Label(ui,"Equipped title","",1262,510,282,38,23,Color.white,FontStyle.Bold);
             stats=Label(ui,"Stats","",1262,562,282,53,13,muted);
-            launch=Btn(ui,"Launch","ИГРАТЬ  >",1240,669,328,90,new Color(.55f,.82f,.25f),()=>StartCoroutine(Launch()));
+            launch=Btn(ui,"Launch","ИГРАТЬ  >",1240,669,328,90,new Color(.55f,.82f,.25f),()=>{if(!AdminProfileSync.TrainingCompleted)ShowSortie();else StartCoroutine(Launch());});
             var playText=launch.GetComponentInChildren<Text>();playText.fontSize=31;playText.color=new Color(.055f,.09f,.035f);
             Label(ui,"Launch hint","Выбор режима перед боем",1240,770,328,26,12,muted).alignment=TextAnchor.MiddleCenter;
             Label(ui,"Prototype version","PROTOTYPE | v"+Application.version,1000,24,230,22,12,muted);
@@ -423,7 +426,15 @@ namespace TankiIntegration
             Label(p,"Sortie help","Сражение с ботами\nВыберите доступный полигон",32,164,630,70,19,muted);
             Btn(p,"Previous","<",32,255,70,48,ink,()=>{ChangeLevel(-1);ShowSortie();});
             Btn(p,"Next",">",118,255,70,48,ink,()=>{ChangeLevel(1);ShowSortie();});
-            Btn(p,"Start","ИГРАТЬ",300,320,360,60,gold,()=>{CloseModal();StartCoroutine(Launch());});
+            Btn(p,"Training",AdminProfileSync.TrainingCompleted?"ПОВТОРИТЬ ОБУЧЕНИЕ":"ПЕРВЫЙ БОЙ · ОБУЧЕНИЕ",32,320,300,60,ink,StartTraining);
+            Btn(p,"Start","ИГРАТЬ",355,320,305,60,gold,()=>{CloseModal();StartCoroutine(Launch());});
+        }
+        void StartTraining()
+        {
+            PlayerPrefs.SetInt("Sandbox.Mission",7);PlayerPrefs.SetInt("Sandbox.Difficulty",0);
+            BattleEntry.AutoStart=true;BattleEntry.Room=null;
+            int sandbox=System.Array.IndexOf(levels,SandboxBattle.SceneName);if(sandbox>=0)levelIndex=sandbox;
+            StartCoroutine(Launch());
         }
         void Equipment()
         {
