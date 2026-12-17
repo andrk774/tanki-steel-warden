@@ -52,3 +52,13 @@ test('Early team victory credits the winning team once and matches the result sc
  assert.equal(match.rewardResults.get('a').award,a.balance-100);
  assert.equal(match.rewardResults.get('b').award,b.balance-100);
 });
+test('XP and pilot contributions settle once, with the activity and private match rules',t=>{
+ const {control,load}=setup(t);
+ const play=(activeSeconds,extra={})=>({id:'xp',finished:true,solo:6,difficulty:1,victory:false,
+  players:new Map([['a',{...pilot('a',0),id:'a',activeSeconds,assists:3,captures:2,matchXP:105}]]),...extra});
+ control.settle(play(29));control.settle(play(60,{closed:true}));control.settle(play(60,{solo:7}));
+ assert.equal(load()[0].xp,undefined);
+ const game=play(60);control.settle(game);control.settle(game);
+ const [p]=load();assert.deepEqual([p.xp,p.assists,p.captures,p.balance],[105,3,2,100]);
+ assert.equal(game.players.get('a').xpAward,105);
+});

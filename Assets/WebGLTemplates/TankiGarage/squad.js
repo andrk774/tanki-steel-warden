@@ -6,9 +6,9 @@
  const avatar=id=>'avatars/avatars-'+String(id||1).padStart(2,'0')+'.png';
  const tier=i=>(en()?['Bronze','Silver','Gold','Diamond']:['Бронза','Серебро','Золото','Алмаз'])[i||0];
  const dialog=el('dialog',undefined,'sw-squad-panel');
- dialog.innerHTML='<header><div><small>STEEL WARDEN / 04</small><h2></h2></div><button class="dismiss">×</button></header><div class="sw-content"><section><h3></h3><div class="pilots"></div><div class="invitation"></div><div class="squad-actions"></div><p class="sw-tip"></p></section><section><h3></h3><select class="arena"></select><div class="match-actions"></div><p class="match-tip"></p></section></div><footer><div class="sw-event"></div><div class="sw-avatars"></div></footer><p role="status"></p>';
+ dialog.innerHTML='<header><div><small>STEEL WARDEN / 04</small><h2></h2></div><button class="dismiss">×</button></header><div class="sw-content"><section><h3></h3><div class="pilots"></div><div class="invitation"></div><div class="squad-actions"></div><p class="sw-tip"></p></section><section><h3></h3><select class="arena"></select><select class="battle-mode"><option value="kills"></option><option value="points"></option></select><div class="match-actions"></div><p class="match-tip"></p></section></div><footer><div class="sw-event"></div><div class="sw-avatars"></div></footer><p role="status"></p>';
  const get=s=>dialog.querySelector(s);
- const status=get('[role=status]'),arena=get('select');
+ const status=get('[role=status]'),arena=get('.arena'),mode=get('.battle-mode');
  const menu=button('',()=>{dialog.showModal();refresh();},'sw-launch');
  const roster=el('section',undefined,'sw-board'),shortcut=button('Tab',()=>showBoard(!boardHeld),'sw-tab');
  roster.hidden=menu.hidden=shortcut.hidden=true;document.body.append(menu,dialog,shortcut,roster);
@@ -20,8 +20,11 @@
   get('h2').textContent=t('Командный бой','Team battle');
   get('.dismiss').textContent=t('Закрыть','Close');
   get('section h3').textContent=t('Ваш отряд','Your squad');
-  get('section+section h3').textContent=t('Выбор карты','Map');
-  arena.setAttribute('aria-label',get('section+section h3').textContent);
+  get('section+section h3').textContent=t('Карта и режим','Map and mode');
+  mode.setAttribute('aria-label',t('Режим боя','Battle mode'));
+  mode.options[0].textContent=t('Уничтожения','Team deathmatch');
+  mode.options[1].textContent=t('Точки  ·  до 100 очков','Control points  ·  100 to win');
+  arena.setAttribute('aria-label',t('Выбор карты','Map'));
   const prev=arena.value;arena.replaceChildren(...maps.map((m,i)=>new Option(t(m[2],m[3]),i)));arena.value=prev||'0';
   if(last)render(last);
  }
@@ -54,7 +57,8 @@
   if(d.group&&!search)controls.append(button(t('Покинуть отряд','Leave squad'),()=>act('leave')));
   if(d.members.length>1)controls.append(button(t('Чат отряда','Squad chat'),()=>{dialog.close();window.wardenChat('party');}));
   get('.sw-tip').textContent=t('Рейтинг ','Rating ')+d.rating+t(' · Отряд до 4 игроков. Командир запускает поиск для всех.',' · Up to 4 players. The leader starts matchmaking for everyone.');
-  arena.disabled=!lead||!!search;
+  mode.disabled=arena.disabled=!lead||!!search;
+  if(search)mode.value=search.mode;
   if(search)arena.value=String(maps.findIndex(x=>x[0]===search.map&&x[1]===search.climate));
   const actions=get('.match-actions');actions.replaceChildren();
   if(search)actions.append(button(t('Отменить поиск','Cancel search'),()=>act('cancel')));
@@ -86,7 +90,7 @@
   const stamp=++serial;pending=true;
   try{
    const [map,climate]=maps[+arena.value]||maps[0];
-   const r=await fetch('/player/squad',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,map,climate,...extra})});
+   const r=await fetch('/player/squad',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,map,climate,mode:mode.value,...extra})});
    const d=await r.json();if(!r.ok)throw Error(d.error||t('Ошибка запроса','Request failed'));
    if(!garage()||stamp!==serial)return;
    if(d.entry){launch(d.entry);return;}
@@ -104,16 +108,16 @@
   if(!table)return;
   const rows=[...table.players].sort((a,b)=>(a.team??0)-(b.team??0)||b.kills-a.kills);
   const top=el('header');
-  top.append(el('h2',observer?t('Наблюдение','Spectating'):t('Состав боя','Match roster')),el('strong',state?.teamBattle?state.scores.join('  /  '):rows.length+' '+t('в бою','in battle')));
+  top.append(el('h2',observer?t('Наблюдение','Spectating'):t('Состав боя','Match roster')),el('strong',state?.teamBattle?state.scores.map(Math.floor).join('  /  '):rows.length+' '+t('в бою','in battle')));
   roster.replaceChildren(top);
   for(const p of rows){
    const row=el('div',undefined,p.id===me?'self':'');
    const img=el('img');img.src=avatar(p.avatar);img.alt='';
    const name=el('b',(p.away?'○ ':'')+p.name);name.className=p.team===0?'blue':p.team===1?'red':'';
    const kit=el('span',p.hull+' / '+p.gun);kit.append(el('small',p.modules.map(n=>(en()?modulesEn:modules)[n]).join(' · ')));
-   row.append(img,name,kit,el('b',p.kills+' / '+p.deaths));roster.append(row);
+   row.append(img,name,kit,el('b',p.kills+' / '+p.assists+' / '+p.deaths+' / '+p.captures));roster.append(row);
   }
-  roster.append(el('small',t('Уничтожения / потери   ·   Tab — таблица','Kills / deaths   ·   Tab — roster')));
+  roster.append(el('small',t('Уничтожения / помощь / потери / захваты   ·   Tab — таблица','Kills / assists / deaths / captures   ·   Tab — roster')));
  }
  window.wardenPacket=raw=>{
   const d=JSON.parse(raw);
@@ -122,7 +126,7 @@
    if(!state?.started&&d.started&&!d.finished){boardHeld=true;clearTimeout(startTimer);startTimer=setTimeout(()=>showBoard(false),2800);}
    if(!state?.finished&&d.finished)showBoard(false);
    window.wardenInMatch={battle:!observer&&!d.solo,team:!observer&&d.teamBattle};
-   const changed=d.started&&!state?.started||d.teamBattle&&d.scores.join()!==state?.scores?.join();
+   const changed=d.started&&!state?.started||d.teamBattle&&d.scores.map(Math.floor).join()!==state?.scores?.map(Math.floor).join();
    state=d;if(changed)renderBoard();return;
   }
   if(d.type==='roster'){

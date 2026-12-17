@@ -184,14 +184,17 @@ namespace TankiIntegration
             if(Time.deltaTime>0)recoil=Mathf.SmoothDamp(recoil,0,ref recoilVelocity,ConceptSeries.WeaponBase(weaponName)=="Railgun"?.18f:ConceptSeries.WeaponBase(weaponName)=="Smoky"?.14f:.09f,Mathf.Infinity,Time.deltaTime);
             turret.localPosition=mountPosition-turret.parent.InverseTransformDirection(turret.forward)*recoil;
         }
-        public void TakeDamage(float damage)
+        bool playerHitHull;
+        public void TakeDamage(float damage,BattleTank source=null)
         {
             if(dead || !battle.Running || Time.time<spawnProtectionUntil || module && module.Invincible)return;
             damage*=module&&!networked?module.DamageReduction:1;damage*=Time.time<fieldUntil?.65f:1;
             lastHit=Time.time;float absorbed=Mathf.Min(shield,damage);shield-=absorbed;health=Mathf.Max(0,health-(damage-absorbed));
+            if(source && source.player && damage>absorbed)playerHitHull=true;
             if(player)battle.PlayerDamaged(damage);
             if(health<=0)
             {
+                if(playerHitHull && source && !source.player)battle.assists++;
                 dead=true;agent.isStopped=true;agent.enabled=false;GetComponent<Collider>().enabled=false;
                 foreach(var r in armor){r.GetPropertyBlock(properties);properties.SetColor("_PaintColor",new Color(.12f,.12f,.12f));properties.SetFloat("_isSkin",0);r.SetPropertyBlock(properties);}
                 battle.TankDestroyed(this);

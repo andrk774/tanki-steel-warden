@@ -19,7 +19,7 @@ function watchEntry(p,friend,rooms){
  return {map:room.map,room:name,watch:friend.username,climate:room.climate||'day',hull:player.hull,gun:player.gun};
 }
 function advanceTeams(room){
- if(!room.teamBattle||!room.started||room.finished)return;
+ if(!room.teamBattle||room.mode==='points'||!room.started||room.finished)return;
  const gap=Math.abs(room.scores[0]-room.scores[1]);
  if(gap<10){delete room.mercyAt;return;}
  room.mercyAt??=room.elapsed+30;
@@ -46,11 +46,11 @@ function createLobby(db,clock=Date.now){
  }
  function pending(rooms,p){
   for(const [name,r] of rooms)if(!r.finished&&r.seats?.has(p.id))
-   return {room:name,map:r.map,climate:r.climate,closed:r.closed};
+   return {room:name,map:r.map,climate:r.climate,closed:r.closed,mode:r.mode};
  }
  function busy(rooms,p){return participant(rooms,p.id)||pending(rooms,p);}
  function createRoom(rooms,q,closed){
-  const r={id:randomUUID(),teamBattle:true,closed,map:q.map,climate:q.climate,league:q.league,
+  const r={id:randomUUID(),teamBattle:true,closed,mode:q.mode,map:q.map,climate:q.climate,league:q.league,
    players:new Map(),seats:new Map(),scores:[0,0],elapsed:0,started:false,finished:false,shots:[],projectiles:[]};
   rooms.set('mm-'+randomBytes(9).toString('hex'),r);
   return r;
@@ -67,7 +67,7 @@ function createLobby(db,clock=Date.now){
   for(const q of waiting){
    if(!queue.has(q.leader.id))continue;
    const wider=now-q.since>=expandMs;
-   const compatible=r=>r.map===q.map&&r.climate===q.climate&&(r.league===q.league||wider);
+   const compatible=r=>r.mode===q.mode&&r.map===q.map&&r.climate===q.climate&&(r.league===q.league||wider);
    // Account for clients still loading and for the reconnect grace period.
    let best=null;
    for(const r of rooms.values()){
@@ -127,7 +127,8 @@ function createLobby(db,clock=Date.now){
     const members=squad(p).slice();
     if(members.some(x=>now-(seen.get(x.id)??-Infinity)>30000||x.bannedUntil>now))throw Error('Не все участники в ангаре');
     if(!MAPS.includes(m.map)||!['day','night','winter'].includes(m.climate)||m.climate==='winter'&&m.map!=='QuarryBattle')throw Error('Выберите доступную карту');
-    const q={members,leader:p,map:m.map,climate:m.climate,since:now,league:Math.max(...members.map(league))};
+    if(m.mode!==undefined&&!['points','kills'].includes(m.mode))throw Error('Выберите режим боя');
+    const q={members,leader:p,mode:m.mode||'kills',map:m.map,climate:m.climate,since:now,league:Math.max(...members.map(league))};
     if(m.action==='private'){
      if(members.length<2)throw Error('Для закрытого боя нужны хотя бы двое');
      seat(createRoom(rooms,q,true),q,null);
@@ -139,7 +140,7 @@ function createLobby(db,clock=Date.now){
   const party=squad(p),q=queue.get(party[0].id);
   return {members:party.map(x=>({name:x.name,online:now-(seen.get(x.id)??-Infinity)<=30000,league:league(x),self:x===p})),
    leader:party[0]===p,group:!!groupOf(p),invite:invitations.get(p.id)?.group.members[0].name,
-   queued:q?{map:q.map,climate:q.climate,seconds:Math.floor((now-q.since)/1000)}:null,entry:pending(rooms,p)};
+   queued:q?{mode:q.mode,map:q.map,climate:q.climate,seconds:Math.floor((now-q.since)/1000)}:null,entry:pending(rooms,p)};
  }
  return {handle,idOf,pump,leave};
 }

@@ -3,6 +3,8 @@
 // from BattleRules by Unity; clients send controls, never health or hit results.
 const {V,capsule}=require('./geometry.cjs');
 const {weaponBase}=require('./equipment-series.cjs');
+const progression=require('./progression.cjs');
+const points=require('./control-points.cjs');
 const modules=require('./combat-modules.cjs');
 const developer=require('./developer.cjs');
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -32,10 +34,11 @@ function createSimulation(data,map,rules){
   p.moduleEnds=Array(17).fill(0);p.empUntil=p.slowUntil=0;
   const live=[...room.players.values()].filter(o=>o!==p&&o.hp>0),choices=data.spawns.filter(s=>live.every(o=>Math.hypot(s.x-o.x,s.z-o.z)>8));if(!choices.length)return false;
   const dist=s=>Math.min(1e6,...live.map(o=>Math.hypot(s.x-o.x,s.z-o.z)));choices.sort((a,b)=>dist(b)-dist(a));const h=hulls.get(p.hull);
+  p.contributions?.clear();
   Object.assign(p,choices[0],{yaw:0,aim:0,desiredAim:0,pitch:0,hp:h.hp*(1+.08*(p.hullLevel||0)),maxHP:h.hp*(1+.08*(p.hullLevel||0)),shield:h.shield,maxShield:h.shield,maxSpeed:h.speed*(1+.02*(p.hullLevel||0)),mass:h.mass,speed:0,turnSpeed:0,drive:0,turn:0,fire:false,cooldown:1,charge:0,charging:false,respawn:0,lastHit:-20,impact:{x:0,y:0,z:0},normal:{x:0,y:1,z:0},barrel:0});return true;
  }
  function trace(room,o,d,range,owner,r=0){let distance=map.cast(o,d,range,r).distance,victim=null;for(const p of room.players.values()){if(p===owner||p.hp<=0)continue;const hit=tankHit(o,d,p,r);if(hit<distance){distance=hit;victim=p;}}return {distance,victim,point:V.add(o,V.mul(d,distance)),impact:distance<range};}
- function damage(room,p,owner,amount,dir){if(p.hp<=0||modules.active(p,2,room.elapsed)||(room.solo!==undefined||room.teamBattle)&&p.team===owner.team||p.protectedUntil>room.elapsed)return;amount*=modules.reduction(p,room.elapsed);p.lastHit=room.elapsed;const absorbed=Math.min(p.shield,amount);p.shield-=absorbed;p.hp=Math.max(0,p.hp-amount+absorbed);const strength=weaponBase(owner.gun)==='Railgun'?2.5:weaponBase(owner.gun)==='Smoky'?1.4:.15;p.impact=V.add(p.impact,V.mul(V.unit({x:dir.x,y:0,z:dir.z}),strength/p.mass));if(V.length(p.impact)>3)p.impact=V.mul(V.unit(p.impact),3);if(p.hp===0){p.deaths++;p.respawn=room.solo>=5?5:3;p.fire=false;p.speed=0;owner.kills++;if(room.solo===5||room.teamBattle)room.scores[owner.team]++;}}
+ function damage(room,p,owner,amount,dir){if(room.warming||room.finished||p.hp<=0||modules.active(p,2,room.elapsed)||(room.solo!==undefined||room.teamBattle)&&p.team===owner.team||p.protectedUntil>room.elapsed)return;amount*=modules.reduction(p,room.elapsed);p.lastHit=room.elapsed;const before=p.hp,absorbed=Math.min(p.shield,amount);p.shield-=absorbed;p.hp=Math.max(0,p.hp-amount+absorbed);progression.track(room,p,owner,before-p.hp);const strength=weaponBase(owner.gun)==='Railgun'?2.5:weaponBase(owner.gun)==='Smoky'?1.4:.15;p.impact=V.add(p.impact,V.mul(V.unit({x:dir.x,y:0,z:dir.z}),strength/p.mass));if(V.length(p.impact)>3)p.impact=V.mul(V.unit(p.impact),3);if(p.hp===0){p.deaths++;p.respawn=room.solo>=5?5:3;p.fire=false;p.speed=0;owner.kills++;if(room.solo===5||room.teamBattle&&room.mode!=='points')room.scores[owner.team]++;}}
  function rotate(v,angle){return {x:v.x*Math.cos(angle)+v.z*Math.sin(angle),y:v.y,z:-v.x*Math.sin(angle)+v.z*Math.cos(angle)};}
  function muzzle(p){const layout=layouts.get(p.hull+'|'+p.gun),pivot=V.add(p,rotate(layout.pivot,p.yaw));let offset=rotate(layout.muzzle,p.aim);if(weaponBase(p.gun)==='Twins')offset=V.add(offset,rotate({x:p.barrel++%2===0?-.22:.22,y:0,z:0},p.aim));return {pivot,origin:V.add(pivot,offset)};}
  function fire(room,p){
@@ -57,12 +60,35 @@ function createSimulation(data,map,rules){
   }else if(hit.victim)damage(room,hit.victim,p,w.damage*(1+.06*(p.gunLevel||0))*modules.damageScale(p,room.elapsed)*(p.botDamage||1),d);
   room.shots.push({id:p.id,gun:p.gun,a:m.origin,b:hit.point,impact:hit.impact});
  }
+ function visiblePoint(tank,point){
+  const from={x:tank.x,y:tank.y+1,z:tank.z},delta=V.sub(point,tank),distance=V.length(delta);
+  return distance<.01||map.cast(from,V.unit(delta),distance).distance>=distance-.01;
+ }
+ function warmup(room,dt){
+  const all=[...room.players.values()],live=all.filter(p=>!p.disconnectedUntil);
+  const ready=room.teamBattle?!room.seats?.size&&live.some(p=>p.team===0)&&live.some(p=>p.team===1):live.length>=2;
+  room.warming=true;
+  if(!ready){room.countdown=null;return;}
+  room.countdown=(room.countdown??10)-dt;
+  if(room.countdown>1e-7)return;
+  room.countdown=0;room.warming=false;room.started=true;room.elapsed=0;
+  room.projectiles.length=room.shots.length=0;room.devices=[];
+  if(room.scores)room.scores.fill(0);
+  for(const p of all)p.hp=0;
+  for(const p of all){
+   Object.assign(p,{kills:0,assists:0,captures:0,deaths:0,matchXP:0,activeSeconds:0,moduleReady:[],protectedUntil:room.teamBattle?2:0});
+   if(spawn(p,room))p.cooldown=0;else p.respawn=.05;
+  }
+ }
  function tick(room,dt,now){
-  if(room.teamBattle){
-   const active=[...room.players.values()].filter(p=>!p.disconnectedUntil);
-   if(!room.started&&active.some(p=>p.team===0)&&active.some(p=>p.team===1)&&!room.seats.size)room.started=true;
-  }else if(room.players.size>=2||room.practice)room.started=true;if(!room.started||room.finished)return;
-  room.elapsed+=dt;if(room.elapsed>=(room.limit||180)){room.finished=true;room.projectiles.length=0;return;}
+  if(room.finished)return;
+  if(!room.started){
+   if(room.practice)room.started=true;
+   else if(room.solo===undefined){warmup(room,dt);if(room.started)return;}
+   else return;
+  }
+  if(room.started)room.elapsed+=dt;
+  if(room.elapsed>=(room.limit||180)){room.finished=true;room.projectiles.length=0;return;}
   const players=[...room.players.values()];
   for(const p of players){
    if(p.hp<=0){if(room.solo!==undefined&&room.solo<5)continue;p.respawn-=dt;if(p.respawn<=0&&spawn(p,room)){if(room.solo>=5||room.teamBattle){p.protectedUntil=room.elapsed+2;if(p.bot)require('./solo.cjs').tune(p,room.difficulty);}}continue;}
@@ -91,7 +117,7 @@ function createSimulation(data,map,rules){
   for(let a=0;a<players.length;a++)for(let b=a+1;b<players.length;b++){const p=players[a],q=players[b];if(p.hp<=0||q.hp<=0||p.jump||q.jump)continue;const delta=contact(p,q);if(!delta)continue;const step=V.mul(delta,Math.min(1,dt*6)),weight=q.mass/(p.mass+q.mass);Object.assign(p,map.move(p,step.x*weight,step.z*weight));Object.assign(q,map.move(q,-step.x*(1-weight),-step.z*(1-weight)));}
   for(let i=room.projectiles.length-1;i>=0;i--){const bolt=room.projectiles[i],distance=Math.min(bolt.remaining,rules.projectileSpeed*dt),hit=trace(room,bolt.position,bolt.direction,distance,bolt.owner,rules.projectileRadius);if(hit.impact){if(hit.victim)damage(room,hit.victim,bolt.owner,bolt.damage??weapons.get('Twins').damage,bolt.direction);room.shots.push({id:bolt.owner.id,gun:'Twins',a:hit.point,b:hit.point,impact:true,impactOnly:true});room.projectiles.splice(i,1);}else{bolt.position=hit.point;bolt.remaining-=distance;if(bolt.remaining<=0)room.projectiles.splice(i,1);}}
  }
- function packet(room,viewer){return {trainingStep:room.training?.step??-1,reward:room.rewardResults?.get(viewer?.id),type:'state',protocol:2,teamBattle:!!room.teamBattle,closed:!!room.closed,mercy:room.mercyAt?Math.max(0,Math.ceil(room.mercyAt-room.elapsed)):0,drops:require('./supply-drops.cjs').packet(room),lastDrop:viewer?.lastDrop,map:room.map,started:room.started,finished:room.finished,remaining:Math.max(0,(room.limit||180)-room.elapsed),solo:room.solo!==undefined,victory:!!room.victory,award:viewer?.award||room.award||0,wave:room.wave||1,hold:room.hold||0,objective:room.objective,points:room.points,scores:room.scores,draw:!!room.draw,devices:(room.devices||[]).map(d=>({id:d.id,kind:d.kind,x:d.x,y:d.y,z:d.z})),players:[...room.players.values()].filter(p=>!viewer||p===viewer||!modules.active(p,1,room.elapsed)||modules.active(viewer,9,room.elapsed)).map(p=>({...Object.fromEntries(['id','name','hull','gun','team','x','y','z','yaw','aim','hp','maxHP','shield','maxShield','maxSpeed','speed','kills','deaths','respawn','charge','warp'].map(k=>[k,p[k]])),moduleSlots:p===viewer?p.moduleSlots:undefined,moduleCooldowns:p===viewer?p.moduleSlots?.slice(0,4).map(id=>Math.max(0,(p.moduleReady?.[id]||0)-room.elapsed)):undefined,moduleActive:p===viewer?p.moduleSlots?.slice(0,4).map(id=>Math.max(0,(p.moduleEnds?.[id]||0)-room.elapsed)):undefined})),shots:room.shots,projectiles:room.projectiles.map(b=>({id:b.id,position:b.position}))};}
- return {spawn,tick,packet,trace,damage,hulls,weapons,muzzleHeight:p=>{const l=layouts.get(p.hull+'|'+p.gun);return p.y+l.pivot.y+l.muzzle.y;},activate:abilities.activate};
+ function packet(room,viewer){return {warming:!!room.warming,countdown:Math.max(0,Math.ceil((room.countdown||0)-1e-7)),progress:progression.packet(room,viewer),trainingStep:room.training?.step??-1,reward:room.rewardResults?.get(viewer?.id),type:'state',protocol:2,teamBattle:!!room.teamBattle,closed:!!room.closed,mercy:room.mercyAt?Math.max(0,Math.ceil(room.mercyAt-room.elapsed)):0,drops:require('./supply-drops.cjs').packet(room),lastDrop:viewer?.lastDrop,map:room.map,started:room.started,finished:room.finished,remaining:Math.max(0,(room.limit||180)-room.elapsed),solo:room.solo!==undefined,victory:!!room.victory,award:viewer?.award||room.award||0,wave:room.wave||1,hold:room.hold||0,objective:room.objective,points:room.points,scores:room.scores,draw:!!room.draw,devices:(room.devices||[]).map(d=>({id:d.id,kind:d.kind,x:d.x,y:d.y,z:d.z})),players:[...room.players.values()].filter(p=>!viewer||p===viewer||!modules.active(p,1,room.elapsed)||modules.active(viewer,9,room.elapsed)).map(p=>({...Object.fromEntries(['id','name','hull','gun','team','x','y','z','yaw','aim','hp','maxHP','shield','maxShield','maxSpeed','speed','kills','assists','captures','deaths','respawn','charge','warp'].map(k=>[k,p[k]])),moduleSlots:p===viewer?p.moduleSlots:undefined,moduleCooldowns:p===viewer?p.moduleSlots?.slice(0,4).map(id=>Math.max(0,(p.moduleReady?.[id]||0)-room.elapsed)):undefined,moduleActive:p===viewer?p.moduleSlots?.slice(0,4).map(id=>Math.max(0,(p.moduleEnds?.[id]||0)-room.elapsed)):undefined})),shots:room.shots,projectiles:room.projectiles.map(b=>({id:b.id,position:b.position}))};}
+ return {captureSites:()=>points.captureSites(map),visiblePoint,spawn,tick,packet,trace,damage,hulls,weapons,muzzleHeight:p=>{const l=layouts.get(p.hull+'|'+p.gun);return p.y+l.pivot.y+l.muzzle.y;},activate:abilities.activate};
 }
 module.exports={createSimulation,contact,tankHit,wrap,clamp};

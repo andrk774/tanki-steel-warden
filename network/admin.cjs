@@ -1,4 +1,5 @@
 'use strict';
+const progression=require('./progression.cjs');
 const fs=require('fs'),path=require('path'),os=require('os'),crypto=require('crypto');
 const derive=require('util').promisify(crypto.scrypt);
 const economy=require('./economy.cjs');
@@ -35,8 +36,9 @@ function createAdmin(options={}){
  function record(p,result,won){
   const stats=career(p);stats.battles++;if(won)stats.wins++;
   stats.kills+=result.kills||0;stats.deaths+=result.deaths||0;p.career=stats;
+  progression.settle(p,result);
  }
- const clean=p=>({trainingCompleted:!!p.trainingCompleted,id:p.id,career:career(p),avatar:p.avatar||1,beta:!!p.beta,league:league(p),rating:p.rating||0,name:p.name,role:p.role||'player',bannedUntil:p.bannedUntil||0,mutedUntil:p.mutedUntil||0,balance:p.balance,tankcoins:p.tankcoins,premiumUntil:p.premiumUntil,cosmetics:p.cosmetics,containers:p.containers,availablePaints:Object.keys(paints),paintOdds:require('./cosmetics.cjs').odds(paints),lastContainer:p.lastContainer,revision:p.revision,inventory:p.inventory,upgrades:p.upgrades,loadout:p.loadout,modules:p.modules,lastSeen:p.lastSeen,online:Date.now()-(seen.get(p.id)||0)<15000});
+ const clean=p=>({rank:progression.rank(p.xp),assists:p.assists||0,captures:p.captures||0,trainingCompleted:!!p.trainingCompleted,id:p.id,career:career(p),avatar:p.avatar||1,beta:!!p.beta,league:league(p),rating:p.rating||0,name:p.name,role:p.role||'player',bannedUntil:p.bannedUntil||0,mutedUntil:p.mutedUntil||0,balance:p.balance,tankcoins:p.tankcoins,premiumUntil:p.premiumUntil,cosmetics:p.cosmetics,containers:p.containers,availablePaints:Object.keys(paints),paintOdds:require('./cosmetics.cjs').odds(paints),lastContainer:p.lastContainer,revision:p.revision,inventory:p.inventory,upgrades:p.upgrades,loadout:p.loadout,modules:p.modules,lastSeen:p.lastSeen,online:Date.now()-(seen.get(p.id)||0)<15000});
  async function body(req){if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))throw Error('JSON required');let b='';for await(const part of req){b+=part;if(Buffer.byteLength(b)>4096)throw Error('Payload too large');}const v=JSON.parse(b);if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid body');return v;}
  async function handle(req,res,arena){
   const url=req.url.split('?')[0];if(!['/admin','/admin/','/admin/app.js','/admin/support.js','/admin/api','/player/support','/player/squad','/player/lobby','/player/sync','/player/friends','/player/chat','/player/action','/player/referrals','/auth/me','/auth/login','/auth/register','/auth/logout'].includes(url))return false;
@@ -267,7 +269,7 @@ function createAdmin(options={}){
     if(room.teamBattle&&room.scores[0]!==room.scores[1])p.rating=Math.max(0,(p.rating||0)+(won?25:-10));
     record(p,result,won);community.contribute(db,p);result.award=reward.award;changed=true;
    }
-   if(!reward.award)continue;
+   if(!reward.award){if(result.xpAward!==undefined)p.revision++;continue;}
    p.balance+=reward.award;p.revision++;changed=true;
    if(room.solo!==undefined)room.award=reward.award;
    event(room.solo!==undefined?'Награда за одиночный бой':'Награда за сетевой бой',{player:p.id,match:room.id,mode:room.solo,award:reward.award});

@@ -30,6 +30,7 @@ namespace TankiIntegration
         NavMeshDataInstance navInstance;
         Camera cameraRig;
         float remaining=300, elapsed, viewYaw, telemetryAt, flashUntil;
+        public int assists;
         int kills, shots, hits, reward;
         bool leaving;
         string defeatReason="";
@@ -143,7 +144,23 @@ namespace TankiIntegration
             // interpolating world positions through the inside of a wall during a turn.
             if(snap || allowed<cameraBoom){cameraBoom=allowed;cameraBoomVelocity=0;}
             else if(Time.deltaTime>0)cameraBoom=Mathf.SmoothDamp(cameraBoom,allowed,ref cameraBoomVelocity,.28f);
-            cameraRig.transform.position=traceStart+offset.normalized*cameraBoom;
+            Vector3 cameraPosition=traceStart+offset.normalized*cameraBoom;
+            // Keep the camera above the turret when a short boom would enter the hull.
+            if(cameraBoom<6.5f)
+            {
+                float lift=(6.5f-cameraBoom)*1.1f;
+                Vector3 raised=cameraPosition+Vector3.up*lift;
+                float clear=BattleCamera.ClearDistance(traceStart,raised,.4f,1<<WorldLayer);
+                if(clear>=Vector3.Distance(traceStart,raised)-.01f)cameraPosition=raised;
+                else
+                {
+                    // Above a short wall or near a corner, move the raised camera closer to vertical.
+                    Vector3 overhead=traceStart+Vector3.up*6;
+                    float height=BattleCamera.ClearDistance(traceStart,overhead,.4f,1<<WorldLayer);
+                    if(height>cameraBoom)cameraPosition=traceStart+Vector3.up*height;
+                }
+            }
+            cameraRig.transform.position=cameraPosition;
             cameraRig.transform.LookAt(smoothFocus+heading*Vector3.forward*2.5f);
         }
         public Vector3 MouseAim()
@@ -177,7 +194,7 @@ namespace TankiIntegration
             if(source.player && count){hits++;flashUntil=Time.time+.16f;}
             effects.Hit(victim.Target,source.player);
             victim.Impact(direction,ConceptSeries.WeaponBase(source.weaponName)=="Railgun"?2.5f:ConceptSeries.WeaponBase(source.weaponName)=="Smoky"?1.4f:.15f);
-            victim.TakeDamage(damage);
+            victim.TakeDamage(damage,source);
         }
         public void Fire(BattleTank source,Vector3 direction,float damage,Vector3? muzzle=null)
         {
@@ -222,7 +239,7 @@ namespace TankiIntegration
                 if(target.dead || target.team==source.team)continue;
                 float distance=Vector3.Distance(point,target.Target);
                 if(distance>7 || Physics.Linecast(point,target.Target,1<<WorldLayer))continue;
-                target.TakeDamage(100*multiplier*Mathf.Lerp(1,.3f,distance/7));
+                target.TakeDamage(100*multiplier*Mathf.Lerp(1,.3f,distance/7),source);
             }
         }
         public void TankDestroyed(BattleTank tank)
@@ -312,7 +329,7 @@ namespace TankiIntegration
                 Paint(new Rect(0,0,1600,12),hurt);Paint(new Rect(0,888,1600,12),hurt);
                 Paint(new Rect(0,12,12,876),hurt);Paint(new Rect(1588,12,12,876),hurt);
             }
-            Paint(new Rect(24,22,470,89),ink);Text(MapName+"  /  ОПЕРАЦИЯ",42,32,440,32);Text(watching?"Наблюдение за другом":Objective,42,71,430,30,smallStyle);
+            Paint(new Rect(24,22,470,89),ink);Text(MapName+"  /  ОПЕРАЦИЯ",42,32,440,32);Text(watching?"Наблюдение за другом":controlPoints.Count>0&&teamBattle?WardenText("Удерживайте точки до 100 очков","Hold points to reach 100"):Objective,42,71,430,30,smallStyle);
             if(nextWave>0)Text("Подкрепление через "+Mathf.CeilToInt(nextWave-Time.time)+" с",42,124,450,35);
             if(Mission==2)Text("До базы: "+Mathf.RoundToInt(Vector3.Distance(playerTank.transform.position,spawnPoints[0]))+" м",42,159,450,35,smallStyle);
             Paint(new Rect(710,22,180,60),ink);Text(Mission==4?"∞":((int)remaining/60).ToString("00")+":"+((int)remaining%60).ToString("00"),751,33,140,45,titleStyle);
@@ -341,7 +358,7 @@ namespace TankiIntegration
             }
             TrainingHUD();
             if(networkActive){NetworkMenu();if(networkFinished)return;}
-            if(watching&&Running)return;
+            if(watching&&Running){TeamHUD();return;}
             if(Running)DeveloperHUD();
             TeamHUD();
             if(Running)
@@ -377,7 +394,7 @@ namespace TankiIntegration
             {
                 Text(Mission==7&&state==State.Victory?WardenText("ОБУЧЕНИЕ ЗАВЕРШЕНО","TRAINING COMPLETE"):state==State.Draw?"НИЧЬЯ":state==State.Victory?"ПОБЕДА":"ПОРАЖЕНИЕ",466,260,660,55,titleStyle);
                 Text((TeamMode?"Счёт: "+Mathf.FloorToInt(teamScores[0])+" : "+Mathf.FloorToInt(teamScores[1])+" · ":"")+(state==State.Victory?"Операция завершена.":defeatReason),466,327,650,55,smallStyle);
-                Text("Уничтожено: "+kills+"     Точность: "+(shots>0?Mathf.RoundToInt(100f*hits/shots):0)+"%\nВремя: "+(int)elapsed+" с     Награда: "+reward+" кристаллов",466,395,660,100);
+                Text("Уничтожено: "+kills+WardenText("   Помощь: ","   Assists: ")+assists+"   Точность: "+(shots>0?Mathf.RoundToInt(100f*hits/shots):0)+"%\nВремя: "+(int)elapsed+" с     Награда: "+reward+" кристаллов",466,395,660,100);
                 if(Button("ЕЩЁ БОЙ",466,568,300))RestartMission();if(Button("В АНГАР",812,568,300))ReturnToGarage();
             }
         }

@@ -65,6 +65,7 @@ namespace TankiIntegration
                 if(!clips[i]){clips[i]=MakeSound(i);generated[i]=true;}
             }
         }
+        public void PointAlarm(){if(audioBank)PlayClip(audioBank.charge,Vector3.zero,.25f,0,2,1.6f);}
         public void Charge(Vector3 p){if(audioBank)PlayClip(audioBank.charge,p,.35f*audioBank.chargeGain);}
         public void Hit(Vector3 p,bool playerHit)
         {

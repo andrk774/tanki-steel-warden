@@ -1,4 +1,5 @@
-"use strict";
+'use strict';
+const points=require('./control-points.cjs');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {WebSocketServer,WebSocket}=require('ws');
 const {geometry}=require('./geometry.cjs');
@@ -6,7 +7,7 @@ const {createSimulation,clamp,wrap}=require('./simulation.cjs');
 const {MAPS,advanceTeams,canWatch,participant,league}=require('./matchmaking.cjs');
 function roster(room){
  return {type:'roster',players:[...room.players.values()].map(p=>({
-  id:p.id,name:p.name||p.id,hull:p.hull,gun:p.gun,kills:p.kills,deaths:p.deaths,
+  id:p.id,name:p.name||p.id,hull:p.hull,gun:p.gun,kills:p.kills,assists:p.assists||0,captures:p.captures||0,deaths:p.deaths,
   team:p.team,modules:p.moduleSlots||[],league:p.league||0,away:!!p.disconnectedUntil,avatar:p.avatar
  }))};
 }
@@ -73,12 +74,13 @@ function attachArena(server,options={}){
     if(candidate&&(!lobby.canJoin(candidate,ws.account?.id)||candidate.finished||candidate.map!==m.map)){send(ws,{type:'error',message:'Room full, finished or uses another map.'});reject('Room unavailable');return;}
     room=candidate||{id:crypto.randomUUID(),practice,solo:m.solo,map:m.map,players:new Map(),elapsed:0,started:false,finished:false,shots:[],projectiles:[]};
     const level=part=>Math.max(0,Math.min(3,ws.account?.upgrades?.find(u=>u.part===part)?.level||0));
-    player={id:crypto.randomBytes(8).toString('hex'),accountId:ws.account?.id,activeSeconds:0,hull:m.hull,gun:m.gun,hullLevel:level(m.hull),gunLevel:level(m.gun),ws,kills:0,deaths:0,lastInput:now,hp:0,moduleSlots:ws.account?.modules?.slots.slice(),moduleLevels:ws.account?.modules?.levels.slice()};
+    player={id:crypto.randomBytes(8).toString('hex'),accountId:ws.account?.id,activeSeconds:0,hull:m.hull,gun:m.gun,hullLevel:level(m.hull),gunLevel:level(m.gun),ws,kills:0,assists:0,captures:0,startXP:ws.account?.xp||0,matchXP:0,deaths:0,lastInput:now,hp:0,moduleSlots:ws.account?.modules?.slots.slice(),moduleLevels:ws.account?.modules?.levels.slice()};
     if(!sim.spawn(player,room)){player=null;reject('No free spawn');return;}
     player.name=ws.account?.name;player.league=league(ws.account);player.avatar=ws.account?.avatar;
     if(seat){player.team=seat.team;room.seats.delete(player.accountId);player.protectedUntil=room.elapsed+2;}
     room.players.set(player.id,player);
     lobby.consume(room,ws.account?.id);
+    if(room.mode==='points'&&!room.points)points.install(room,maps.get(m.map).data,sim);
     if(room.solo===7)training.install(room,player);
     else if(room.solo!==undefined){try{solo.install(room,sim,maps.get(m.map).data,m.difficulty);}catch{room=null;player=null;reject('Solo map unavailable');return;}}
     rooms.set(m.room,room);clearTimeout(timeout);send(ws,{type:'welcome',protocol:2,id:player.id,room:m.room,map:m.map,practice:!!room.practice,developer:developer.permitted(ws.account,room)});return;
@@ -120,11 +122,15 @@ function attachArena(server,options={}){
    const context=maps.get(room.map);
    if(room.solo!==undefined&&room.solo!==7&&!room.finished)solo.steer(room,context.map,now,context.sim);
    context.sim.tick(room,.05,now);
+   if(room.mode==='points'){
+    points.advance(room,context.sim,.05);
+    if(room.finished&&!room.rewardSettled)points.finalize(room);
+   }
    advanceTeams(room);
    if(room.solo===7)training.advance(room,[...room.players.values()].find(p=>!p.bot));
    else if(room.solo!==undefined)solo.advance(room,context.sim,.05);
    if(room.solo!==7)require('./supply-drops.cjs').tick(room,context.data,context.map,options.collectDrop);
-   if(room.started&&!room.finished)for(const p of room.players.values())if(!p.bot&&!p.disconnectedUntil&&now-p.lastInput<500&&(Math.abs(p.drive)>.1||Math.abs(p.turn)>.1||p.fire))p.activeSeconds+=.05;
+   if(room.started&&!room.finished)for(const p of room.players.values())if(!p.bot&&!p.disconnectedUntil&&p.hp>0&&now-p.lastInput<500&&(p.onObjective||Math.abs(p.drive)>.1||Math.abs(p.turn)>.1||p.fire))p.activeSeconds+=.05;
    if(room.finished)options.settle?.(room);
   }}
   for(const room of rooms.values()){

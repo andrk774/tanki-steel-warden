@@ -54,8 +54,10 @@
   const v=data,p=profile||{},fmt=x=>Number(x||0).toLocaleString(t('ru-RU','en-US'));
   get('.identity img').src='avatars/avatars-'+String(p.avatar||1).padStart(2,'0')+'.png';
   get('.identity strong').textContent=v.name;
-  get('.identity small').textContent=t('Лига  ·  ','League  ·  ')+(t(['Бронза','Серебро','Золото','Алмаз'],['Bronze','Silver','Gold','Diamond'])[p.league||0])+'   /   '+fmt(p.rating);
-  get('.identity i').style.setProperty('--progress',((p.rating||0)%100)+'%');
+  const rank=p.rank;
+  get('.identity small').textContent=rank?t(rank.ru,rank.en)+'  ·  '+fmt(rank.xp)+(rank.next?' / '+fmt(rank.next):'')+' XP':t('Профиль','Profile');
+  const pct=!rank?0:rank.next?100*(rank.xp-rank.start)/(rank.next-rank.start):100;
+  get('.identity i').style.setProperty('--progress',pct+'%');
   get('.identity').title=t('Профиль и достижения','Profile and achievements');
   get('.wallet strong span').textContent=fmt(v.crystals);get('.wallet strong').title=t('Кристаллы','Crystals');
   get('.coins span').textContent=fmt(p.tankcoins);get('.coins').title=t('Танкоины и контейнеры','Tankoins and containers');
@@ -200,24 +202,29 @@
   actions.append(button('discard',t('Отмена','Cancel'),()=>closeDrawer()),button('save-style',t('Применить','Apply'),()=>closeDrawer(true)));
   drawer.append(tabs,grid,options,marks,bay,element('div','wd-note',t('Видно только вам на этом устройстве. Выйти из осмотра можно по Esc или двойному касанию.','Visible to you on this device. Press Esc or double tap to exit inspection.')),actions);
  }
+ async function refreshProfile(){
+  try{
+   const r=await fetch('/auth/me',{cache:'no-store'});
+   if(r.ok){const latest=await r.json();if(latest.id===profile?.id){profile=latest;render();}}
+  }catch{} // Retain the last confirmed data when offline.
+ }
  async function openProfile(){
   if(hu.hidden||view||!drawer.hidden)return;
   const opening=data.name;
-  try{
-   const r=await fetch('/auth/me',{cache:'no-store'});
-   if(r.ok){const latest=await r.json();if(latest.id===profile?.id)profile=latest;}
-  }catch{} // Retain the last confirmed data when offline.
+  await refreshProfile();
   if(hu.hidden||view||!drawer.hidden||data.name!==opening)return;
   const p=profile||{};
   openDrawer(t('Профиль','Profile'),get('.identity small').textContent);
   const person=element('div','wd-person'),details=element('div');
   details.append(element('strong','',data.name),element('div','wd-note',data.hull+' / '+data.gun));
+  const league=t(['Бронза','Серебро','Золото','Алмаз'],['Bronze','Silver','Gold','Diamond'])[p.league||0];
+  details.append(element('div','wd-note',t('Лига  ·  ','League  ·  ')+league));
   person.append(get('.identity img').cloneNode(),details);
   const upgrades=(p.upgrades||[]).reduce((a,v)=>a+Number(v.level||0),0),paints=data.paints?.length||0;
   const stats=element('div','wd-stats');
   const record=p.career;
   const history=record?[[t('Бои','Battles'),record.battles],[t('Победы','Wins'),record.wins],[t('Уничтожено','Eliminations'),record.kills]]:[];
-  for(const [label,value] of [...history,[t('Рейтинг','Rating'),p.rating||0],[t('Окраски','Paints'),paints],[t('Улучшения','Upgrades'),upgrades]]){
+  for(const [label,value] of [...history,[t('Помощь','Assists'),p.assists||0],[t('Захваты','Captures'),p.captures||0],[t('Опыт','XP'),p.rank?.xp||0],[t('Рейтинг','Rating'),p.rating||0],[t('Окраски','Paints'),paints],[t('Улучшения','Upgrades'),upgrades]]){
    const entry=element('div');entry.append(element('b','',value),element('span','',label));stats.append(entry);
   }
   const list=element('div','wd-badges');
@@ -240,7 +247,7 @@
 
  get('.coins').onclick=()=>$('#tankcoin-wallet')?.click();
  window.addEventListener('tanki-profile',e=>{profile=e.detail;render();});
- window.addEventListener('tanki-scene',hide);
+ window.addEventListener('tanki-scene',()=>{hide();if(document.body.dataset.tankiScene==='Garage')refreshProfile();});
  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  window.wardenHangar=raw=>{
   if(!raw){hide();return false;}

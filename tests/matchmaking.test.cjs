@@ -105,3 +105,12 @@ test('community reward is restricted to contributors and can only be collected o
   assert.equal(p.containers.paint,community.quest(db,p).festive?2:1);
   assert.throws(()=>community.claim(db,p));
 });
+test('points and kills queues stay separate, including after expansion',()=>{
+ const {act,tick,rooms}=setup();
+ assert.throws(()=>act(0,'queue',{mode:'unknown'}));
+ assert.equal(act(0,'queue',{mode:'points'}).queued.mode,'points');
+ act(1,'queue');tick(9000);assert.equal(rooms.size,0);
+ assert.equal(act(2,'queue',{mode:'points'}).entry.mode,'points');
+ assert.equal(act(0).entry.room,act(2).entry.room);
+ assert.equal(act(3,'queue').entry.mode,'kills');assert.equal(rooms.size,2);
+});

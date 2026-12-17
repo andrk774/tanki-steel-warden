@@ -11,15 +11,19 @@ namespace TankiIntegration
         [System.Serializable] public class ControlPoint
         {
             public Vector3 p;public float control;public int owner=-1;[System.NonSerialized] public LineRenderer ring;
-            public int Tick(bool friendly,bool enemy,float dt)
+            public int blue,red;
+            [System.NonSerialized] public bool underAttack;
+            public int Tick(bool friendly,bool enemy,float dt)=>Tick(friendly?1:0,enemy?1:0,dt);
+            public int Tick(int friendly,int enemy,float dt)
             {
+                blue=friendly;red=enemy;
                 if(friendly!=enemy)
                 {
-                    control=Mathf.MoveTowards(control,friendly?1:-1,dt/8);
+                    control=Mathf.MoveTowards(control,friendly>enemy?1:-1,Mathf.Min(2,Mathf.Abs(friendly-enemy))*dt/8);
                     if(control>=1)owner=0;else if(control<=-1)owner=1;
                     else if(owner==0 && control<=0 || owner==1 && control>=0)owner=-1;
                 }
-                return friendly&&enemy?-1:owner;
+                return friendly>0&&enemy>0?-1:owner;
             }
         }
         public readonly List<ControlPoint> controlPoints=new List<ControlPoint>();
@@ -31,22 +35,36 @@ namespace TankiIntegration
             teamScores[0]=teamScores[1]=0;respawns.Clear();
             foreach(var point in controlPoints)if(point.ring)Destroy(point.ring.gameObject);controlPoints.Clear();
             if(Mission!=6)return;
-            if(!objectiveMaterial)objectiveMaterial=new Material(Shader.Find("Sprites/Default"));
             var desired=new[]{new Vector3(-28,3,-5),new Vector3(0,3,0),new Vector3(28,0,-5)};
             for(int i=0;i<3;i++)
             {
                 if(!NavMesh.SamplePosition(desired[i],out var hit,16,NavMesh.AllAreas))throw new System.InvalidOperationException("Capture point outside navigation");
                 var route=new NavMeshPath();if(!NavMesh.CalculatePath(spawnPoints[0],hit.position,NavMesh.AllAreas,route)||route.status!=NavMeshPathStatus.PathComplete)throw new System.InvalidOperationException("Capture point disconnected");
-                var point=new ControlPoint{p=hit.position};var go=new GameObject("Control point "+(char)('A'+i));go.transform.SetParent(transform);point.ring=go.AddComponent<LineRenderer>();
+                CreatePoint(hit.position,i);
+            }
+        }
+        void CreatePoint(Vector3 position,int i)
+        {
+                if(!objectiveMaterial)objectiveMaterial=new Material(Shader.Find("Sprites/Default"));
+                var point=new ControlPoint{p=position};var go=new GameObject("Control point "+(char)('A'+i));go.transform.SetParent(transform);point.ring=go.AddComponent<LineRenderer>();
                 point.ring.sharedMaterial=objectiveMaterial;point.ring.positionCount=65;point.ring.startWidth=point.ring.endWidth=.14f;
+                PositionRing(point,position);
+                controlPoints.Add(point);
+        }
+        static void PositionRing(ControlPoint point,Vector3 position)
+        {
+                point.p=position;
                 for(int n=0;n<65;n++)
                 {
                     float angle=n*Mathf.PI/32;Vector3 p=point.p+new Vector3(Mathf.Cos(angle)*8,0,Mathf.Sin(angle)*8);
                     if(Physics.Raycast(p+Vector3.up*5,Vector3.down,out var floor,10,1<<WorldLayer))p=floor.point;
                     point.ring.SetPosition(n,p+Vector3.up*.15f);
                 }
-                controlPoints.Add(point);
-            }
+        }
+        static bool OnPoint(BattleTank tank,ControlPoint point)
+        {
+            return !tank.dead && Vector3.Distance(tank.transform.position,point.p)<8 &&
+                !Physics.Linecast(tank.transform.position+Vector3.up,point.p+Vector3.up,1<<WorldLayer);
         }
         public Vector3 TeamDestination(BattleTank tank)
         {
@@ -91,10 +109,10 @@ namespace TankiIntegration
             if(Mission!=6)return;
             foreach(var point in controlPoints)
             {
-                bool friendly=!playerTank.dead && Vector3.Distance(playerTank.transform.position,point.p)<8;
-                bool enemy=false;
-                foreach(var bot in bots.Where(b=>!b.dead && Vector3.Distance(b.transform.position,point.p)<8)){if(bot.team==0)friendly=true;else enemy=true;}
-                if(friendly && playerTank.module && Vector3.Distance(playerTank.transform.position,point.p)<8)playerTank.module.Reveal();
+                bool present=OnPoint(playerTank,point);
+                int friendly=present?1:0,enemy=0;
+                foreach(var bot in bots)if(OnPoint(bot,point)){if(bot.team==0)friendly++;else enemy++;}
+                if(present && playerTank.module)playerTank.module.Reveal();
                 int awarded=point.Tick(friendly,enemy,Time.deltaTime);
                 if(awarded>=0)teamScores[awarded]=Mathf.Min(100,teamScores[awarded]+Time.deltaTime);
                 point.ring.startColor=point.ring.endColor=point.owner==0?Color.cyan:point.owner==1?new Color(1,.25f,.12f):Color.gray;
@@ -103,17 +121,38 @@ namespace TankiIntegration
         }
         void TeamHUD()
         {
-            if(!TeamMode)return;
+            if(!TeamMode && controlPoints.Count==0)return;
             if(playerTank.dead && !networkActive)
             {
                 var pending=respawns.FirstOrDefault(r=>r.tank==playerTank);
                 Text("Возрождение через "+Mathf.CeilToInt(pending==null?0:pending.at-Time.time)+" с",550,700,650,45);
             }
+            Vector2 previous=Vector2.zero;
             for(int i=0;i<controlPoints.Count;i++)
             {
                 var point=controlPoints[i];var p=cameraRig.WorldToScreenPoint(point.p+Vector3.up*3);
-                if(p.z<=0)continue;
-                Text(((char)('A'+i))+"  "+Mathf.RoundToInt(Mathf.Abs(point.control)*100)+"%",p.x/Screen.width*1600-55,(1-p.y/Screen.height)*900,150,32,smallStyle);
+                int side=playerTank.team;
+                bool danger=point.owner==side && (side==0?point.red:point.blue)>0;
+                if(danger&&!point.underAttack&&!watching)effects.PointAlarm();
+                point.underAttack=danger;
+                Color tint=Mathf.Abs(point.control)<.001f?Color.gray:(point.control>0)==(side==0)?Color.cyan:new Color(1,.38f,.16f);
+                float left=657+i*98;
+                Paint(new Rect(left,94,91,49),danger&&Mathf.Sin(Time.unscaledTime*9)>0?new Color(.6f,.14f,.04f,.96f):new Color(.02f,.04f,.065f,.93f));
+                Paint(new Rect(left+5,132,81,5),Color.gray);
+                Paint(new Rect(left+5,132,81*Mathf.Abs(point.control),5),tint);
+                string label=((char)(65+i))+(danger?" !":point.blue*point.red>0?"  ×":"  "+Mathf.RoundToInt(Mathf.Abs(point.control)*100)+"%");
+                Text(label,left+7,97,88,32,smallStyle);
+                Vector3 delta=Quaternion.Euler(0,-playerTank.transform.eulerAngles.y,0)*(point.p-playerTank.transform.position);
+                Vector2 d=Vector2.ClampMagnitude(new Vector2(delta.x,-delta.z)*1.1f,77);
+                if(i>0 && Mathf.Abs(previous.x-d.x)<22 && Mathf.Abs(previous.y-d.y)<22)
+                    d.x=previous.x+(previous.x>53?-23:previous.x< -53?23:d.x>=previous.x?23:-23);
+                previous=d;
+                Paint(new Rect(1463+d.x,186+d.y,22,22),tint);
+                Text(((char)(65+i)).ToString(),1467+d.x,184+d.y,24,27,smallStyle);
+                float x=p.x/Screen.width*1600-55,y=(1-p.y/Screen.height)*900;
+                if(p.z<=0 || y<165 || y>665 || x<0 || x>1470 || x>1240&&y<305 || warming&&y<250)continue;
+                Paint(new Rect(x-6,y,100,32),new Color(.02f,.04f,.065f,.8f));
+                Text(((char)('A'+i))+"  "+Mathf.RoundToInt(Mathf.Abs(point.control)*100)+"%",x,y,115,32,smallStyle);
             }
         }
     }

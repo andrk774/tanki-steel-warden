@@ -53,6 +53,8 @@ test('settled multiplayer reward reaches the profile once and matches the packet
    const account=await f.request('/auth/register',{username,password:'local-test-password'});accounts.push(account);
    const c=await client(f,account.cookie,{room:'rewards'});clients.push(c);await c.wait(p=>p.type==='welcome');
   }
+  await clients[0].wait(p=>p.type==='state'&&p.warming&&p.countdown>0);
+  f.server.arena.rooms.get('rewards').countdown=.05;
   await clients[0].wait(p=>p.type==='state'&&p.started);
   // Fixture acceleration avoids waiting three minutes; no public settlement endpoint.
   const room=f.server.arena.rooms.get('rewards');let i=0;

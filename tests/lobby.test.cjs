@@ -42,6 +42,9 @@ test('real API and WebSockets: friends enter one room and reconnect without a du
   const join={room:invite.data.reservation.room,map:'QuarryBattle'};assert.equal(accepted.data.joined.room,join.room);
   a=await client(f,one.cookie,join);const original=await a.wait(p=>p.type==='welcome');
   b=await client(f,two.cookie,join);await b.wait(p=>p.type==='welcome');
+  const warm=await b.wait(p=>p.type==='state'&&p.warming&&p.countdown>0);
+  assert.equal(warm.remaining,180);assert(!warm.started);
+  f.server.arena.rooms.get(join.room).countdown=.05;
   const state=await b.wait(p=>p.type==='state'&&p.started&&p.players.length===2);assert.equal(state.map,'QuarryBattle');
   assert.equal(f.server.arena.rooms.get(join.room).reservations.size,0);
   const gone=new Promise(resolve=>a.ws.once('close',resolve));a.ws.terminate();await gone;

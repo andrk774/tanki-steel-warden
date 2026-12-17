@@ -13,7 +13,7 @@ namespace TankiIntegration
    if(!target)return;
    if(kind==8){owner.battle.MineExplosion(owner,transform.position+Vector3.up,power);Destroy(gameObject);}
    else if(kind==14){foreach(var enemy in owner.battle.bots)if(!enemy.dead&&enemy.team!=owner.team&&Vector3.Distance(enemy.transform.position,transform.position)<7)enemy.slowUntil=Time.time+5*power;Destroy(gameObject);}
-   else{next=Time.time+1;transform.rotation=Quaternion.LookRotation(Vector3.ProjectOnPlane(target.transform.position-transform.position,Vector3.up));target.TakeDamage(18*power);beam.SetPosition(0,transform.position+Vector3.up);beam.SetPosition(1,target.Target);beam.enabled=true;}
+   else{next=Time.time+1;transform.rotation=Quaternion.LookRotation(Vector3.ProjectOnPlane(target.transform.position-transform.position,Vector3.up));target.TakeDamage(18*power,owner);beam.SetPosition(0,transform.position+Vector3.up);beam.SetPosition(1,target.Target);beam.enabled=true;}
   }
   void OnDestroy(){if(material)Destroy(material);}
  }

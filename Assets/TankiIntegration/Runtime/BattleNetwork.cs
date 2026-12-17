@@ -15,13 +15,16 @@ namespace TankiIntegration
         static void ArenaSend(string message){}
         static void ArenaClose(){}
 #endif
-        [System.Serializable] public class NetworkPlayer {public string id,name,hull,gun;public float x,y,z,yaw,aim,hp,maxHP,shield,maxShield,maxSpeed,speed,respawn,charge;public int kills,deaths,warp,team;public int[] moduleSlots;public float[] moduleCooldowns,moduleActive;}
+        [System.Serializable] public class NetworkPlayer {public string id,name,hull,gun;public float x,y,z,yaw,aim,hp,maxHP,shield,maxShield,maxSpeed,speed,respawn,charge;public int kills,assists,captures,deaths,warp,team;public int[] moduleSlots;public float[] moduleCooldowns,moduleActive;}
         [System.Serializable] public class NetworkShot {public string id,gun;public Vector3 a,b;public bool impact,launch,impactOnly,device;}
         [System.Serializable] public class NetworkBolt {public string id;public Vector3 position;}
         [System.Serializable] public class NetworkDevice {public string id;public int kind;public float x,y,z;}
         [System.Serializable] public class NetworkReward {public int award,@base,bonus,activeSeconds,requiredSeconds;public float multiplier;public string reason;}
         NetworkReward serverReward;
-        [System.Serializable] public class NetworkPacket {public int trainingStep;public NetworkReward reward;public SupplyPacket[] drops;public SupplyPacket lastDrop;public string type,id,room,message,map;public int protocol;public bool started,finished,developer,practice,solo,victory,draw,teamBattle,closed;public int mercy;public int award,wave;public float hold;public Vector3 objective;public ControlPoint[] points;public float[] scores;public float remaining;public NetworkPlayer[] players;public NetworkShot[] shots;public NetworkBolt[] projectiles;public NetworkDevice[] devices;}
+        [System.Serializable] public class RankProgress {public string ru,en; public int level,xp,start,next,earned,awarded,captures,killXP,assistXP,pointXP;}
+        RankProgress battleRank;
+        bool warming;int countdown;
+        [System.Serializable] public class NetworkPacket {public bool warming;public int countdown;public RankProgress progress;public int trainingStep;public NetworkReward reward;public SupplyPacket[] drops;public SupplyPacket lastDrop;public string type,id,room,message,map;public int protocol;public bool started,finished,developer,practice,solo,victory,draw,teamBattle,closed;public int mercy;public int award,wave;public float hold;public Vector3 objective;public ControlPoint[] points;public float[] scores;public float remaining;public NetworkPlayer[] players;public NetworkShot[] shots;public NetworkBolt[] projectiles;public NetworkDevice[] devices;}
         [System.Serializable] class NetworkInput {public string type="input";public float drive,turn,aim,pitch;public bool fire;}
         readonly Dictionary<string,Transform> moduleDevices=new Dictionary<string,Transform>();
         readonly Dictionary<string,BattleTank> peers=new Dictionary<string,BattleTank>();
@@ -49,7 +52,7 @@ namespace TankiIntegration
             ArenaConnect(gameObject.name,roomName,GameInfoSaver.instance.chosenHull.Name,playerTank.weaponName,UnityEngine.SceneManagement.SceneManager.GetActiveScene().name,networkPractice?1:0,networkSolo?Mission:-1,Difficulty);
         }
         [UnityEngine.Scripting.Preserve]
-        public void OnArenaClosed(string reason){networkStatus=reason;networkStarted=false;Debug.Log("ARENA_CLOSED: "+reason);}
+        public void OnArenaClosed(string reason){networkStatus=reason;networkStarted=warming=false;Debug.Log("ARENA_CLOSED: "+reason);}
         [UnityEngine.Scripting.Preserve]
         public void OnArenaPacket(string json)
         {
@@ -64,14 +67,15 @@ namespace TankiIntegration
             if(packet.type!="state" || networkId==null || packet.players==null)return;
             SyncSupplies(packet);
             if(Mission==7){trainingStep=packet.trainingStep;if(trainingStep==4)TrainingCompleted();}
-            serverReward=packet.reward;
+            serverReward=packet.reward;warming=packet.warming;countdown=packet.countdown;battleRank=packet.progress;
             if(peers.Count!=packet.players.Length)Debug.Log("ARENA_PLAYERS: "+packet.players.Length);
             networkStarted=packet.started;networkFinished=packet.finished;remaining=packet.remaining;networkSolo=packet.solo;soloVictory=packet.victory;wave=packet.wave;holdProgress=packet.hold;SyncServerObjectives(packet);
             teamBattle=packet.teamBattle;closedMatch=packet.closed;
             networkStatus=packet.finished?"Матч завершён":packet.started?"Комната: "+roomName+" · Игроков: "+packet.players.Length:"Ожидание второго игрока…";
             if(networkSolo)networkStatus=packet.finished?(packet.draw?"Ничья":soloVictory?"Победа — сервер подтвердил результат":"Операция завершена"):(TeamMode?"Команды · "+Mathf.FloorToInt(teamScores[0])+" : "+Mathf.FloorToInt(teamScores[1]):Mission==1?"Волна "+wave+" / 3":Mission==2?"Удержание: "+Mathf.FloorToInt(holdProgress)+" / 90 с":"Зачистка · серверный бой с ботами");
-            if(teamBattle)networkStatus=(watching?"Наблюдение":closedMatch?"Закрытый бой":"Командный бой")+"  ·  "+(int)teamScores[0]+" : "+(int)teamScores[1]+(!networkStarted?"  ·  Ожидание команд":"")+(packet.mercy>0?"  ·  До завершения "+packet.mercy+" с":"");
+            if(teamBattle)networkStatus=(watching?"Наблюдение":closedMatch?"Закрытый бой":"Командный бой")+"  ·  "+(int)teamScores[0]+" : "+(int)teamScores[1]+(!networkStarted&&countdown==0?"  ·  Ожидание команд":"")+(packet.mercy>0?"  ·  До завершения "+packet.mercy+" с":"");
             else if(watching)networkStatus="Наблюдение за другом";
+            if(warming&&countdown>0&&!teamBattle)networkStatus=WardenText("Комната  ·  ","Room  ·  ")+roomName;
             if(Mission==7)networkStatus=WardenText("Обучение · серверный полигон","Training · server arena");
             foreach(var p in packet.players)
             {
@@ -88,7 +92,7 @@ namespace TankiIntegration
                 if(warped || wasDead && !tank.dead || Vector3.Distance(tank.transform.position,new Vector3(p.x,p.y,p.z))>15)
                 {tank.transform.position=new Vector3(p.x,p.y,p.z);tank.transform.rotation=Quaternion.Euler(0,p.yaw*Mathf.Rad2Deg,0);tank.chassis.ResetMotion();if(p.id==networkId)UpdateCamera(true);}
                 tank.GetComponent<Collider>().enabled=!tank.dead;
-                if(p.id==networkId){kills=p.kills;if(playerTank.module)playerTank.module.NetworkState(p.moduleSlots,p.moduleCooldowns,p.moduleActive);}
+                if(p.id==networkId){kills=p.kills;assists=p.assists;if(playerTank.module)playerTank.module.NetworkState(p.moduleSlots,p.moduleCooldowns,p.moduleActive);}
             }
             foreach(string id in peers.Keys.Where(id=>!packet.players.Any(p=>p.id==id)).ToArray())
             {if(peers[id]!=playerTank){bots.Remove(peers[id]);Destroy(peers[id].gameObject);}peers.Remove(id);targets.Remove(id);}
@@ -121,7 +125,7 @@ namespace TankiIntegration
             if(watching)return;
             if(state==State.Playing&&networkStarted&&!networkFinished&&!playerTank.dead&&AdminProfileSync.InputFocused){for(int slot=0;slot<4;slot++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+slot))||slot==0&&Input.GetKeyDown(KeyCode.F))ArenaSend("{\"type\":\"module\",\"slot\":"+slot+"}");}
             if(Time.unscaledTime<networkSendAt)return;networkSendAt=Time.unscaledTime+.05f;
-            Vector3 aim=MouseAim()-playerTank.Muzzle;bool enabled=state==State.Playing && networkStarted && !networkFinished && !playerTank.dead && AdminProfileSync.InputFocused;
+            Vector3 aim=MouseAim()-playerTank.Muzzle;bool enabled=state==State.Playing && (networkStarted||warming) && !networkFinished && !playerTank.dead && AdminProfileSync.InputFocused;
             ArenaSend(JsonUtility.ToJson(new NetworkInput{drive=enabled?Input.GetAxisRaw("Vertical"):0,turn=enabled?Input.GetAxisRaw("Horizontal"):0,aim=Mathf.Atan2(aim.x,aim.z),pitch=Mathf.Atan2(aim.y,new Vector2(aim.x,aim.z).magnitude),fire=enabled && !PointerOverUI && (Input.GetKey(KeyCode.Space)||Input.GetMouseButton(0))}));
         }
         void NetworkMenu()
@@ -131,7 +135,24 @@ namespace TankiIntegration
             if(!networkFinished)Paint(new Rect(24,116,teamBattle?630:560,42),new Color(.02f,.04f,.065f,.9f));
             if(!networkFinished)Text(networkStatus,42,121,810,35,smallStyle);
             if((!networkSolo || TeamMode) && playerTank.dead && targets.TryGetValue(networkId??"",out var self))Text("Возрождение: "+Mathf.CeilToInt(self.respawn)+" с",580,180,500,45,titleStyle);
-            if(!networkFinished)return;
+            if(!networkFinished)
+            {
+                if(warming)
+                {
+                    Paint(new Rect(527,164,546,82),new Color(.02f,.05f,.08f,.93f));
+                    Text(WardenText("РАЗМИНКА","WARM-UP")+(countdown>0?"   ·   "+countdown:WardenText("   ·   Сбор игроков","   ·   Waiting")),552,168,500,40,titleStyle);
+                    Text(WardenText("Можно двигаться и стрелять. Урон отключён.","Drive and fire freely. Damage disabled."),552,210,508,30,smallStyle);
+                }
+                if(battleRank!=null&&battleRank.level>0&&!watching&&Mission!=7)
+                {
+                    Paint(new Rect(975,22,380,81),new Color(.02f,.04f,.065f,.93f));
+                    Text(battleRank.level+"   "+WardenText(battleRank.ru,battleRank.en)+"   ·   "+battleRank.xp+" XP",990,26,355,32,smallStyle);
+                    Text(WardenText("Помощь  ","Assists  ")+assists+WardenText("    Захваты  ","    Captures  ")+battleRank.captures+"    +"+battleRank.earned+" XP",990,56,355,32,smallStyle);
+                    float fraction=battleRank.next<=0?1:Mathf.Clamp01((battleRank.xp-battleRank.start)/(float)(battleRank.next-battleRank.start));
+                    Paint(new Rect(990,91,350*fraction,5),Color.cyan);
+                }
+                return;
+            }
             if(Mission==7)
             {
                 Paint(new Rect(420,225,760,450),new Color(.025f,.045f,.06f,.96f));
@@ -139,27 +160,34 @@ namespace TankiIntegration
                 Text(RewardExplanation(),466,355,650,110,smallStyle);
                 if(Button("В АНГАР",466,560,646))ReturnToGarage();return;
             }
-            Paint(new Rect(420,225,760,450),new Color(.025f,.045f,.06f,.96f));string result="РЕЗУЛЬТАТЫ МАТЧА";
-            if(teamBattle){
+            Paint(new Rect(420,160,760,575),new Color(.025f,.045f,.06f,.96f));string result="РЕЗУЛЬТАТЫ МАТЧА";
+            if(teamBattle||networkSolo&&TeamMode){
                 result=watching?"ИТОГ":teamScores[0]==teamScores[1]?"НИЧЬЯ":teamScores[playerTank.team]>teamScores[1-playerTank.team]?"ПОБЕДА":"ПОРАЖЕНИЕ";
                 result+="    "+(int)teamScores[0]+" : "+(int)teamScores[1];
             }
-            Text(result,466,260,650,50,titleStyle);
-            int row=0;foreach(var p in targets.Values.OrderByDescending(p=>p.kills).ThenBy(p=>p.deaths))
-            Text((p.id==networkId&&!watching?"ВЫ":string.IsNullOrEmpty(p.name)?p.id.Substring(0,6):p.name)+"  ·  "+p.hull+" / "+p.gun+"     "+p.kills+" / "+p.deaths,466,324+row++*25,660,28,smallStyle);
-            Text(watching?"Наблюдение завершено":closedMatch?"Закрытый бой без наград":RewardExplanation(),466,532,650,52,smallStyle);
-            if(Button("В АНГАР",466,585,646))ReturnToGarage();
+            Text(result,466,177,650,50,titleStyle);
+            Text(WardenText("Техника     ·     Уничтожения / Помощь / Смерти / Захваты","Loadout     ·     Kills / Assists / Deaths / Captures"),466,235,660,32,smallStyle);
+            int row=0;foreach(var p in targets.Values.OrderByDescending(p=>p.captures).ThenByDescending(p=>p.kills).ThenBy(p=>p.deaths).Take(10))
+            Text((p.id==networkId&&!watching?"ВЫ":string.IsNullOrEmpty(p.name)?p.id.Substring(0,6):p.name)+"  ·  "+p.hull+" / "+p.gun+"     "+p.kills+" / "+p.assists+" / "+p.deaths+" / "+p.captures,466,274+row++*25,660,28,smallStyle);
+            if(battleRank!=null&&!watching)
+            {
+                Text(WardenText("Звание   ","Rank   ")+WardenText(battleRank.ru,battleRank.en)+"    ·    +"+battleRank.awarded+" XP",466,519,655,33);
+                if(battleRank.awarded>0)Text(WardenText("Уничтожения  +","Kills  +")+battleRank.killXP+WardenText("     Помощь  +","     Assists  +")+battleRank.assistXP+WardenText("     Точки  +","     Points  +")+battleRank.pointXP+" XP",466,552,655,27,smallStyle);
+            }
+            Text(watching?"Наблюдение завершено":closedMatch?"Закрытый бой без наград":RewardExplanation(),466,583,650,57,smallStyle);
+            if(Button("В АНГАР",466,647,646))ReturnToGarage();
         }
         void SyncServerObjectives(NetworkPacket packet)
         {
             if(packet.scores!=null && packet.scores.Length==2){teamScores[0]=packet.scores[0];teamScores[1]=packet.scores[1];}
             if(networkSolo && Mission==2 && baseRing){for(int n=0;n<65;n++){float a=n*Mathf.PI/32;baseRing.SetPosition(n,packet.objective+new Vector3(Mathf.Cos(a)*18,.15f,Mathf.Sin(a)*18));}}
             if(packet.points==null)return;
+            while(controlPoints.Count<packet.points.Length)CreatePoint(packet.points[controlPoints.Count].p,controlPoints.Count);
             for(int i=0;i<Mathf.Min(controlPoints.Count,packet.points.Length);i++)
             {
                 var local=controlPoints[i];var remote=packet.points[i];
-                if(Vector3.Distance(local.p,remote.p)>.01f && local.ring)for(int n=0;n<65;n++){float a=n*Mathf.PI/32;local.ring.SetPosition(n,remote.p+new Vector3(Mathf.Cos(a)*8,.15f,Mathf.Sin(a)*8));}
-                local.p=remote.p;local.control=remote.control;local.owner=remote.owner;
+                if(Vector3.Distance(local.p,remote.p)>.01f)PositionRing(local,remote.p);
+                local.blue=remote.blue;local.red=remote.red;local.control=remote.control;local.owner=remote.owner;
                 if(local.ring)local.ring.startColor=local.ring.endColor=local.owner==0?Color.cyan:local.owner==1?new Color(1,.25f,.12f):Color.gray;
             }
         }
