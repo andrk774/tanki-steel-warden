@@ -208,3 +208,13 @@ test('heavy hull starts rotating more slowly and retains angular momentum longer
  sim.tick(room,.05,0);
  assert(heavy.turnSpeed>light.turnSpeed && light.turnSpeed>=0);
 });
+
+test('network peers receive vertical gun aim without moving the gameplay muzzle',()=>{
+ const {sim,room,players:[a,b]}=setup();
+ const before=sim.muzzleHeight(a);
+ for(const pitch of [-.25,0,.35]){
+  a.pitch=pitch;
+  assert.equal(sim.packet(room,b).players.find(p=>p.id===a.id).pitch,pitch);
+  assert.equal(sim.muzzleHeight(a),before);
+ }
+});

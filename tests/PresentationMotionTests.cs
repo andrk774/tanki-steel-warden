@@ -17,9 +17,18 @@ static class PresentationMotionTests
     }
     static void Main()
     {
+        Check(RunningGear.Stroke(-1,2,1,-2)==-1 && RunningGear.Stroke(-1,2,1,2)==1,"end stops");
+        Check(RunningGear.Stroke(-1,2,1,0)==2,"centre contact");
+        Check(RunningGear.Slope(1)==0 && RunningGear.Slope(-1)==0,"no kink at sprockets");
+        Check(Math.Abs(RunningGear.Degrees((float)Math.PI,.5f)-360)<.001f,"one wheel revolution");
+        Check(RunningGear.Degrees(-1,.34f)==-RunningGear.Degrees(1,.34f),"reverse");
         for(int i=0;i<=100;i++)
         {
             float t=i*.01f;
+            float u=2*t-1;
+            float tangent=(RunningGear.Bend(u+.0001f)-RunningGear.Bend(u-.0001f))/.0002f;
+            Check(Math.Abs(tangent-RunningGear.Slope(u))<.002f,"shoe tangent matches belt");
+            Check(Math.Abs(RunningGear.Stroke(-1,0,1,u)-u)<.0001f,"flat ramp");
             Check(Math.Abs(SnapshotCurve.Sample(-4,0,2,8,.5f,1f/3,t)-2*t)<.00001f,"irregular ticks preserve constant velocity");
             float x=SnapshotCurve.Sample(100,5,3,4,1,1,t);
             Check(x>=3 && x<=5,"no overshoot before reversing");

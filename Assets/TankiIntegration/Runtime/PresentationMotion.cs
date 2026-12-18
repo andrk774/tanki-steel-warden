@@ -34,6 +34,23 @@ namespace TankiIntegration
         }
     }
 
+    // Centre deflection with zero height and slope at the two sprockets.
+    internal static class RunningGear
+    {
+        public static float Bend(float u)
+        {
+            float t=Math.Max(0,1-u*u);
+            return t*t;
+        }
+        public static float Slope(float u)=>-4*u*Math.Max(0,1-u*u);
+        public static float Stroke(float rear,float centre,float front,float u)
+        {
+            u=Math.Max(-1,Math.Min(1,u));
+            return (rear+front)*.5f+(front-rear)*.5f*u+(centre-(rear+front)*.5f)*Bend(u);
+        }
+        public static float Degrees(float distance,float radius)=>distance*57.29578f/Math.Max(.01f,radius);
+    }
+
     // Monotone cubic interpolation over irregular snapshot intervals.
     internal static class SnapshotCurve
     {

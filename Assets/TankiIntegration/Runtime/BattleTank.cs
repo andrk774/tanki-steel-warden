@@ -38,7 +38,14 @@ namespace TankiIntegration
         Transform displayTurret, displayTip;
         Vector3 displayMount;
         BarrelStroke displayStroke;
-        public Vector3 EffectMuzzle => displayTip ? displayTip.position : Muzzle;
+        internal float networkPitch;
+        float elevation;
+        Transform hatch;
+        Vector3 hatchRest,hatchHinge;
+        RideSpring hatchSpring;
+        Vector3 visualTip;
+        public Vector3 EffectMuzzle => gunMotion!=null && gunMotion.Articulated
+            ?gunMotion.Tip(visualTip):displayTip?displayTip.position:Muzzle;
         public Vector3 Target => transform.position + Vector3.up * 1.4f;
         public float Reload => BattleRules.Reload(weaponName)*(module&&!networked?module.ReloadMultiplier:1);
         public float Range => BattleRules.Range(weaponName);
@@ -58,6 +65,7 @@ namespace TankiIntegration
             // Scale from the hull, so changing a barrel never changes the vehicle footprint.
             visual.localScale=Vector3.one*(4.7f/Mathf.Max(hullBounds.size.x,hullBounds.size.z));
             hullBounds=BoundsOf(hull);visual.position+=Vector3.up*(transform.position.y-hullBounds.min.y);
+            var dimensions=LocalBounds(hull);
             var mount=hull.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name=="mount" || t.name=="mount_point");
             turret=Instantiate(gunAsset,hull).transform;turret.position=mount?mount.position:hull.position+Vector3.up;
             turret.localRotation=Quaternion.identity;
@@ -88,6 +96,7 @@ namespace TankiIntegration
                 var bounds=BoundsOf(hull);
                 hull.localScale*=4.7f/Mathf.Max(bounds.size.x,bounds.size.z);
                 hull.position+=Vector3.up*(transform.position.y-BoundsOf(hull).min.y);
+                dimensions=LocalBounds(hull);
                 var anchor=WorkshopModels.Mount(hull);
                 displayTurret=Instantiate(gunModel?gunModel:gunAsset,hull).transform;
                 displayTurret.localRotation=Quaternion.identity;
@@ -99,7 +108,14 @@ namespace TankiIntegration
             var topPart=displayTurret?displayTurret:turret;
             var baseSkin=style.Resolve(false,skin);
             var topSkin=style.Resolve(true,skin);
-            if(!gunModel)gunMotion=new BarrelMotion(owner,topPart,gunName);
+            visualTip=displayTip?topPart.InverseTransformPoint(displayTip.position):muzzleLocal;
+            gunMotion=new BarrelMotion(owner,topPart,gunName,gunModel!=null,visualTip);
+            hatch=topPart.Find("Roof hatch");
+            if(hatch)
+            {
+                hatchRest=hatch.localPosition;
+                hatchHinge=hatchRest-Vector3.forward*(.5f*hatch.localScale.z);
+            }
             RareCosmetics.Apply(hull,topPart,baseSkin);
             if(!bodyModel)BorealTrim.Fit(hull, hullName, false);
             if(!gunModel)BorealTrim.Fit(topPart, gunName, true);
@@ -122,12 +138,26 @@ namespace TankiIntegration
             agent.updateRotation=false;agent.autoBraking=true;
             agent.obstacleAvoidanceType=player?ObstacleAvoidanceType.NoObstacleAvoidance:ObstacleAvoidanceType.HighQualityObstacleAvoidance;
             agent.avoidancePriority=player?10:50;
-            chassis=gameObject.AddComponent<BattleChassis>();chassis.Configure(this,visual,hullName,bodyModel!=null);
+            chassis=gameObject.AddComponent<BattleChassis>();chassis.Configure(this,visual,hull,dimensions,hullName,bodyModel!=null);
             gameObject.AddComponent<BattleEngineAudio>().Configure(this);
             gameObject.AddComponent<BattleDust>();
             if(!player)brain=gameObject.AddComponent<BattleBrain>();
             nextShot=Time.time+(player?0:4);aimPoint=Target+transform.forward*30;
             Debug.Log("SANDBOX_TANK: "+(player?"player":"bot")+"; "+hullName+" / "+gunName+"; native=True");
+        }
+        static Bounds LocalBounds(Transform root)
+        {
+            var bounds=new Bounds();
+            foreach(var mf in root.GetComponentsInChildren<MeshFilter>())
+            {
+                if(!mf.sharedMesh)continue;
+                var box=mf.sharedMesh.bounds;
+                var matrix=root.worldToLocalMatrix*mf.transform.localToWorldMatrix;
+                for(int i=0;i<8;i++)
+                    bounds.Encapsulate(matrix.MultiplyPoint3x4(box.center+Vector3.Scale(box.extents,
+                        new Vector3((i&1)==0?-1:1,(i&2)==0?-1:1,(i&4)==0?-1:1))));
+            }
+            return bounds;
         }
         static Bounds BoundsOf(Transform root)
         {var rs=root.GetComponentsInChildren<Renderer>();var b=rs[0].bounds;foreach(var r in rs)b.Encapsulate(r.bounds);return b;}
@@ -206,7 +236,7 @@ namespace TankiIntegration
         {
             string gun=ConceptSeries.WeaponBase(weaponName);
             float impulse=gun=="Railgun"?.2f:gun=="Smoky"?.15f:gun=="Firebird"?.008f:.035f;
-            if(displayTurret && gunMotion==null)displayStroke.Start(impulse);
+            if(displayTurret && !gunMotion.Articulated)displayStroke.Start(impulse);
             gunMotion?.Kick(side);
             if(chassis&&turret)chassis.Recoil(turret.forward,impulse);
         }
@@ -237,6 +267,13 @@ namespace TankiIntegration
                 part.SetPropertyBlock(properties);
             }
         }
+        internal void ResetWeaponMotion()
+        {
+            elevation=0;displayStroke=default;
+            gunMotion?.Update(0,true,0);
+            if(displayTurret){displayTurret.localPosition=displayMount;displayTurret.rotation=turret.rotation;}
+        }
+
         void LateUpdate()
         {
             if(!turret)return;
@@ -250,14 +287,28 @@ namespace TankiIntegration
                 if(shotRequested)FireRequested();else chargeStarted=-1;
             }
             shotRequested=false;
+            if(hatch)
+            {
+                // The rear hinge stays attached when the blast pushes the lid up.
+                if(!dead)hatchSpring=default;
+                float angle=hatchSpring.Step(dead?-68*PilotControls.Motion:0,18,Time.deltaTime);
+                hatch.localRotation=Quaternion.Euler(angle,0,0);
+                hatch.localPosition=hatchHinge+hatch.localRotation*(hatchRest-hatchHinge);
+            }
+            if(dead)return;
+            // Only visual parts pitch. The gameplay muzzle and collision pivot stay fixed.
+            Vector3 aimLocal=turret.InverseTransformDirection(aimPoint-Muzzle);
+            float target=networked?-networkPitch*Mathf.Rad2Deg:
+                -Mathf.Atan2(aimLocal.y,Mathf.Max(1,new Vector2(aimLocal.x,aimLocal.z).magnitude))*Mathf.Rad2Deg;
+            elevation=Mathf.MoveTowards(elevation,Mathf.Clamp(target,-22,12),70*Time.deltaTime);
             if(displayTurret)
             {
                 displayTurret.rotation=turret.rotation;
-                if(dead)displayStroke=default;
+                if(!gunMotion.Articulated)displayTurret.localRotation*=Quaternion.Euler(elevation,0,0);
                 float recoil=displayStroke.Step(Time.deltaTime,.14f)*PilotControls.Motion;
                 displayTurret.localPosition=displayMount-displayTurret.localRotation*Vector3.forward*recoil;
             }
-            gunMotion?.Update(Time.deltaTime,dead);
+            gunMotion.Update(Time.deltaTime,false,elevation);
         }
         bool playerHitHull;
         public void TakeDamage(float damage,BattleTank source=null)

@@ -15,7 +15,7 @@ namespace TankiIntegration
         static void ArenaSend(string message){}
         static void ArenaClose(){}
 #endif
-        [System.Serializable] public class NetworkPlayer { [System.NonSerialized] public int sampleTick;public string id,name,hull,gun;public float x,y,z,yaw,aim,hp,maxHP,shield,maxShield,maxSpeed,speed,respawn,protection,charge,reloadProgress;public int kills,assists,captures,deaths,warp,team;public int[] moduleSlots;public float[] moduleCooldowns,moduleActive;}
+        [System.Serializable] public class NetworkPlayer { [System.NonSerialized] public int sampleTick;public string id,name,hull,gun;public float x,y,z,yaw,aim,pitch,hp,maxHP,shield,maxShield,maxSpeed,speed,respawn,protection,charge,reloadProgress;public int kills,assists,captures,deaths,warp,team;public int[] moduleSlots;public float[] moduleCooldowns,moduleActive;}
         [System.Serializable] public class NetworkShot {public string id,gun;public int side;public Vector3 a,b;public bool impact,launch,impactOnly,device;}
         [System.Serializable] public class NetworkBolt {public string id;public Vector3 position;}
         [System.Serializable] public class NetworkDevice {public string id;public int kind;public float x,y,z;}
@@ -121,7 +121,7 @@ namespace TankiIntegration
                 bool snap=warped || wasDead!=tank.dead || Vector3.Distance(tank.transform.position,new Vector3(p.x,p.y,p.z))>15;
                 BufferMotion(p,snap);
                 if(snap)
-                {tank.transform.position=new Vector3(p.x,p.y,p.z);tank.transform.rotation=Quaternion.Euler(0,p.yaw*Mathf.Rad2Deg,0);tank.turret.rotation=Quaternion.Euler(0,p.aim*Mathf.Rad2Deg,0);tank.chassis.ResetMotion();if(p.id==networkId&&!tank.dead)UpdateCamera(true);}
+                {tank.transform.position=new Vector3(p.x,p.y,p.z);tank.transform.rotation=Quaternion.Euler(0,p.yaw*Mathf.Rad2Deg,0);tank.turret.rotation=Quaternion.Euler(0,p.aim*Mathf.Rad2Deg,0);tank.networkPitch=p.pitch;tank.chassis.ResetMotion();if(p.id==networkId&&!tank.dead)UpdateCamera(true);}
                 if(tank.dead && !wasDead)effects.Explosion(tank.Target);
                 tank.GetComponent<Collider>().enabled=!tank.dead;
                 if(p.id==networkId){networkReloadProgress=Mathf.Clamp01(p.reloadProgress);kills=p.kills;assists=p.assists;if(playerTank.module)playerTank.module.NetworkState(p.moduleSlots,p.moduleCooldowns,p.moduleActive);}
@@ -190,11 +190,13 @@ namespace TankiIntegration
                         Mathf.Lerp(a.y,b.y,blend),
                         SnapshotCurve.Sample(prev.z,a.z,b.z,next.z,before,after,blend));
                     tank.transform.rotation=Quaternion.Euler(0,Mathf.LerpAngle(a.yaw*Mathf.Rad2Deg,b.yaw*Mathf.Rad2Deg,blend),0);
+                    tank.networkPitch=Mathf.Lerp(a.pitch,b.pitch,blend);
                     tank.turret.rotation=Quaternion.Euler(0,Mathf.LerpAngle(a.aim*Mathf.Rad2Deg,b.aim*Mathf.Rad2Deg,blend),0);
                     continue;
                 }
                 tank.transform.position=Vector3.Lerp(tank.transform.position,new Vector3(p.x,p.y,p.z),smoothing);
                 tank.transform.rotation=Quaternion.Slerp(tank.transform.rotation,Quaternion.Euler(0,p.yaw*Mathf.Rad2Deg,0),smoothing);
+                tank.networkPitch=p.pitch;
                 tank.turret.rotation=Quaternion.Euler(0,p.aim*Mathf.Rad2Deg,0);
             }
             if(watching)return;

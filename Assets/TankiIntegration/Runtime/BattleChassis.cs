@@ -14,8 +14,12 @@ namespace TankiIntegration
         Material trackMaterial;
         Renderer trackRenderer;
         MaterialPropertyBlock block;
-        WardenTracks[] wardenTracks;
-        Renderer leftBelt,rightBelt;
+        WardenTracks[] wardenTracks=System.Array.Empty<WardenTracks>();
+        WorkshopDrive[] drives;
+        readonly RideSpring[] centers=new RideSpring[2];
+        readonly float[] bend=new float[2];
+        WhipAerial aerial;
+        float drivePitch,driveRoll;
         Vector3 lastPosition,baseLocalPosition;
         float lastYaw,lastSpeed;
         readonly Vector3[] supportPoints=new Vector3[4];
@@ -26,17 +30,13 @@ namespace TankiIntegration
         public Vector3 GroundNormal {get;private set;}=Vector3.up;
         public float Pitch=>visual?Mathf.DeltaAngle(0,visual.localEulerAngles.x):0;
 
-        public void Configure(BattleTank owner,Transform body,string hullName,bool workshop=false)
+        public void Configure(BattleTank owner,Transform body,Transform hull,Bounds dimensions,string hullName,bool workshop=false)
         {
             tank=owner;visual=body;baseLocalPosition=visual.localPosition;
+            if(Application.isPlaying)aerial=new WhipAerial(hull,dimensions);
             if(workshop)
             {
-                block=new MaterialPropertyBlock();
-                foreach(var renderer in body.GetComponentsInChildren<Renderer>())
-                {
-                    if(renderer.name=="Left belt")leftBelt=renderer;
-                    if(renderer.name=="Right belt")rightBelt=renderer;
-                }
+                drives=new[]{new WorkshopDrive(hull,true),new WorkshopDrive(hull,false)};
                 ResetMotion();
                 return;
             }
@@ -77,7 +77,13 @@ namespace TankiIntegration
                 block.SetVector("_CornerTravel",Vector4.zero);
                 trackRenderer.SetPropertyBlock(block,1);
             }
-            if(wardenTracks!=null)foreach(var belt in wardenTracks)belt.SetSuspension(0,0,1);
+            foreach(var belt in wardenTracks){belt.SetSuspension(0,0,1);belt.ResetFlex();}
+            drivePitch=driveRoll=0;
+            System.Array.Clear(centers,0,2);
+            System.Array.Clear(bend,0,2);
+            Drive(0,0);
+            aerial?.Reset();
+            tank.ResetWeaponMotion();
             suspensionTime=nextSuspension=0;
             GroundNormal=Vector3.up;
             if(visual){visual.localPosition=baseLocalPosition;visual.localRotation=Quaternion.identity;}
@@ -86,12 +92,20 @@ namespace TankiIntegration
         }
         bool restingWreck;
         float nextSuspension;
-        void Travel(Renderer belt,float offset)
+        void Drive(float distance,float turn)
         {
-            if(!belt)return;
-            belt.GetPropertyBlock(block);
-            block.SetFloat("_Travel",offset*.5f);
-            belt.SetPropertyBlock(block);
+            foreach(var belt in wardenTracks)
+            {
+                float offset=transform.InverseTransformPoint(belt.transform.position).x;
+                belt.Move((distance-turn*offset)/Mathf.Max(.001f,belt.transform.lossyScale.z));
+            }
+            if(drives==null)return;
+            for(int side=0;side<2;side++)
+            {
+                float rear=travel[2*side].Position,front=travel[2*side+1].Position;
+                drives[side].Move(distance,turn,rear,
+                    (rear+front)*.5f+bend[side],front,drivePitch,driveRoll);
+            }
         }
         void LateUpdate()
         {
@@ -107,13 +121,14 @@ namespace TankiIntegration
             ForwardSpeed=Mathf.Lerp(ForwardSpeed,distance/dt,1-Mathf.Exp(-12*dt));
             LeftTravel=Mathf.Repeat(LeftTravel+distance+turn*1.25f,32);
             RightTravel=Mathf.Repeat(RightTravel+distance-turn*1.25f,32);
-            Travel(leftBelt,LeftTravel);Travel(rightBelt,RightTravel);
-            if(wardenTracks!=null && wardenTracks.Length>0){foreach(var belt in wardenTracks)belt.Move((distance+(belt.left?turn:-turn)*1.25f)/Mathf.Max(.001f,belt.transform.lossyScale.z));}
-            else if(trackRenderer){block.SetFloat("_LeftOffset",LeftTravel);block.SetFloat("_RightOffset",RightTravel);trackRenderer.SetPropertyBlock(block,1);}
+
+            if(trackRenderer){block.SetFloat("_LeftOffset",LeftTravel);block.SetFloat("_RightOffset",RightTravel);trackRenderer.SetPropertyBlock(block,1);}
             lastPosition=transform.position;lastYaw=transform.eulerAngles.y;
             suspensionTime+=dt;
-            if(!tank.player&&tank.battle.playerTank&&(transform.position-tank.battle.playerTank.transform.position).sqrMagnitude>55*55){
-                if(Time.time<nextSuspension)return;
+            bool distant=!tank.player && tank.battle.playerTank &&
+                (transform.position-tank.battle.playerTank.transform.position).sqrMagnitude>55*55;
+            if(distant){
+                if(Time.time<nextSuspension){Drive(distance,turn);return;}
                 nextSuspension=Time.time+.08f;
             }
 
@@ -150,13 +165,34 @@ namespace TankiIntegration
                 float residual=supported[i]?cornerHeight[i]-plane:(hits>0?-.09f:0);
                 travel[i].Step(Mathf.Clamp(residual,-.13f,.13f),frequency*1.6f,dt);
             }
+            for(int side=0;side<2;side++)
+            {
+                float target=0;
+                if((tank.player || BrowserGraphics.Level>0 && !distant) && hits>0)
+                {
+                    Vector3 point=new Vector3(side==0?-1.05f:1.05f,0,0);
+                    Vector3 start=transform.TransformPoint(point)+Vector3.up*2;
+                    if(Physics.Raycast(start,Vector3.down,out var hit,4.5f,1<<SandboxBattle.WorldLayer)
+                        && hit.normal.y>=.65f && Mathf.Abs(hit.point.y-transform.position.y)<=1.4f)
+                    {
+                        float plane=heave+(slope*point).y;
+                        float ends=(travel[2*side].Position+travel[2*side+1].Position)*.5f;
+                        target=Mathf.Clamp(hit.point.y-transform.position.y-plane-ends,-.075f,.085f);
+                    }
+                }
+                bend[side]=centers[side].Step(target,frequency*1.7f,dt);
+            }
+            drivePitch=pitch;driveRoll=roll;
+            aerial?.Update(dt,acceleration,ForwardSpeed*TurnRate*Mathf.Deg2Rad,pitch,roll);
             foreach(var belt in wardenTracks)
             {
+                belt.Flex(bend[belt.left?0:1]);
                 int i=belt.left?0:2;
                 float rear=travel[i].Position,front=travel[i+1].Position;
                 belt.SetSuspension(pitch,roll,1-Mathf.Exp(-18*dt),(front+rear)*.5f,
                     Mathf.Atan2(rear-front,3.1f)*Mathf.Rad2Deg);
             }
+            Drive(distance,turn);
             if(trackRenderer)
             {
                 block.SetVector("_CornerTravel",new Vector4(travel[0].Position,travel[1].Position,
@@ -166,6 +202,6 @@ namespace TankiIntegration
             visual.localRotation=slope*Quaternion.Euler(pitch,0,roll);
             visual.localPosition=baseLocalPosition+Vector3.up*Mathf.Clamp(heave,-.2f,.26f);
         }
-        void OnDestroy(){if(trackMesh)Destroy(trackMesh);if(trackMaterial)Destroy(trackMaterial);}
+        void OnDestroy(){aerial?.Dispose();if(trackMesh)Destroy(trackMesh);if(trackMaterial)Destroy(trackMaterial);}
     }
 }

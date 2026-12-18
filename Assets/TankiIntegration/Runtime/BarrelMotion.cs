@@ -77,20 +77,37 @@ namespace TankiIntegration
             return slide;
         }
 
-        internal BarrelMotion(SandboxBattle battle,Transform turret,string name)
+        readonly Vector3 pivot;
+        readonly bool rotary;
+        float spin,spinSpeed;
+        public bool Articulated=>left && left.childCount>0;
+
+        internal BarrelMotion(SandboxBattle battle,Transform turret,string name,bool workshop,Vector3 tip)
         {
             string gun=ConceptSeries.WeaponBase(name);
-            twin=gun=="Twins";
+            twin=!workshop && gun=="Twins";
+            rotary=workshop?turret.name.Contains("Minigun"):gun=="M65 Vulcan";
             returnTime=gun=="Railgun"?.18f:gun=="Smoky"?.14f:.09f;
-            travel=gun=="Railgun"?.2f:gun=="Smoky"?.15f:twin?.11f:.035f;
-            if(gun=="Firebird")return;
+            travel=gun=="Railgun"?.2f:gun=="Smoky"?.15f:twin?.11f:gun=="Firebird"?.008f:.035f;
+            pivot=new Vector3(0,tip.y,Mathf.Min(.72f,tip.z*.4f));
             left=Slide(turret,"Gun slide");
             if(twin)right=Slide(turret,"Right gun slide");
-            if(name=="Smoky"&&battle.SeparateSmoky(turret,left))return;
+            if(!workshop && name=="Smoky" && battle.SeparateSmoky(turret,left))return;
+            Vector3 center=Vector3.zero;
+            int count=0;
             for(int i=turret.childCount-1;i>=0;i--)
             {
                 var part=turret.GetChild(i);
-                if(part.name!="Cannon barrel"&&part.name!="Muzzle brake"&&part.name!="Barrel heat vent")continue;
+                if(workshop)
+                {
+                    if(part.name!="barrel" && !part.name.StartsWith("barrel_",System.StringComparison.Ordinal))continue;
+                }
+                else if(part.name!="Cannon barrel"&&part.name!="Muzzle brake"&&part.name!="Barrel heat vent")continue;
+                if(part.name=="Cannon barrel")
+                {
+                    center+=part.localPosition;
+                    count++;
+                }
                 bool useRight=twin&&part.localPosition.x>0;
                 if(twin&&part.name=="Muzzle brake")
                 {
@@ -99,24 +116,37 @@ namespace TankiIntegration
                 }
                 part.SetParent(useRight?right:left,false);
             }
+            if(count>0)pivot=new Vector3(center.x/count,center.y/count,pivot.z);
         }
 
         internal void Kick(int side)
         {
             activeTip=side<0?leftTip:side>0?rightTip:null;
+            if(rotary)spinSpeed=Mathf.Min(680,spinSpeed+310);
             if(twin&&side>0)second.Start(travel);
             else first.Start(travel);
         }
 
-        // The cylindrical brake extends one local unit along its Y axis.
         internal Vector3 FlashOrigin(Vector3 fallback)=>activeTip?activeTip.TransformPoint(Vector3.up):fallback;
+        internal Vector3 Tip(Vector3 local)=>left.TransformPoint(local);
 
-        internal void Update(float dt,bool dead)
+        void Pose(Transform part,ref BarrelStroke stroke,float dt,float elevation)
         {
-            if(!left)return;
-            if(dead){first=second=default;}
-            left.localPosition=Vector3.back*(first.Step(dt,returnTime)*PilotControls.Motion);
-            if(right)right.localPosition=Vector3.back*(second.Step(dt,returnTime)*PilotControls.Motion);
+            var rotation=Quaternion.Euler(elevation,0,spin);
+            part.localRotation=rotation;
+            part.localPosition=pivot-rotation*(pivot+Vector3.forward*(stroke.Step(dt,returnTime)*PilotControls.Motion));
+        }
+        internal void Update(float dt,bool reset,float elevation)
+        {
+            if(reset){first=second=default;spin=spinSpeed=elevation=0;activeTip=null;}
+            if(rotary)
+            {
+                float decay=Mathf.Exp(-2.8f*dt);
+                spin=Mathf.Repeat(spin+spinSpeed*(1-decay)/2.8f*PilotControls.Motion,360);
+                spinSpeed*=decay;
+            }
+            Pose(left,ref first,dt,elevation);
+            if(right)Pose(right,ref second,dt,elevation);
         }
     }
 }

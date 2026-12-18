@@ -20,7 +20,7 @@ Coordinates, health, shields, cooldowns, damage, upgrades and hit reports suppli
 by clients have no authority. Controls expire after 500 ms; idle connections after 15 s.
 Binary, malformed, non-object and out-of-schema messages disconnect the sender.
 
-State at 20 Hz: started, finished, remaining; players (position, yaw, aim, hp,
+State at 20 Hz: started, finished, remaining; players (position, yaw, aim, pitch (radians), hp,
 maxHP, shield, maxShield, maxSpeed, speed, charge, kills, deaths, respawn);
 shots (id=shooter, gun, a, b, impact, launch, impactOnly); projectiles (id, position).
 Twins launch events play muzzle effects; projectile snapshots move pooled visuals;

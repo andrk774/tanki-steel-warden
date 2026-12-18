@@ -20,19 +20,26 @@ Shader "Steel Warden/Workshop Armor"
     {
         Tags { "RenderType"="Opaque" "DisableBatching"="True" }
         CGPROGRAM
-        #pragma surface surf Standard vertex:vert fullforwardshadows
+        #pragma surface surf Standard vertex:vert fullforwardshadows addshadow
         #pragma target 3.0
         #include "Resources/WardenFinish.cginc"
         sampler2D _MainTex, _Skin, _Steel;
         float4 _Dimensions;
         half _isSkin, _Belt;
         float _Travel;
+        float4 _Stroke;
         fixed4 _PaintColor;
         struct Input { float2 uv_MainTex; float3 pos; };
         void vert(inout appdata_full v, out Input o)
         {
             UNITY_INITIALIZE_OUTPUT(Input,o);
             o.pos = v.vertex.xyz;
+            if (_Belt > .5)
+            {
+                float u = clamp(v.vertex.z * _Stroke.w, -1., 1.);
+                float t = 1. - u*u;
+                v.vertex.y += lerp(_Stroke.x, _Stroke.z, .5+.5*u) + t*t*(_Stroke.y-.5*(_Stroke.x+_Stroke.z));
+            }
         }
         void surf(Input i, inout SurfaceOutputStandard o)
         {
