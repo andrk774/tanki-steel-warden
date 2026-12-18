@@ -141,6 +141,8 @@ body.in-game .sw-board{border-top-color:#ffc262}
 #steel-hangar .design-drawer button:hover,#steel-hangar .design-drawer :focus-visible{border-color:#8acbe2;color:#c3f5ff;outline:none}
 #steel-hangar .design-drawer .close-design{font-size:1.65em;line-height:1;padding:0;width:1.55em;color:#bfd7ed;border:0;background:#99c5db13}
 .design-tabs,.design-finish,.wd-bay,.wd-marks,.wd-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.52em}
+.wd-geometry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.52em;margin:1em 0}
+#steel-hangar .wd-bay button:disabled{opacity:.4;cursor:default}
 #steel-hangar .design-tabs button[aria-pressed=true]{background:#22495f;color:#97f5ff;border-color:#5ec4e3}
 .design-finish{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:.95em}
 #steel-hangar .design-finish .wd-swatch{overflow:hidden;background:#091721;font-size:.92em;padding:.3em .3em .55em}

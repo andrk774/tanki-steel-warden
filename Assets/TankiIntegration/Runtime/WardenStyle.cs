@@ -9,6 +9,7 @@ namespace TankiIntegration
     {
         public int body, tower, number, sticker, crest, bay;
         public string bodyPaint="", towerPaint="";
+        public string bodyModel="", towerModel="";
         // A zero series follows the equipped skin. The six workshop finishes are free cosmetics.
         static readonly string[] PaintHex = { "357977","422E69","337F80","282A31","E4EBE9","C06423","1F2938" };
         static readonly string[] StripeHex = { "FC922E","B181FF","FFA635","EB3932","BE823B","FFC441","00EEEA" };
@@ -28,7 +29,10 @@ namespace TankiIntegration
             try { s=JsonUtility.FromJson<WardenStyle>(json) ?? new WardenStyle(); }
             catch (ArgumentException) { s=new WardenStyle(); }
             s.body=Mathf.Clamp(s.body,0,6); s.tower=Mathf.Clamp(s.tower,0,6);
-            s.bay=Mathf.Clamp(s.bay,0,2); s.number=Mathf.Clamp(s.number,0,1000);
+            if (!WorkshopModels.Has(s.bodyModel,"Hull")) s.bodyModel="";
+            if (!WorkshopModels.Has(s.towerModel,"Turret")) s.towerModel="";
+            if (s.bay<0 || s.bay>2 && !WorkshopModels.Has(WorkshopModels.Bay(s.bay),"Garage")) s.bay=0;
+            s.number=Mathf.Clamp(s.number,0,1000);
             s.sticker=Mathf.Clamp(s.sticker,0,3); s.crest=Mathf.Clamp(s.crest,0,3);
             s.bodyPaint=s.body==0 && Owned(s.bodyPaint) ? s.bodyPaint : "";
             s.towerPaint=s.tower==0 && Owned(s.towerPaint) ? s.towerPaint : "";
@@ -78,6 +82,45 @@ namespace TankiIntegration
         SkinCard rewardPaint;
         bool inspect;
         float previousZoom,previousYaw;
+#if !UNITY_WEBGL || UNITY_EDITOR
+        void OpenModelWorkshop()
+        {
+            bool en=GameLanguage.Current=="en";
+            SetStyle("editing");
+            modal=Panel(canvas.transform,"Workshop",1120,202,426,435,ink).gameObject;
+            modal.GetComponent<UnityEngine.UI.Image>().raycastTarget=true;
+            var panel=modal.transform;
+            Label(panel,"Models",en?"3D MODELS":"3D-МОДЕЛИ",22,18,382,42,25,cyan,FontStyle.Bold);
+            void Row(int y,string title,string[] labels,int index,Action<int> change)
+            {
+                Label(panel,title,title,22,y,380,23,14,muted);
+                var text=Label(panel,title+" selection",labels[index],76,y+24,274,43,17,Color.white);
+                text.alignment=TextAnchor.MiddleCenter;
+                void Step(int delta)
+                {
+                    index=(index+delta+labels.Length)%labels.Length;
+                    text.text=labels[index];change(index);
+                    SetBay(draft.bay);RefreshTank();
+                }
+                Btn(panel,title+" back","<",22,y+24,52,43,dark.color,()=>Step(-1));
+                Btn(panel,title+" next",">",352,y+24,52,43,dark.color,()=>Step(1));
+            }
+            foreach(bool top in new[]{false,true})
+            {
+                var ids=new[]{""}.Concat(WorkshopModels.Pack.ids.Where(id=>id.StartsWith(top?"Turret_":"Hull_"))).ToArray();
+                Row(top?158:68,top?(en?"Turret":"Башня"):(en?"Hull":"Корпус"),
+                    ids.Select(id=>id==""?(en?"Equipped":"Штатная"):id.Replace('_',' ')).ToArray(),
+                    Mathf.Max(0,Array.IndexOf(ids,top?draft.towerModel:draft.bodyModel)),
+                    i=>{if(top)draft.towerModel=ids[i];else draft.bodyModel=ids[i];});
+            }
+            Row(248,en?"Hangar":"Ангар",en?new[]{"Day","Night","Winter","Classic","First snow"}:
+                new[]{"Дневной","Ночной","Зимний","Классика","Первый снег"},draft.bay,i=>draft.bay=i);
+            Btn(panel,"Discard",en?"Cancel":"Отмена",22,355,176,52,dark.color,CloseModal);
+            Btn(panel,"Save",en?"Apply":"Применить",213,355,191,52,gold,()=>{
+                SetStyle("apply:"+JsonUtility.ToJson(draft));CloseModal();
+            });
+        }
+#endif
         void SetStyle(string command)
         {
             if(command=="editing"){draft=WardenStyle.Parse(JsonUtility.ToJson(WardenStyle.Active));PositionCamera();return;}

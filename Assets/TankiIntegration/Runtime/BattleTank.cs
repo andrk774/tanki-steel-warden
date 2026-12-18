@@ -35,6 +35,9 @@ namespace TankiIntegration
         Renderer[] armor;
         MaterialPropertyBlock properties;
         public Vector3 Muzzle => turret.TransformPoint(muzzleLocal);
+        Transform displayTurret, displayTip;
+        Vector3 displayMount;
+        public Vector3 EffectMuzzle => displayTip ? displayTip.position : Muzzle;
         public Vector3 Target => transform.position + Vector3.up * 1.4f;
         public float Reload => BattleRules.Reload(weaponName)*(module&&!networked?module.ReloadMultiplier:1);
         public float Range => BattleRules.Range(weaponName);
@@ -66,19 +69,47 @@ namespace TankiIntegration
             var muzzlePoint=turret.GetComponentsInChildren<Transform>().FirstOrDefault(t=>t.name=="muzzle_point");
             if(muzzlePoint)muzzleLocal=turret.InverseTransformPoint(muzzlePoint.position);
             var style=isPlayer ? WardenStyle.Active : new WardenStyle();
+            var bodyModel=WorkshopModels.Load(style.bodyModel,"Hull");
+            var gunModel=WorkshopModels.Load(style.towerModel,"Turret");
+            if(bodyModel || gunModel)
+            {
+                // Keep the equipped pivot, muzzle, scale and recoil for aim and hit tests.
+                // The cosmetic rig follows that pivot independently on the suspension.
+                var oldHull=hull;
+                turret=new GameObject("Weapon pivot").transform;
+                turret.SetParent(visual,false);
+                mountPosition=Vector3.Scale(oldHull.localScale,mountPosition);
+                turret.localPosition=mountPosition;
+                turret.localScale=Vector3.Scale(oldHull.localScale,gunAsset.transform.localScale);
+                oldHull.gameObject.SetActive(false);
+                Destroy(oldHull.gameObject);
+                hull=Instantiate(bodyModel?bodyModel:hullAsset,visual).transform;
+                hull.localPosition=Vector3.zero;hull.localRotation=Quaternion.identity;
+                var bounds=BoundsOf(hull);
+                hull.localScale*=4.7f/Mathf.Max(bounds.size.x,bounds.size.z);
+                hull.position+=Vector3.up*(transform.position.y-BoundsOf(hull).min.y);
+                var anchor=WorkshopModels.Mount(hull);
+                displayTurret=Instantiate(gunModel?gunModel:gunAsset,hull).transform;
+                displayTurret.localRotation=Quaternion.identity;
+                displayTurret.position=anchor?anchor.position:hull.position+Vector3.up;
+                displayMount=displayTurret.localPosition;
+                displayTip=displayTurret.GetComponentsInChildren<Transform>().FirstOrDefault(t=>t.name=="muzzle_point");
+                Debug.Log("WORKSHOP_BATTLE: "+hull.name+" / "+displayTurret.name);
+            }
+            var topPart=displayTurret?displayTurret:turret;
             var baseSkin=style.Resolve(false,skin);
             var topSkin=style.Resolve(true,skin);
-            RareCosmetics.Apply(hull,turret,baseSkin);
-            BorealTrim.Fit(hull, hullName, false);
-            BorealTrim.Fit(turret, gunName, true);
+            RareCosmetics.Apply(hull,topPart,baseSkin);
+            if(!bodyModel)BorealTrim.Fit(hull, hullName, false);
+            if(!gunModel)BorealTrim.Fit(topPart, gunName, true);
             armor=visual.GetComponentsInChildren<Renderer>();properties=new MaterialPropertyBlock();
             foreach(var r in armor)
             {
-                bool top=r.transform.IsChildOf(turret);
+                bool top=r.transform.IsChildOf(topPart);
                 skin=top?topSkin:baseSkin;
                 r.GetPropertyBlock(properties);properties.SetFloat("_isSkin",skin?1:0);properties.SetFloat("_Smoothness",.58f);properties.SetFloat("_LightStrength",1.25f);
                 if(skin)properties.SetTexture("_Skin",skin.skinTexture);
-                BorealFinish.Apply(r,hull,turret,skin,properties);
+                BorealFinish.Apply(r,hull,topPart,skin,properties);
                 style.Apply(r,top,properties);
                 if(!player)properties.SetColor("_PaintColor",new Color(.77f,.87f,.82f));
                 r.SetPropertyBlock(properties);
@@ -90,7 +121,7 @@ namespace TankiIntegration
             agent.updateRotation=false;agent.autoBraking=true;
             agent.obstacleAvoidanceType=player?ObstacleAvoidanceType.NoObstacleAvoidance:ObstacleAvoidanceType.HighQualityObstacleAvoidance;
             agent.avoidancePriority=player?10:50;
-            chassis=gameObject.AddComponent<BattleChassis>();chassis.Configure(this,visual,hullName);
+            chassis=gameObject.AddComponent<BattleChassis>();chassis.Configure(this,visual,hullName,bodyModel!=null);
             gameObject.AddComponent<BattleEngineAudio>().Configure(this);
             gameObject.AddComponent<BattleDust>();
             if(!player)brain=gameObject.AddComponent<BattleBrain>();
@@ -190,6 +221,11 @@ namespace TankiIntegration
             shotRequested=false;
             if(Time.deltaTime>0)recoil=Mathf.SmoothDamp(recoil,0,ref recoilVelocity,ConceptSeries.WeaponBase(weaponName)=="Railgun"?.18f:ConceptSeries.WeaponBase(weaponName)=="Smoky"?.14f:.09f,Mathf.Infinity,Time.deltaTime);
             turret.localPosition=mountPosition-turret.parent.InverseTransformDirection(turret.forward)*recoil*PilotControls.Motion;
+            if(displayTurret)
+            {
+                displayTurret.rotation=turret.rotation;
+                displayTurret.localPosition=displayMount-displayTurret.localRotation*Vector3.forward*recoil*PilotControls.Motion;
+            }
         }
         bool playerHitHull;
         public void TakeDamage(float damage,BattleTank source=null)

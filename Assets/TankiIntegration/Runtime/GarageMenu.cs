@@ -316,21 +316,26 @@ namespace TankiIntegration
             if(preview) { preview.SetActive(false);ReleasePreviewObject(preview); }
             preview=new GameObject("Equipped tank preview");preview.transform.SetParent(model,false);
             var shownSkin=rewardPaint?rewardPaint:equipmentRoot?previewSkin:info.chosenSkin;
-            var style=rewardPaint || (equipmentRoot && equipmentCategory==2) ? new WardenStyle() : draft??WardenStyle.Active;
+            var appearance=draft??WardenStyle.Active;
+            var style=rewardPaint || (equipmentRoot && equipmentCategory==2) ? new WardenStyle() : appearance;
             var baseSkin=style.Resolve(false,shownSkin);
             var topSkin=style.Resolve(true,shownSkin);
             var shownHull=equipmentRoot && previewHull ? previewHull : info.chosenHull;
             var shownTurret=equipmentRoot && previewTurret ? previewTurret : info.chosenTurret;
-            var hullAsset=Resources.Load<GameObject>("GarageParts/"+shownHull.Name);
-            var turretAsset=Resources.Load<GameObject>("GarageParts/"+shownTurret.Name);
+            // A part being browsed must still show the actual equipment before purchase.
+            var customHull=equipmentRoot && equipmentCategory==0 ? null : WorkshopModels.Load(appearance.bodyModel,"Hull");
+            var customGun=equipmentRoot && equipmentCategory==1 ? null : WorkshopModels.Load(appearance.towerModel,"Turret");
+            var hullAsset=customHull?customHull:Resources.Load<GameObject>("GarageParts/"+shownHull.Name);
+            var turretAsset=customGun?customGun:Resources.Load<GameObject>("GarageParts/"+shownTurret.Name);
             var hull=Visual(hullAsset?hullAsset.transform:shownHull.prefabOfHull.transform,preview.transform);
             hull.gameObject.SetActive(true);hull.localPosition=Vector3.zero;hull.localRotation=Quaternion.identity;
-            var mount=hull.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name=="mount" || t.name=="mount_point");
+            var mount=WorkshopModels.Mount(hull);
             var turret=Visual(turretAsset?turretAsset.transform:shownTurret.prefabOfTurret.transform,hull);turret.gameObject.SetActive(true);
             turret.position=mount?mount.position:hull.position+Vector3.up;turret.localRotation=Quaternion.identity;
             RareCosmetics.Apply(hull,turret,baseSkin);
-            if (hullAsset) BorealTrim.Fit(hull, shownHull.Name, false);
-            if (turretAsset) BorealTrim.Fit(turret, shownTurret.Name, true);
+            if (hullAsset && !customHull) BorealTrim.Fit(hull, shownHull.Name, false);
+            if (turretAsset && !customGun) BorealTrim.Fit(turret, shownTurret.Name, true);
+            if (customHull || customGun) Debug.Log("WORKSHOP_PREVIEW: "+hullAsset.name+" / "+turretAsset.name);
             // Extracted native meshes use the same Unity coordinates and mount hierarchy.
             var renderers=preview.GetComponentsInChildren<Renderer>();
             foreach(var r in renderers)
@@ -405,6 +410,10 @@ namespace TankiIntegration
             Label(ui,"Balance","КРИСТАЛЛЫ",1300,17,260,20,11,muted);
             balanceLabel=Label(ui,"Currency",info.CurrencyProp.Amount.ToString("N0"),1300,39,260,33,25,cyan,FontStyle.Bold);
             mainContent=Rect(ui,"Hangar content",0,0,1600,900).gameObject;ui=mainContent.transform;
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if(WorkshopModels.Pack.ids.Length>0)
+                Btn(ui,"Model workshop",GameLanguage.Current=="en"?"3D MODELS":"3D-МОДЕЛИ",406,19,198,48,ink,OpenModelWorkshop);
+#endif
             var glass=new Color(.025f,.045f,.065f,.88f);
             Panel(ui,"Navigation backplate",24,140,268,550,new Color(.018f,.032f,.045f,.86f));
             Label(ui,"Menu eyebrow","ГЛАВНОЕ МЕНЮ",46,160,224,23,12,muted);
@@ -462,7 +471,7 @@ namespace TankiIntegration
             levelLabel.text=SandboxBattle.MapTitle(levels[levelIndex]);
             missionNumber.text=(levelIndex+1).ToString("00");
         }
-        void CloseModal() { if(modal) { BattleSoundSettings.Save();Destroy(modal);modal=null; } else if(equipmentRoot) CloseEquipment(); }
+        void CloseModal() { if(modal) { if(draft!=null)SetStyle("cancel");BattleSoundSettings.Save();Destroy(modal);modal=null; } else if(equipmentRoot) CloseEquipment(); }
         Transform Dialog(string title)
         {
             if(modal)Destroy(modal);var blocker=Panel(canvas.transform,"Modal",0,0,1600,900,new Color(0,0,0,.65f));blocker.raycastTarget=true;modal=blocker.gameObject;

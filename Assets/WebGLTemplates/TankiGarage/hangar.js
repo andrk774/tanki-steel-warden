@@ -212,8 +212,19 @@
  }
  function openWorkshop(){
   openDrawer(t('Мастерская','Workshop'),t('Персонализация','Customisation'));
-  draft={body:0,tower:0,bodyPaint:'',towerPaint:'',sticker:0,crest:0,bay:0,number:0,...data.style};
+  draft={body:0,tower:0,bodyPaint:'',towerPaint:'',bodyModel:'',towerModel:'',sticker:0,crest:0,bay:0,number:0,...data.style};
   send('editing');
+  const models=data.models||[];
+  const geometry=element('div','wd-geometry');
+  for(const [key,prefix,label] of [['bodyModel','Hull_',t('Модель корпуса','Hull model')],['towerModel','Turret_',t('Модель башни','Turret model')]]){
+   const choices=models.filter(id=>id.startsWith(prefix)).map(id=>{
+    const [,number,name]=id.split('_');
+    return [id,(name||t(prefix==='Hull_'?'Корпус':'Башня',prefix==='Hull_'?'Hull':'Turret'))+' · '+number];
+   });
+   if(choices.length)geometry.append(select(label,'wd-'+key,[['',t('Штатная','Equipped')],...choices],draft[key]||'',v=>{
+    draft[key]=v;previewStyle();
+   }));
+  }
   const tabs=element('div','design-tabs'),grid=element('div','design-finish'),options=element('div','design-owned');
   function refresh(){
    for(const b of tabs.children)b.setAttribute('aria-pressed',b.dataset.piece===edited);
@@ -244,11 +255,18 @@
   marks.append(choice(t('Наклейка','Decal'),'sticker',t(['Нет','Шеврон','Полосы','Крест'],['None','Chevron','Stripes','Cross'])),
    choice(t('Герб клана','Clan crest'),'crest',t(['Нет','Ромб','Крылья','Плюс'],['None','Diamond','Wings','Plus'])));
   const bay=element('div','wd-bay'),doors=button('doors',t('Ворота','Gates'),()=>send('doors'));
-  bay.append(choice(t('Ангар','Hangar'),'bay',t(['Дневной','Ночной','Зимний'],['Day','Night','Winter'])),doors,
+  const bays=t(['Дневной','Ночной','Зимний'],['Day','Night','Winter']).map((label,i)=>[i,label]);
+  if(models.includes('Garage_0128_Garage'))bays.push([3,t('Классика','Classic')]);
+  if(models.includes('Garage_0039_Winter'))bays.push([4,t('Первый снег','First snow')]);
+  doors.disabled=draft.bay>=3;
+  bay.append(select(t('Ангар','Hangar'),'wd-bay',bays,draft.bay,v=>{
+   draft.bay=+v;doors.disabled=draft.bay>=3;previewStyle();
+  }),doors,
    button('inspect-design',t('Осмотр','Inspect'),()=>{clearTimeout(editTimer);send('preview:'+JSON.stringify(draft));inspect();}));
   const actions=element('div','wd-bay actions');
   actions.append(button('discard',t('Отмена','Cancel'),()=>closeDrawer()),button('save-style',t('Применить','Apply'),()=>closeDrawer(true)));
-  drawer.append(tabs,grid,options,marks,bay,element('div','wd-note',t('Видно только вам на этом устройстве. Выйти из осмотра можно по Esc или двойному касанию.','Visible to you on this device. Press Esc or double tap to exit inspection.')),actions);
+  if(geometry.childElementCount)drawer.append(geometry);
+  drawer.append(tabs,grid,options,marks,bay,element('div','wd-note',t('Внешний вид виден только вам и не меняет характеристики. Выход из осмотра — Esc или двойное касание.','Local appearance only. Stats stay the same. Press Esc or double tap to exit inspection.')),actions);
  }
  async function refreshProfile(){
   try{

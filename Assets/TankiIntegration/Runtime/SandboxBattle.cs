@@ -192,7 +192,7 @@ namespace TankiIntegration
             {if(hit.collider.gameObject==source.gameObject)continue;return hit.collider.gameObject==target.gameObject;}
             return false;
         }
-        public void ChargeSound(BattleTank source){effects.Charge(source.Muzzle);}
+        public void ChargeSound(BattleTank source){effects.Charge(source.EffectMuzzle);}
         public void ProjectileHit(BattleTank source,RaycastHit hit,Vector3 direction,float damage)
         {
             var victim=hit.collider.GetComponent<BattleTank>();
@@ -212,13 +212,14 @@ namespace TankiIntegration
             if(source.module)source.module.Reveal();
             if(source.player)shots++;
             Vector3 origin=muzzle??source.Muzzle,end=origin+direction*source.Range;
+            Vector3 flash=source.EffectMuzzle+(origin-source.Muzzle);
             BattleTank victim=null;
             // Start at the turret pivot: a barrel poking through a wall must not shoot through it.
             Vector3 pivot=source.turret.position+Vector3.up*.15f;
             if(Physics.Linecast(pivot,origin,out var barrelBlock,1<<WorldLayer))end=barrelBlock.point;
             else if(ConceptSeries.WeaponBase(source.weaponName)=="Twins")
             {
-                projectiles.Launch(source,origin,direction,damage);effects.Shot(source.weaponName,origin,origin+direction,false,false,source);return;
+                projectiles.Launch(source,origin,direction,damage);effects.Shot(source.weaponName,flash,flash+direction,false,false,source);return;
             }
             else if(BattleTrace.Cast(origin,direction,source.Range,0,source,out var hit)){end=hit.point;victim=hit.collider.GetComponent<BattleTank>();}
             if(ConceptSeries.WeaponBase(source.weaponName)=="Firebird" && !Physics.Linecast(pivot,origin,1<<WorldLayer))
@@ -232,13 +233,13 @@ namespace TankiIntegration
                     if(!BattleTrace.Cast(origin,delta.normalized,distance+1,0,source,out var flameHit) || flameHit.collider.GetComponent<BattleTank>()!=target)continue;
                     ApplyHit(source,target,damage*BattleRules.FlameFalloff(distance),delta,!counted);counted=true;
                 }
-                effects.Shot(source.weaponName,origin,end,victim || Vector3.Distance(origin,end)<source.Range-.1f,true,source);return;
+                effects.Shot(source.weaponName,flash,end,victim || Vector3.Distance(origin,end)<source.Range-.1f,true,source);return;
             }
             if(victim && victim.team!=source.team)
             {
                 ApplyHit(source,victim,damage,direction,true);
             }
-            effects.Shot(source.weaponName,origin,end,victim || Vector3.Distance(origin,end)<source.Range-.1f,true,source);
+            effects.Shot(source.weaponName,flash,end,victim || Vector3.Distance(origin,end)<source.Range-.1f,true,source);
         }
         public void PlayerDamaged(float damage){damageFlash=Mathf.Max(damageFlash,Mathf.Clamp(damage/100,.12f,.45f));}
         public void MineExplosion(BattleTank source,Vector3 point,float multiplier=1)

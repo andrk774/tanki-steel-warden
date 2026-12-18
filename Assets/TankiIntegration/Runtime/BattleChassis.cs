@@ -15,6 +15,7 @@ namespace TankiIntegration
         Renderer trackRenderer;
         MaterialPropertyBlock block;
         WardenTracks[] wardenTracks;
+        Renderer leftBelt,rightBelt;
         Vector3 lastPosition,baseLocalPosition;
         float lastYaw,lastSpeed;
         readonly Vector3[] supportPoints=new Vector3[4];
@@ -25,9 +26,20 @@ namespace TankiIntegration
         public Vector3 GroundNormal {get;private set;}=Vector3.up;
         public float Pitch=>visual?Mathf.DeltaAngle(0,visual.localEulerAngles.x):0;
 
-        public void Configure(BattleTank owner,Transform body,string hullName)
+        public void Configure(BattleTank owner,Transform body,string hullName,bool workshop=false)
         {
             tank=owner;visual=body;baseLocalPosition=visual.localPosition;
+            if(workshop)
+            {
+                block=new MaterialPropertyBlock();
+                foreach(var renderer in body.GetComponentsInChildren<Renderer>())
+                {
+                    if(renderer.name=="Left belt")leftBelt=renderer;
+                    if(renderer.name=="Right belt")rightBelt=renderer;
+                }
+                ResetMotion();
+                return;
+            }
             wardenTracks=body.GetComponentsInChildren<WardenTracks>();
             if(wardenTracks.Length>0){ResetMotion();return;}
             var data=Resources.Load<TextAsset>("TrackGeometry/"+hullName);
@@ -61,6 +73,13 @@ namespace TankiIntegration
             ForwardSpeed=lastSpeed=TurnRate=0;
         }
         float nextSuspension;
+        void Travel(Renderer belt,float offset)
+        {
+            if(!belt)return;
+            belt.GetPropertyBlock(block);
+            block.SetFloat("_Travel",offset*.5f);
+            belt.SetPropertyBlock(block);
+        }
         void LateUpdate()
         {
             if(!tank || !visual)return;
@@ -74,6 +93,7 @@ namespace TankiIntegration
             ForwardSpeed=Mathf.Lerp(ForwardSpeed,distance/dt,1-Mathf.Exp(-12*dt));
             LeftTravel=Mathf.Repeat(LeftTravel+distance+turn*1.25f,32);
             RightTravel=Mathf.Repeat(RightTravel+distance-turn*1.25f,32);
+            Travel(leftBelt,LeftTravel);Travel(rightBelt,RightTravel);
             if(wardenTracks!=null && wardenTracks.Length>0){foreach(var belt in wardenTracks)belt.Move((distance+(belt.left?turn:-turn)*1.25f)/Mathf.Max(.001f,belt.transform.lossyScale.z));}
             else if(trackRenderer){block.SetFloat("_LeftOffset",LeftTravel);block.SetFloat("_RightOffset",RightTravel);trackRenderer.SetPropertyBlock(block,1);}
             lastPosition=transform.position;lastYaw=transform.eulerAngles.y;

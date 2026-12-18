@@ -13,7 +13,7 @@ namespace TankiIntegration
             public int crystals,index,total,armor,shield;
             public float speed;
             public WardenStyle style;
-            public string[] paints;
+            public string[] paints,models;
         }
         float refreshAt;
         bool webActive;
@@ -31,6 +31,7 @@ namespace TankiIntegration
             refreshAt=Time.unscaledTime+.35f;
             string hull=info.chosenHull.Name;
             var json=JsonUtility.ToJson(new View{
+                models=WorkshopModels.Pack.ids,
                 style=WardenStyle.Active,paints=System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(info.skinsList.unlockedSkins,s=>s),s=>s.Name)),
                 name=info.enterName,crystals=info.CurrencyProp.Amount,hull=hull,gun=info.chosenTurret.Name,
                 paint=info.chosenSkin?info.chosenSkin.Name:"",module=GameLanguage.Tr(BattleModule.Names[ModuleProgress.Slot(0)]),

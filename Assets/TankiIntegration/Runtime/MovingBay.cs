@@ -80,11 +80,31 @@ namespace TankiIntegration
             }
             drift=WorkshopFX.Create(hangar,new Vector3(0,9,-3),2,owned);
         }
+        GameObject localBay;
+        int currentBay=-1;
         void SetBay(int bay)
         {
-            if(!keyLight)return;
+            if(!keyLight || bay==currentBay)return;
+            currentBay=bay;
+            if(localBay){localBay.SetActive(false);ReleasePreviewObject(localBay);localBay=null;}
+            var prefab=WorkshopModels.Load(WorkshopModels.Bay(bay),"Garage");
+            if(prefab)
+            {
+                localBay=Instantiate(prefab);
+                // The tread contact plane is 22 source units above the bay floor.
+                localBay.transform.position=Vector3.up*(model.position.y-22*.023f);
+                var prop=WorkshopModels.Load("Other_0051_G_1","Other");
+                if(prop)
+                {
+                    var display=Instantiate(prop,localBay.transform);
+                    display.transform.localPosition=new Vector3(-5.6f,.83f,3.25f);
+                }
+                Debug.Log("WORKSHOP_BAY: "+prefab.name);
+            }
+            hangar.gameObject.SetActive(!prefab);
+            cam.farClipPlane=prefab?480:90;
             foundry.SetFloat("_Intensity",bay==1?.76f:1.34f);
-            bool winter=bay==2,night=bay==1;
+            bool winter=bay==2||bay==4,night=bay==1;
             keyLight.intensity=night?.54f:winter?1.12f:1.06f;
             keyLight.color=night?new Color(.49f,.64f,1):winter?new Color(.8f,.92f,1):new Color(1,.94f,.86f);
             keyLight.transform.rotation=Quaternion.Euler(night?26:48,night?-58:-25,0);
@@ -92,12 +112,14 @@ namespace TankiIntegration
             rimLight.intensity=night?.59f:.48f;
             RenderSettings.ambientSkyColor=night?new Color(.15f,.2f,.33f):winter?new Color(.63f,.74f,.85f):new Color(.46f,.54f,.63f);
             RenderSettings.reflectionIntensity=night?.56f:.76f;
-            if(winter)drift.Play();
-            else drift.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            if(!prefab){
+                if(winter)drift.Play();
+                else drift.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
         }
         void TickBay()
         {
-            if(!keyLight)return;
+            if(!keyLight||localBay)return;
             float t=Time.unscaledTime;
             gap=Mathf.MoveTowards(gap,openGate?1:0,Time.unscaledDeltaTime*1.25f);
             for(int i=0;i<2;i++)

@@ -11,6 +11,7 @@
 # Dependencies, imported reference projects and private runtime state
 node_modules/
 /ReferenceSources/
+*.har
 /Design/OriginalAudioImports/
 .env
 .env.*

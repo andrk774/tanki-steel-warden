@@ -113,7 +113,7 @@ namespace TankiIntegration
                     tank=CreateTank(false,p.hull,p.gun,null,p.maxHP,p.maxShield,p.maxSpeed,new Vector3(p.x,p.y,p.z));
                     tank.networked=true;tank.agent.enabled=false;peers.Add(p.id,tank);bots.Add(tank);
                 }
-                if(p.charge>0 && tank.networkCharge<=0)effects.Charge(tank.Muzzle);
+                if(p.charge>0 && tank.networkCharge<=0)effects.Charge(tank.EffectMuzzle);
                 if(targets.ContainsKey(p.id) && p.hp>0 && p.hp+p.shield<tank.health+tank.shield-.01f)effects.Hit(tank.Target,false);
                 bool wasDead=tank.dead;targets[p.id]=p;tank.team=p.team;tank.health=p.hp;tank.maxHealth=p.maxHP;tank.shield=p.shield;tank.maxShield=p.maxShield;tank.speed=p.maxSpeed;tank.networkCharge=p.charge/BattleRules.RailCharge;tank.dead=p.hp<=0;
                 if(tank.dead && !wasDead)effects.Explosion(tank.Target);
@@ -131,7 +131,7 @@ namespace TankiIntegration
             {
                 if(shot.impactOnly){effects.Impact(shot.b,shot.b-shot.a);effects.Hit(shot.b,false);continue;}
                 Vector3 origin=shot.a;
-                peers.TryGetValue(shot.id,out var shooter);if(shooter&&!shot.device){shooter.Kick();if(Vector3.Distance(shot.a,shot.b)>Vector3.Distance(shot.a,shooter.Muzzle))origin=shooter.Muzzle;}
+                peers.TryGetValue(shot.id,out var shooter);if(shooter&&!shot.device){shooter.Kick();if(Vector3.Distance(shot.a,shot.b)>Vector3.Distance(shot.a,shooter.EffectMuzzle))origin=shooter.EffectMuzzle;}
                 effects.Shot(shot.gun,origin,shot.b,shot.impact,!shot.launch,shooter);
             }
             var devices=packet.devices??new NetworkDevice[0];
