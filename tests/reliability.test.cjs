@@ -26,11 +26,13 @@ for(const mode of ['json','sqlite'])test(mode+' migration, single writer, checks
  }finally{store.close();}
 });
 test('a failed write restores the active player object and its balance',t=>{
- const dir=temp(t),store=openStore(dir);t.after(()=>store.close());
- const player={id:'a',balance:11};store.db.players.push(player);store.save();
- fs.mkdirSync(path.join(dir,'players.json.tmp'));
- player.balance=0;assert.throws(()=>store.save(),/persist/);
- assert.equal(store.db.players[0],player);assert.equal(player.balance,11);
+ const dir=temp(t),store=openStore(dir);
+ try{
+  const player={id:'a',balance:11};store.db.players.push(player);store.save();
+  fs.mkdirSync(path.join(dir,'players.json.tmp'));
+  player.balance=0;assert.throws(()=>store.save(),/persist/);
+  assert.equal(store.db.players[0],player);assert.equal(player.balance,11);
+ }finally{store.close();}
 });
 test('Brotli, conditional requests, compressed cache invalidation',async t=>{
  const f=await fixture();t.after(()=>f.close());

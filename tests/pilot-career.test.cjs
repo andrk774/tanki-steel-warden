@@ -6,13 +6,15 @@ const {createAdmin}=require('../network/admin.cjs');
 function setup(t){
  const root=fs.realpathSync(os.tmpdir());
  const directory=fs.mkdtempSync(path.join(root,'warden-career-'));
+ let control;
  t.after(()=>{
+  control?.close();
   if(path.dirname(fs.realpathSync(directory))===root && path.basename(directory).startsWith('warden-career-'))
    fs.rmSync(directory,{recursive:true,force:true});
  });
  const file=path.join(directory,'players.json');
  fs.writeFileSync(file,JSON.stringify({events:[],players:['a','b'].map(id=>({id,name:id,username:id,revision:1,balance:100}))}));
- const control=createAdmin({directory,paints:{}});
+ control=createAdmin({directory,paints:{}});
  const load=()=>JSON.parse(fs.readFileSync(file,'utf8')).players;
  return {control,load};
 }
