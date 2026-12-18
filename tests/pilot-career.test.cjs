@@ -19,7 +19,7 @@ function setup(t){
 function pilot(id,team){return {accountId:id,kills:2,deaths:1,activeSeconds:90,team};}
 test('Solo history counts a defeat, ignores a short round, pays each victory once',t=>{
  const {control,load}=setup(t);
- const round=(victory,time)=>({id:'test',finished:true,solo:0,difficulty:1,victory,players:new Map([[1,{...pilot('a',0),activeSeconds:time}]])});
+ const round=(victory,time)=>({id:crypto.randomUUID(),finished:true,solo:0,difficulty:1,victory,players:new Map([[1,{...pilot('a',0),activeSeconds:time}]])});
  control.settle(round(true,10));assert.equal(load()[0].career,undefined);
  control.settle(round(false,42));assert.equal(load()[0].balance,100);
  const win=round(true,50);control.settle(win);control.settle(win);

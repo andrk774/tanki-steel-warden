@@ -4,6 +4,7 @@ function hasOpponents(room,eligible){
   return new Set(eligible.map(p=>p.accountId)).size>=2&&(!room.teamBattle||new Set(eligible.map(p=>p.team)).size>=2);
 }
 function wonMatch(room,player,eligible){
+  if(room.draw)return false;
   if(room.teamBattle)return room.scores[player.team]>room.scores[1-player.team];
   return player.kills>0&&player.kills===Math.max(...eligible.map(p=>p.kills));
 }

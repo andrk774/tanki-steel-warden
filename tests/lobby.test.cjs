@@ -63,3 +63,37 @@ test('Public quick match leaves pending squad seats alone and skips private sess
  const picked=lobby.handle(p,{action:'quick',map:squad.map},[p]).joined;
  assert(!['squad','private'].includes(picked.room));
 });
+
+test('declining an invitation preserves a seat the guest already picked',()=>{
+ const rooms=new Map(),lobby=createLobby(rooms,new Map([['SandboxBattle',{}]]));
+ const a={id:'a',friends:['b']},b={id:'b',friends:['a']},accounts=[a,b];
+ const picked=lobby.handle(b,{action:'quick',map:'SandboxBattle'},accounts).joined;
+ lobby.handle(a,{action:'invite',friendId:'b',map:'SandboxBattle'},accounts);
+ const [invite]=lobby.handle(b,{action:'list'},accounts).invitations;
+ assert.deepEqual(lobby.handle(b,{action:'decline',id:invite.id},accounts).reservation,picked);
+});
+
+test('switching maps cancels stale invitations and finished matches release seats',()=>{
+ const rooms=new Map(),lobby=createLobby(rooms,new Map([['SandboxBattle',{}],['QuarryBattle',{}]]));
+ const a={id:'a',friends:['b']},b={id:'b',friends:['a']},accounts=[a,b];
+ lobby.handle(a,{action:'invite',friendId:'b',map:'SandboxBattle'},accounts);
+ const next=lobby.handle(b,{action:'quick',map:'QuarryBattle'},accounts);
+ assert.equal(next.invitations.length,0);
+ rooms.get(next.joined.room).finished=true;
+ assert.equal(lobby.handle(b,{action:'list'},accounts).reservation,null);
+});
+
+test('a solo join cannot convert an existing public lobby into a bot operation',async t=>{
+ const f=await fixture();t.after(()=>f.close());
+ const one=await f.request('/auth/register',{username:'firstpilot',password:'local-test-password'});
+ const two=await f.request('/auth/register',{username:'secondpilot',password:'local-test-password'});
+ const {data}=await f.request('/player/lobby',{action:'quick',map:'SandboxBattle'},one.cookie);
+ const room=data.joined.room;
+ const c=await client(f,two.cookie,{room,solo:0,difficulty:1});
+ const code=await new Promise(resolve=>c.ws.once('close',resolve));
+ assert.equal(code,1008);
+ const active=f.server.arena.rooms.get(room);
+ assert.equal(active.players.size,0);
+ assert.equal(active.reservations.size,1);
+ assert.equal(active.solo,undefined);
+});

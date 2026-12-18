@@ -1,14 +1,19 @@
 {
   "name": "tanki-steel-warden",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Unity WebGL tank game prototype and Node.js server",
   "scripts": {
+    "build:game": "node scripts/build-game.cjs",
+    "profiles": "node scripts/profiles.cjs",
+    "bench": "node scripts/bench.cjs",
+    "test:spawns": "node scripts/spawns.cjs",
+    "test:game": "node tests/browser/game.cjs",
     "start": "node serve-webgl.cjs",
     "test": "node --test tests/*.test.cjs",
     "test:landing": "node tests/browser/landing.cjs",
     "test:lobby": "node tests/browser/lobby.cjs"
   },
-  "engines": { "node": ">=22" },
+  "engines": { "node": ">=22.13" },
   "devDependencies": { "playwright": "1.65.0" }
 }

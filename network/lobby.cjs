@@ -8,10 +8,13 @@ function createLobby(rooms,maps,{clock=Date.now}={}){
  const reservation=id=>[...rooms.entries()].find(([,r])=>r.reservations?.has(id));
  function cleanup(){
   const now=clock();
-  for(const [id,i] of invitations)if(i.expires<=now||!rooms.has(i.room)||rooms.get(i.room).finished)invitations.delete(id);
   for(const [name,room]of rooms){
-   for(const [id,expires]of room.reservations||[])if(expires<=now)room.reservations.delete(id);
+   for(const [id,expires]of room.reservations||[])if(expires<=now||room.finished)room.reservations.delete(id);
    if(!room.players.size&&!room.reservations?.size&&!room.seats?.size)rooms.delete(name);
+  }
+  for(const [id,i] of invitations){
+   const room=rooms.get(i.room);
+   if(i.expires<=now||!room||!listed(room)||!room.reservations?.has(i.to))invitations.delete(id);
   }
  }
  const listed=r=>!r.teamBattle&&!r.closed&&r.solo===undefined&&!r.practice&&!r.finished&&(!r.started||r.elapsed<150);
@@ -20,7 +23,10 @@ function createLobby(rooms,maps,{clock=Date.now}={}){
   return humans.length+[...(room.reservations||[])].filter(([id])=>id!==except&&!humans.some(p=>p.accountId===id)).length;
  }
  function canJoin(room,id){return occupancy(room,id)<CAPACITY;}
- function release(id){for(const room of rooms.values())room.reservations?.delete(id);}
+ function release(id){
+  for(const room of rooms.values())room.reservations?.delete(id);
+  for(const [key,i]of invitations)if(i.to===id)invitations.delete(key);
+ }
  function reserve(name,p){
   const room=rooms.get(name);if(!room||!listed(room)||!canJoin(room,p.id))throw Error('room_unavailable');
   const active=activeRoom(p.id);if(active)throw Error('already_in_battle');
@@ -55,10 +61,10 @@ function createLobby(rooms,maps,{clock=Date.now}={}){
    case 'list':break;
    case 'quick':joined=quick(p,m.map);break;
    case 'join':joined=reserve(m.room,p);break;
-   case 'leave':release(p.id);for(const [id,i]of invitations)if(i.to===p.id)invitations.delete(id);break;
+   case 'leave':release(p.id);break;
    case 'invite':{
     const friend=accounts.find(q=>q.id===m.friendId);if(!mutual(p,friend))throw Error('friend_required');
-    if(activeRoom(friend.id))throw Error('friend_busy');
+    if(friend.quietUntil>clock()||activeRoom(friend.id))throw Error('friend_busy');
     let own=activeRoom(p.id)||reservation(p.id);
     if(!own){joined=quick(p,m.map);own=[joined.room,rooms.get(joined.room)];}
     else if(!activeRoom(p.id))joined=reserve(own[0],p);
@@ -66,9 +72,13 @@ function createLobby(rooms,maps,{clock=Date.now}={}){
     if(invitations.size>=2000)throw Error('server_busy');
     // Do not silently replace an invitation or selection that the recipient already holds.
     const previous=reservation(friend.id);if(previous&&previous[0]!==name)throw Error('friend_busy');
-    const lease=reserve(name,friend);
+    // A manual choice belongs to the guest, even if they decline the invite.
+    const pending=[...invitations.values()].find(i=>i.to===friend.id&&i.room===name);
+    if(pending&&pending.from!==p.id)throw Error('friend_busy');
+    const heldByInvite=!previous||pending?.heldByInvite===true;
+    const lease=heldByInvite?reserve(name,friend):{expires:room.reservations.get(friend.id)};
     for(const [id,i]of invitations)if(i.from===p.id&&i.to===friend.id)invitations.delete(id);
-    invitations.set(crypto.randomUUID(),{from:p.id,to:friend.id,room:name,expires:lease.expires});break;
+    invitations.set(crypto.randomUUID(),{from:p.id,to:friend.id,room:name,heldByInvite,expires:lease.expires});break;
    }
    case 'accept':{
     const invite=invitations.get(m.id);
@@ -77,11 +87,12 @@ function createLobby(rooms,maps,{clock=Date.now}={}){
    }
    case 'decline':{
     const invite=invitations.get(m.id);if(!invite||invite.to!==p.id)throw Error('invitation_expired');
-    rooms.get(invite.room)?.reservations?.delete(p.id);invitations.delete(m.id);break;
+    if(invite.heldByInvite)rooms.get(invite.room)?.reservations?.delete(p.id);
+    invitations.delete(m.id);break;
    }
    default:throw Error('unknown_action');
   }
-  return {...snapshot(p,accounts),joined};
+  return {...snapshot(p,accounts),joined,serverTime:clock()};
  }
  return {handle,cleanup,canJoin,consume(room,id){room.reservations?.delete(id);for(const [key,i]of invitations)if(i.to===id)invitations.delete(key);}};
 }

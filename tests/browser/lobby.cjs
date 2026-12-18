@@ -7,7 +7,8 @@ const unityFixture=`window.createUnityInstance=async()=>{
  setTimeout(()=>{window.tankiGarageTarget='Fixture Garage';document.body.dataset.tankiScene='Garage';window.dispatchEvent(new Event('tanki-garage-ready'));window.dispatchEvent(new CustomEvent('tanki-startup',{detail:{state:'garage-ready'}}));},100);return instance;
 };`;
 (async()=>{
- const f=await fixture({web:true}),browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||undefined});
+ const maps=Object.fromEntries(['SandboxBattle','FoundryBattle','QuarryBattle'].map(name=>[name,require('../../scripts/spawns.cjs').source(name)]));
+ const f=await fixture({web:true,maps}),browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||undefined});
  try{
   const a=await browser.newContext({viewport:{width:1280,height:900}}),b=await browser.newContext({viewport:{width:390,height:844}});
   for(const [ctx,username]of [[a,'roomalpha'],[b,'roombeta']]){const r=await ctx.request.post(f.url+'/auth/register',{data:{username,password:'local-test-password'}});assert.equal(r.status(),200);}
@@ -23,19 +24,123 @@ const unityFixture=`window.createUnityInstance=async()=>{
    await p.waitForFunction(()=>!document.querySelector('.sw-lobby-controls button').disabled);return p;
   }
   const host=await open(a,false),guest=await open(b,true);
+  await host.getByText('Управление в бою',{exact:true}).focus();
+  await host.keyboard.press('Enter');
+  await host.locator('.sw-guide kbd').first().waitFor();
+  await host.locator('.sw-guide .pilot-open').click();
+  await host.locator('.bind').first().click();
+  await host.keyboard.press('KeyS');
+  assert.match(await host.locator('.pilot-panel [role=status]').innerText(),/занята/);
+  await host.keyboard.press('KeyI');
+  assert.equal(await host.locator('.bind').first().innerText(),'I');
+  await host.getByRole('button',{name:'Сброс клавиш'}).click();
+  await host.getByRole('button',{name:'Техника',exact:true}).click();
+  await host.locator('.pilot-panel').getByText('Wasp',{exact:true}).waitFor();
+  await host.getByRole('button',{name:'Графика',exact:true}).click();
+  await host.locator('.comparison canvas').waitFor();
+  if(process.env.SW_SCREENSHOT_DIR){fs.mkdirSync(process.env.SW_SCREENSHOT_DIR,{recursive:true});await host.screenshot({path:path.join(process.env.SW_SCREENSHOT_DIR,'pilot.png')});}
+  await host.keyboard.press('Escape');
+  await host.getByText('Управление в бою',{exact:true}).click();
+  let release,started;
+  const gate=new Promise(resolve=>release=resolve),loading=new Promise(resolve=>started=resolve);
+  await host.route('**/player/lobby',async route=>{started();await gate;await route.continue();},{times:1});
+  await host.getByRole('button',{name:'Обновить',exact:true}).click();
+  await loading;
+  await host.evaluate(()=>document.documentElement.lang='en');
+  await host.getByText('Battle controls',{exact:true}).waitFor();
+  release();
+  await host.waitForFunction(()=>!document.querySelector('.sw-lobby-controls button').disabled);
+  await host.getByRole('button',{name:'Quick match',exact:true}).waitFor();
+  await host.evaluate(()=>document.documentElement.lang='ru');
+  await host.locator('.pilot-map b').first().waitFor({state:'attached'});
+  assert.equal(await host.locator('.pilot-map b').count(),3);
+  await host.getByText('Управление в бою',{exact:true}).click();
+  for(const page of [host,guest]){
+   const dialog=page.locator('.sw-lobby');
+   await dialog.locator('details').last().locator('summary').click();
+   for(const map of ['SandboxBattle','FoundryBattle','QuarryBattle']){
+    await dialog.locator('.sw-lobby-controls select').selectOption(map);
+    await dialog.locator('.pilot-map img').evaluate(img=>img.decode());
+    const buttons=dialog.locator('.pilot-map button');
+    await buttons.nth(1).click();
+    assert.match(await dialog.locator('.terrain-card output strong').innerText(),/^B.*3 /);
+    await buttons.last().click();
+    assert.equal(await buttons.last().getAttribute('aria-pressed'),'true');
+    assert.match(await dialog.locator('.terrain-card output').innerText(),/^C/);
+    assert(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+    if(process.env.SW_SCREENSHOT_DIR){
+     await dialog.locator('.terrain-card').screenshot({path:path.join(process.env.SW_SCREENSHOT_DIR,map+'-'+page.viewportSize().width+'.png')});
+    }
+   }
+   await dialog.locator('details').last().locator('summary').click();
+  }
+  // Local clock ahead by an hour must not invalidate a server reservation.
+  await guest.evaluate(()=>{const now=Date.now;Date.now=()=>now()+3600000;});
   await host.getByLabel('Карта',{exact:true}).selectOption('QuarryBattle');
   await host.getByRole('button',{name:'Быстрый бой',exact:true}).click();await host.locator('.sw-lobby-selected h3').waitFor();
   await host.getByRole('button',{name:'Пригласить',exact:true}).click();await host.getByRole('status').filter({hasText:'Приглашение отправлено'}).waitFor();
   await guest.getByRole('button',{name:'Refresh',exact:true}).click();await guest.getByRole('button',{name:'Accept',exact:true}).waitFor();
   await guest.getByRole('button',{name:'Accept',exact:true}).click();await guest.locator('.sw-lobby-selected h3').waitFor();
   for(const [p,width]of [[host,1280],[guest,390]]){
+   assert.match(await p.locator('.sw-countdown').textContent(),/\d:\d{2}/);
    assert(await p.locator('.sw-lobby').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'dialog overflow '+width);
    if(process.env.SW_SCREENSHOT_DIR){fs.mkdirSync(process.env.SW_SCREENSHOT_DIR,{recursive:true});await p.screenshot({path:path.join(process.env.SW_SCREENSHOT_DIR,'lobby-'+width+'.png')});}
   }
+  await host.evaluate(()=>{window.savedSend=window.unityInstance.SendMessage;window.unityInstance.SendMessage=()=>{};});
+  await host.locator('.sw-enter').click();
+  await host.keyboard.press('Escape');
+  await host.locator('.sw-lobby-launcher').click();
+  await host.waitForFunction(()=>!document.querySelector('.sw-enter')?.disabled);
+  await host.evaluate(()=>{window.unityInstance.SendMessage=window.savedSend;});
   await host.getByRole('button',{name:'Войти в бой',exact:true}).click();await host.waitForFunction(()=>!!window.joined);
   await guest.getByRole('button',{name:'Enter battle',exact:true}).click();await guest.waitForFunction(()=>!!window.joined);
   const one=await host.evaluate(()=>window.joined),two=await guest.evaluate(()=>window.joined);
   assert.equal(one.room,two.room);assert.equal(one.map,'QuarryBattle');assert.equal(two.map,one.map);
+  // Exercise the shipped WebGL socket glue in Chromium. Only the Emscripten string
+  // conversion and Unity receiver are substituted. Transport and server are real.
+  for(const p of [host,guest]){
+   await p.evaluate(()=>{
+    window.LibraryManager={library:{}};window.mergeInto=Object.assign;window.UTF8ToString=s=>s;
+    window.SendMessage=(_,method,json)=>{
+     if(method==='OnArenaPacket'){const packet=JSON.parse(json);if(packet.type==='state')window.arenaState=packet;}
+    };
+    document.body.dataset.tankiScene=window.joined.map;
+    window.dispatchEvent(new Event('tanki-scene'));
+   });
+   await p.addScriptTag({content:fs.readFileSync(path.join(__dirname,'../../Assets/Plugins/WebGL/TankiArena.jslib'),'utf8')});
+   await p.evaluate(()=>LibraryManager.library.ArenaConnect('target',joined.room,'Wasp','Smoky',joined.map,0,-1,0));
+  }
+  await Promise.all([host,guest].map(p=>p.waitForFunction(()=>window.arenaState?.players.length===2)));
+  assert.equal(await host.evaluate(()=>arenaState.match),await guest.evaluate(()=>arenaState.match));
+  await guest.evaluate(()=>{
+   wardenPilot.pref.touch=true;wardenPilot.pref.left=true;
+   window.dispatchEvent(new Event('tanki-scene'));
+  });
+  for(const [width,height] of [[390,844],[844,390],[320,568]]){
+   await guest.setViewportSize({width,height});
+   assert(await guest.locator('.pilot-touch button').evaluateAll(buttons=>buttons.every(b=>{
+    const r=b.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;
+   })));
+  }
+  await host.locator('#unity-canvas').focus();
+  await host.keyboard.down('w');assert.equal(await host.evaluate(()=>wardenPilot.read()[0]),1);
+  await host.keyboard.down('Shift');
+  assert.equal(await host.evaluate(()=>wardenPilot.read()[0]),.45);
+  await host.keyboard.up('Shift');
+  await host.keyboard.press('F2');
+  assert.equal(await host.evaluate(()=>wardenPilot.read()[3]&32),32);
+  assert.equal(await host.evaluate(()=>wardenPilot.read()[3]&32),0);
+  assert(await host.evaluate(()=>{
+   window.HEAPF32=new Float32Array(19);HEAPF32[18]=123;
+   LibraryManager.library.WardenFocus(1);
+   LibraryManager.library.WardenPoll(0);
+   return HEAPF32[18]===123&&(HEAPF32[3]&64)===64&&JSON.parse(localStorage.getItem('warden.pilot.3')).focus;
+  }));
+  await host.keyboard.up('w');assert.equal(await host.evaluate(()=>wardenPilot.read()[0]),0);
+  await guest.waitForFunction(()=>document.querySelector('.pilot-net').textContent.includes('#'));
+  await host.evaluate(()=>LibraryManager.library.ArenaClose());
+  await guest.evaluate(()=>LibraryManager.library.ArenaClose());
+  console.log('PASS three terrain maps, point heights, precision steering, F2, input and real WebSocket bridge, touch bounds 320/390/844');
   assert.equal(await guest.locator('.sw-lobby-launcher').isVisible(),false);assert.deepEqual(errors,[]);
   console.log('PASS RU/EN lobby, real accounts, quick match, friend invitation, same-room handoff, 390/1280; Unity boundary stubbed');
  }finally{await browser.close();await f.close();}

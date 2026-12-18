@@ -106,7 +106,7 @@ function createLobby(db,clock=Date.now){
    }
    case 'invite':{
     requireLeader();idle();const other=friend();
-    if(!other||other.bannedUntil>now||groupOf(other)||busy(rooms,other)||queue.has(other.id))throw Error('Друг недоступен');
+    if(!other||other.quietUntil>now||other.bannedUntil>now||groupOf(other)||busy(rooms,other)||queue.has(other.id))throw Error('Друг недоступен');
     if(g?.members.length>=capacity)throw Error('В отряде уже четыре игрока');
     const group=g||{id:randomUUID(),members:[p]};groups.set(p.id,group);
     invitations.set(other.id,{group,until:now+120000});break;

@@ -1,4 +1,4 @@
-Tanki local browser arena — protocol 2
+Tanki local browser arena — protocol 2, revision 3
 
 Run: node TankiUnity/serve-webgl.cjs
 Address: http://127.0.0.1:8090/; WebSocket /arena on the same origin.
@@ -6,7 +6,7 @@ The service intentionally binds to loopback. This is a local multiplayer prototy
 not an authenticated public Internet service or the native Tanki X protocol.
 
 Join (one per connection):
-{"type":"join","protocol":2,"map":"SandboxBattle","room":"sandbox","hull":"Wasp","gun":"Smoky"}
+{"type":"join","protocol":2,"revision":3,"map":"SandboxBattle","room":"sandbox","hull":"Wasp","gun":"Smoky"}
 Maps: SandboxBattle, FoundryBattle, QuarryBattle. A room cannot mix maps.
 Room names: 1–24 ASCII letters, digits, underscore or hyphen. Maximum 8 players.
 Allowed equipment and base stats: Builds/arena-rules.json, exported from BattleRules.
@@ -114,3 +114,12 @@ Reasons: complete, balance_cap, training, practice, victory_required,
 activity_required, participants_required, unfinished, unavailable.
 The same settlement populates the account and the packet, once per match.
 These fields extend protocol 2. Update the client and server together.
+
+Steel Warden 0.3.0
+The server accepts legacy joins without revision but rejects other explicit revisions.
+The new WebGL client requires revision 3 in welcome. Deploy server and WebGL together.
+State includes tick, match, reloadProgress for the shooter, obstructed, activeSeconds,
+requiredSeconds, drill, coverStage, rematch, votes and voted. Ticks reset on restart.
+ping echoes sent in pong. A rematch requires all original players after settlement.
+signal carries point (zero-based) and kind (attack, defend, help) to allies only.
+repeat-step accepts unlocked training steps 0–3, cover drill 4, or -1 to cancel.

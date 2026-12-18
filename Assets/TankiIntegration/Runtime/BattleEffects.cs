@@ -119,7 +119,7 @@ namespace TankiIntegration
                 if(tracer)
                 {
                     var beam=beams[nextBeam++%beams.Length];beam.age=0;beam.life=index==2?.32f:index==1?.14f:.07f;
-                    beam.width=index==1?.23f:index==2?.16f:.05f;beam.color=color;
+                    beam.width=index==1?.23f:index==2?.16f:.085f;beam.color=color;
                     beam.line.SetPosition(0,a);beam.line.SetPosition(1,b);beam.line.enabled=true;
                 }
                 Particle(a,Vector3.zero,color,.09f,index==2?.65f:.4f,-2);
@@ -189,7 +189,7 @@ namespace TankiIntegration
                 float radius=.5f+blast.age*12;
                 for(int i=0;i<49;i++){float a=i*Mathf.PI/24;blast.ring.SetPosition(i,blast.p+new Vector3(Mathf.Cos(a)*radius,-.3f,Mathf.Sin(a)*radius));}
                 blast.ring.startWidth=blast.ring.endWidth=.25f*(1-blast.age/.5f);blast.ring.startColor=blast.ring.endColor=new Color(1,.55f,.15f,1-blast.age/.5f);
-                blast.light.intensity=3*Mathf.Clamp01(1-blast.age/.16f);
+                blast.light.intensity=3*PilotControls.Flash*Mathf.Clamp01(1-blast.age/.16f);
             }
             if(battle.EffectsPaused && !soundsStopped)foreach(var voice in voices)voice.Stop();
             soundsStopped=battle.EffectsPaused;

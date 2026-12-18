@@ -25,9 +25,13 @@ test('two public squad clients see the same capture, final score and persisted p
   const [room]=f.server.arena.rooms.values();room.countdown=.05;
   await b.wait(p=>p.type==='state'&&p.started);
   const players=[...room.players.values()],p=players[0];
+  assert.notEqual(p.team,players[1].team);
+  a.send({type:'signal',point:1,kind:'help'});
+  await a.wait(s=>s.type==='signal'&&s.point===1&&s.kind==='help');
   Object.assign(p,room.points[1].p);room.points[1].control=p.team===0?.99:-.99;
   const captured=s=>s.type==='state'&&s.points?.[1].owner===p.team;
   const state=await a.wait(captured);await b.wait(captured);
+  assert(!b.packets.some(s=>s.type==="signal"));
   assert.equal(state.progress.earned,5);assert.equal(state.progress.pointXP,5);
   assert.equal(state.progress.awarded,0);
   const profile=i=>f.request('/auth/me',undefined,accounts[i].cookie).then(r=>r.data);

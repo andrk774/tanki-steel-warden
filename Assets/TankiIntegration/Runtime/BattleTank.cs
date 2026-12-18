@@ -110,7 +110,7 @@ namespace TankiIntegration
             if(player)
             {
                 bool focused=AdminProfileSync.InputFocused;
-                float input=focused?Input.GetAxisRaw("Vertical"):0,turn=focused?Input.GetAxisRaw("Horizontal"):0;
+                float input=focused?PilotControls.Axis(true):0,turn=focused?PilotControls.Axis(false):0;
                 bool braking=input!=0 && Mathf.Sign(input)!=Mathf.Sign(drive) && Mathf.Abs(drive)>.1f;
                 float slope=Vector3.Dot(transform.forward,chassis.GroundNormal);
                 float slopeFactor=Mathf.Clamp(1+slope*Mathf.Sign(input)*.65f,.65f,1.12f);
@@ -142,7 +142,7 @@ namespace TankiIntegration
                 }
                 if(!blocked)agent.Move(step);else drive=0;
                 aimPoint=battle.MouseAim();
-                if(focused && (Input.GetKey(KeyCode.Space) || Input.GetMouseButton(0)) && !battle.PointerOverUI)TryFire();
+                if(focused && (PilotControls.Fire()) && !battle.PointerOverUI)TryFire();
             }
             else {agent.speed=speed*(Time.time<slowUntil?.4f:1);brain.Think(dt);}
             if(player && Time.time-lastHit>BattleRules.ShieldDelay)shield=Mathf.Min(maxShield,shield+maxShield*BattleRules.ShieldRate*dt);
@@ -152,7 +152,8 @@ namespace TankiIntegration
         public void TryFire(){shotRequested=true;}
         void FireRequested()
         {
-            if(dead || !battle.Running || Time.time<nextShot || Time.time<weaponDisabledUntil)return;
+            if(dead||Time.time<weaponDisabledUntil){chargeStarted=-1;return;}
+            if(!battle.Running||Time.time<nextShot)return;
             // Aim cannot rotate instantly through the hull when the mouse is moved.
             Vector3 direction=aimPoint-Muzzle;
             if(Vector3.Angle(Vector3.ProjectOnPlane(turret.forward,Vector3.up),new Vector3(direction.x,0,direction.z))>12)return;
@@ -182,7 +183,7 @@ namespace TankiIntegration
             }
             shotRequested=false;
             if(Time.deltaTime>0)recoil=Mathf.SmoothDamp(recoil,0,ref recoilVelocity,ConceptSeries.WeaponBase(weaponName)=="Railgun"?.18f:ConceptSeries.WeaponBase(weaponName)=="Smoky"?.14f:.09f,Mathf.Infinity,Time.deltaTime);
-            turret.localPosition=mountPosition-turret.parent.InverseTransformDirection(turret.forward)*recoil;
+            turret.localPosition=mountPosition-turret.parent.InverseTransformDirection(turret.forward)*recoil*PilotControls.Motion;
         }
         bool playerHitHull;
         public void TakeDamage(float damage,BattleTank source=null)

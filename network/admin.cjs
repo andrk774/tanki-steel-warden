@@ -6,13 +6,15 @@ const economy=require('./economy.cjs');
 const referrals=require('./referrals.cjs');
 const hash=s=>crypto.createHash('sha256').update(s).digest();
 function createAdmin(options={}){
- const directory=options.directory||path.join(process.env.LOCALAPPDATA||os.homedir(),'TankiLocalAdmin');fs.mkdirSync(directory,{recursive:true});
+ const directory=options.directory||process.env.WARDEN_DATA||path.join(process.env.LOCALAPPDATA||os.homedir(),'TankiLocalAdmin');fs.mkdirSync(directory,{recursive:true});
  const passwordFile=path.join(directory,'admin-password.txt');
  if(!fs.existsSync(passwordFile))fs.writeFileSync(passwordFile,crypto.randomBytes(24).toString('base64url'),{mode:0o600,flag:'wx'});
  const passwordHash=hash(fs.readFileSync(passwordFile,'utf8').trim()),file=path.join(directory,'players.json');
  if(fs.existsSync(file)&&!fs.existsSync(file+'.before-accounts.bak'))fs.copyFileSync(file,file+'.before-accounts.bak');
  if(fs.existsSync(file)&&!fs.existsSync(file+'.before-server-economy.bak'))fs.copyFileSync(file,file+'.before-server-economy.bak');
- let db=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{players:[],events:[]};
+ const storage=require('./storage.cjs').openStore(directory,options.storage||process.env.WARDEN_STORAGE);
+ const {db}=storage;
+ try{
  for(const p of db.players)economy.initialize(p);
  const {createLobby,watchEntry,league}=require('./matchmaking.cjs');
  const community=require('./community.cjs'),lobby=createLobby(db);
@@ -22,9 +24,16 @@ function createAdmin(options={}){
  let failed=0,reset=0;const started=Date.now(),seen=new Map();
  const loginAttempts=new Map();let pendingHashes=0;
  async function passwordKey(password,salt){if(pendingHashes>=4)throw Error('Authentication busy');pendingHashes++;try{return await derive(password,salt,64);}finally{pendingHashes--;}}
- const save=()=>{if(Date.now()-lastBackup>86400000){backupStore.create(db);lastBackup=Date.now();}fs.writeFileSync(file+'.tmp',JSON.stringify(db),{mode:0o600});fs.renameSync(file+'.tmp',file);};
+ const save=()=>{
+  storage.save();
+  if(Date.now()-lastBackup>86400000){
+   try{backupStore.create(db);lastBackup=Date.now();}
+   catch{console.error('Automatic backup failed');}
+  }
+ };
  const event=(action,detail)=>{db.events.unshift({time:new Date().toISOString(),action,...detail});db.events.length=Math.min(db.events.length,1000);};
  const support=require('./support.cjs').createSupport(db,save,event);
+ storage.checkpoint();
  // Cosmetics and achievements do not grant currency. Only settled, eligible results count.
  function career(p){
   const stats={};
@@ -33,7 +42,11 @@ function createAdmin(options={}){
   }
   return stats;
  }
- function record(p,result,won){
+ function record(p,result,won,room){
+  const mode=room.solo!==undefined?'solo':room.mode==='points'?'points':'kills';
+  p.history??={};
+  const statsMode=p.history[mode]??={wins:0,battles:0};
+  statsMode.battles++;if(won)statsMode.wins++;
   const stats=career(p);stats.battles++;if(won)stats.wins++;
   stats.kills+=result.kills||0;stats.deaths+=result.deaths||0;p.career=stats;
   progression.settle(p,result);
@@ -53,7 +66,14 @@ function createAdmin(options={}){
     const p=authenticate(req);if(!p){reply(401,{error:'login_required'});return true;}
     if(req.method!=='POST'){reply(405,{error:'post_required'});return true;}
     const m=await body(req);if(!arena?.lobby){reply(503,{error:'server_unavailable'});return true;}
-    try{reply(200,arena.lobby.handle(p,m,db.players));}catch(e){reply(409,{error:e.message});}return true;
+    try{
+     const snapshot=arena.lobby.handle(p,m,db.players);
+     snapshot.sites=Object.fromEntries([...arena.maps].map(([name,ctx])=>{
+      const preview={map:name};require('./control-points.cjs').install(preview,ctx.data,ctx.sim);
+      return [name,preview.points.map(point=>point.p)];
+     }));
+     reply(200,snapshot);
+    }catch(e){reply(409,{error:e.message});}return true;
    }
    if(url==='/player/support'){
     const p=authenticate(req);if(!p){reply(401,{error:'Login required'});return true;}
@@ -75,7 +95,7 @@ function createAdmin(options={}){
      if(p||db.players.length>=1000){reply(409,{error:'Этот логин недоступен'});return true;}
      let inviter;try{inviter=referrals.resolve(m.referralCode,db.players);}catch(e){reply(400,{error:e.message});return true;}
      const salt=crypto.randomBytes(16).toString('hex'),derived=(await passwordKey(m.password,salt)).toString('hex');
-     if(db.players.some(p=>p.username===username)){reply(409,{error:'Этот логин недоступен'});return true;}
+     if(db.players.length>=1000||db.players.some(p=>p.username===username)){reply(409,{error:'Этот логин недоступен'});return true;}
      if(inviter?.bannedUntil>Date.now()){reply(400,{error:'Неверный код приглашения'});return true;}
      const guest=token&&db.players.find(p=>!p.username&&p.tokenHash===hash(token).toString('hex'));
      p=guest||{id:crypto.randomUUID(),balance:0,revision:0,importPending:true};
@@ -96,6 +116,18 @@ function createAdmin(options={}){
     const token=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('tankiPlayer='))?.slice(12);
     let p=token&&db.players.find(p=>p.username&&!(p.bannedUntil>Date.now())&&p.expires>Date.now()&&p.tokenHash===hash(token).toString('hex'));
     if(!p){reply(401,{error:'Войдите в аккаунт'});return true;}
+    if(url==='/player/sync'&&m.pilot){
+     if(m.pilot==='settings'){
+      if(typeof m.listed!=='boolean'||typeof m.quiet!=='boolean'){reply(400,{error:'Invalid settings'});return true;}
+      p.listed=m.listed;p.quietUntil=m.quiet?Date.now()+3600000:0;save();
+     }
+     const mode=['solo','points','kills'].includes(m.mode)?m.mode:'kills';
+     const board=db.players.filter(x=>x.listed&&x.username&&x.history?.[mode]&&!(x.bannedUntil>Date.now()))
+      .map(x=>({name:x.name,wins:x.history[mode].wins,battles:x.history[mode].battles}))
+      .sort((a,b)=>b.wins-a.wins||a.battles-b.battles).slice(0,50);
+     reply(200,{board,listed:!!p.listed,quiet:p.quietUntil>Date.now(),purchases:p.purchases||[],
+      weapons:arena?.rules?.weapons||[],hulls:arena?.rules?.hulls||[]});return true;
+    }
     if(url==='/player/squad'){
      try{
       if(m.action==='claim'){community.claim(db,p);event('Общий квест',{player:p.id});save();}
@@ -156,8 +188,11 @@ function createAdmin(options={}){
     }
     if(url==='/player/action'){
      if(m.revision!==p.revision){reply(409,{error:'Профиль изменился. Повторите действие.'});return true;}
-     const before=p.tankcoins;
+     const before=p.tankcoins,crystals=p.balance;
      try{economy.transact(p,m,paints);}catch(e){reply(400,{error:e.message});return true;}
+     if(before>p.tankcoins||crystals>p.balance){
+      p.purchases=[{time:Date.now(),item:m.item,category:m.category,crystals:crystals-p.balance,coins:before-p.tankcoins,balance:p.balance,tankcoins:p.tankcoins},...(p.purchases||[])].slice(0,100);
+     }
      if(before!==p.tankcoins)event('Покупка за танкоины',{player:p.id,before,after:p.tankcoins,item:m.item});
      if(m.category==='container')event('Открыт контейнер',{player:p.id,...p.lastContainer});
      event('Оснащение',{player:p.id,category:m.category,item:m.item});
@@ -236,7 +271,7 @@ function createAdmin(options={}){
    save();reply(200,{ok:true});
   }catch(e){reply(400,{error:'Не удалось обработать запрос'});}return true;
  }
- return {handle,authenticate,collectDrop(room,result,drop){
+ return {handle,authenticate,close:storage.close,collectDrop(room,result,drop){
   if(!room.started||room.finished||room.closed||room.practice||room.solo===7||!room.drops?.includes(drop)||room.elapsed<drop.land)return false;
   const p=db.players.find(p=>p.id===result.accountId);
   if(!p||p.bannedUntil>Date.now())return false;
@@ -248,7 +283,11 @@ function createAdmin(options={}){
   p.revision++;event('Боевой ящик',{player:p.id,match:room.id,drop:drop.id,kind:drop.kind,amount:drop.amount,module:drop.module});save();return true;
  },settle(room){
   if(!room.finished||room.rewardSettled)return;
-  room.rewardSettled=true;room.rewardResults=new Map();
+  const key=room.id&&'match:'+room.id;
+  if(key&&db.settlements[key]){
+   room.rewardResults=new Map(db.settlements[key]);room.rewardSettled=true;return;
+  }
+  room.rewardResults=new Map();
   const humans=[...room.players.values()].filter(p=>!p.bot);
   const eligible=humans.filter(p=>p.accountId&&p.activeSeconds>=60&&db.players.some(a=>a.id===p.accountId&&!(a.bannedUntil>Date.now())));
   const rewards=require('./rewards.cjs');
@@ -262,12 +301,12 @@ function createAdmin(options={}){
    if(!p||p.bannedUntil>Date.now())continue;
    if(room.solo===7&&room.training?.step===4&&!p.trainingCompleted){p.trainingCompleted=true;p.revision++;changed=true;}
    if(!room.closed&&!room.practice&&room.solo!==undefined&&room.solo!==7&&result.activeSeconds>=30){
-    record(p,result,room.victory);changed=true;
+    record(p,result,room.victory,room);changed=true;
    }
    if(ranked&&eligible.includes(result)){
     const won=rewards.wonMatch(room,result,eligible);
     if(room.teamBattle&&room.scores[0]!==room.scores[1])p.rating=Math.max(0,(p.rating||0)+(won?25:-10));
-    record(p,result,won);community.contribute(db,p);result.award=reward.award;changed=true;
+    record(p,result,won,room);community.contribute(db,p);result.award=reward.award;changed=true;
    }
    if(!reward.award){if(result.xpAward!==undefined)p.revision++;continue;}
    p.balance+=reward.award;p.revision++;changed=true;
@@ -278,7 +317,15 @@ function createAdmin(options={}){
    for(const result of eligible){const p=db.players.find(p=>p.id===result.accountId);if(p)referrals.settle(p,db.players,room,event);}
    changed=true;
   }
-  if(changed)save();
+  if(changed){
+   if(key)db.settlements[key]=[...room.rewardResults];
+   try{save();}catch(e){
+    for(const p of humans){delete p.xpAward;delete p.award;}
+    room.rewardResults.clear();room.award=0;throw e;
+   }
+  }
+  room.rewardSettled=true;
  }};
+ }catch(e){storage.close();throw e;}
 }
 module.exports={createAdmin};

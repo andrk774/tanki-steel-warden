@@ -3,6 +3,7 @@
   let opened = false;
   const copy = {
     ru: {
+      update:'0.3 · Условия боя',balance:'Перед боем проверь оснащение. Для награды в сетевом матче нужны 60 секунд активности и активный соперник. В одиночной операции — победа и 30 секунд активности. Обучение и закрытые бои без наград.',
       modes: 'Режимы', garage: 'Твой танк', footage: 'Кадры игры', play: 'Играть',
       eyebrow: 'ТАНКОВЫЕ БОИ · БРАУЗЕРНЫЙ ПРОТОТИП',
       intro: 'Собери свой танк. Освой полигон. Выходи на арену вместе с другом.',
@@ -23,6 +24,7 @@
       screenshotAlt: 'Бой танка на полигоне Sandbox', garageAlt: 'Танк в ангаре Steel Warden', languages: 'Язык', skip: 'К режимам игры',
     },
     en: {
+      update:'0.3 · Match rules',balance:'Check your loadout. Multiplayer rewards require 60 active seconds and an active opponent. Solo rewards require a win and 30 active seconds. No rewards in training or private games.',
       modes: 'Modes', garage: 'Your tank', footage: 'Game footage', play: 'Play',
       eyebrow: 'TANK COMBAT · BROWSER PROTOTYPE',
       intro: 'Build your tank. Learn the ropes. Enter the arena with a friend.',
@@ -63,6 +65,7 @@
     <section class="sw-garage sw-wrap sw-section" id="sw-garage"><figure><img src="media/garage.png" width="1366" height="768" loading="lazy" data-alt="garageAlt"><figcaption data-copy="garageCaption"></figcaption></figure><div><p class="sw-kicker">02 / <span data-copy="garage"></span></p><h2 data-copy="garageTitle"></h2><p data-copy="garageText"></p><button class="sw-button" type="button" data-play data-copy="garageAction"></button></div></section>
     <section class="sw-section sw-wrap" id="sw-footage"><p class="sw-kicker">03 / <span data-copy="footage"></span></p><h2 data-copy="footageTitle"></h2><p data-copy="footageText"></p><video controls playsinline preload="none" poster="media/sandbox.png" aria-describedby="sw-montage"><source src="media/overview.mp4" type="video/mp4"><span data-copy="videoFallback"></span></video><div class="sw-video-caption"><p id="sw-montage" data-copy="montage"></p><a href="media/overview.mp4" data-copy="download"></a></div></section>
     <section class="sw-final sw-wrap"><p class="sw-kicker">STEEL WARDEN</p><h2 data-copy="finalTitle"></h2><p data-copy="finalText"></p><button type="button" class="sw-button" data-play data-copy="play"></button><p class="sw-load-error" role="alert" hidden></p></section>
+    <section class="sw-wrap"><h2 data-copy="update"></h2><p data-copy="balance"></p></section>
     <footer class="sw-footer sw-wrap"><strong>STEEL WARDEN / PROTOTYPE</strong><p data-copy="footer"></p></footer>`;
   document.body.append(page);
   function labels() {

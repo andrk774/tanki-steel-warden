@@ -44,6 +44,7 @@ namespace TankiIntegration
             ResetMotion();Debug.Log("SANDBOX_TRACKS: "+hullName+"; triangles="+range.count/3);
         }
         public void ResetMotion(){lastPosition=transform.position;lastYaw=transform.eulerAngles.y;ForwardSpeed=lastSpeed=TurnRate=0;}
+        float nextSuspension;
         void LateUpdate()
         {
             if(!tank || !visual)return;
@@ -59,6 +60,10 @@ namespace TankiIntegration
             if(wardenTracks!=null && wardenTracks.Length>0){foreach(var belt in wardenTracks)belt.Move((distance+(belt.left?turn:-turn)*1.25f)/Mathf.Max(.001f,belt.transform.lossyScale.z));}
             else if(trackRenderer){block.SetFloat("_LeftOffset",LeftTravel);block.SetFloat("_RightOffset",RightTravel);trackRenderer.SetPropertyBlock(block,1);}
             lastPosition=transform.position;lastYaw=transform.eulerAngles.y;
+            if(!tank.player&&tank.battle.playerTank&&(transform.position-tank.battle.playerTank.transform.position).sqrMagnitude>55*55){
+                if(Time.time<nextSuspension)return;
+                nextSuspension=Time.time+.08f;
+            }
 
             Vector3 surfaceNormal=Vector3.zero;float surfaceHeight=0;int hits=0;
             for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2)

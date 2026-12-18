@@ -6,8 +6,8 @@ function encodingQuality(header,name){const items=String(header||'').toLowerCase
 function createServer(options={}){
  const publicOrigin=options.publicOrigin||process.env.TANKI_PUBLIC_ORIGIN;
  if(publicOrigin&&(!/^https:\/\/[a-z0-9.-]+(?::[0-9]+)?$/.test(publicOrigin)))throw Error('TANKI_PUBLIC_ORIGIN must be an HTTPS origin without a path');
- const control=require('./network/admin.cjs').createAdmin({...options.admin,publicOrigin});
  const root=fs.realpathSync(options.root||path.join(__dirname,'Builds/WebGL'));
+ const control=require('./network/admin.cjs').createAdmin({...options.admin,publicOrigin});
  const server=http.createServer(async(req,res)=>{
   const end=(code,text='')=>{res.writeHead(code,{'Content-Type':'text/plain; charset=utf-8'});res.end(text);};
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Cross-Origin-Resource-Policy','same-origin');
@@ -38,7 +38,8 @@ function createServer(options={}){
   }catch{if(!res.headersSent)end(404,'Not found');else res.destroy();}
  });
  server.requestTimeout=15000;server.headersTimeout=10000;server.keepAliveTimeout=5000;server.maxHeadersCount=40;
- if(options.arena!==false)server.arena=attachArena(server,{...(options.arena||{}),publicOrigin,authenticate:control.authenticate,settle:control.settle,collectDrop:control.collectDrop});
+ server.once('close',control.close);
+ try{if(options.arena!==false)server.arena=attachArena(server,{...(options.arena||{}),publicOrigin,authenticate:control.authenticate,settle:control.settle,collectDrop:control.collectDrop});}catch(e){control.close();throw e;}
  // Separate loopback-only admin listener shares the same in-memory store.
  if(publicOrigin){
   server.adminServer=http.createServer(async(req,res)=>{

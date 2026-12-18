@@ -22,8 +22,16 @@ namespace TankiIntegration.Editor
    Check(point.Tick(true,true,1)==-1,"contested owned point does not score");
    Check(point.Tick(false,true,8)==-1,"enemy neutralizes");
    Check(point.Tick(false,true,8)==1,"enemy recaptures");
-   Directory.CreateDirectory("Builds");File.WriteAllText("Builds/mode-validation.json","{\"status\":\"PASS\",\"checks\":13,\"scope\":\"team results and control point rules\"}");
-   Debug.Log("MODES_VALIDATED: 13 result and capture rules");BrowserBuild.Build();
+   var fading=new SandboxBattle.ControlPoint();
+   fading.Tick(true,false,4);
+   fading.Tick(false,false,6);
+   Check(Mathf.Approximately(fading.control,.5f),"six seconds to return");
+   fading.Tick(false,false,3);
+   Check(Mathf.Approximately(fading.control,.25f),"abandoned neutral capture fades");
+   fading.Tick(false,false,4);
+   Check(fading.control==0 && fading.owner==-1,"decay never transfers ownership");
+   Directory.CreateDirectory("Builds");File.WriteAllText("Builds/mode-validation.json","{\"status\":\"PASS\",\"checks\":16,\"scope\":\"team results and control point rules\"}");
+   Debug.Log("MODES_VALIDATED: 16 result and capture rules");BrowserBuild.Build();
   }
  }
 }

@@ -39,7 +39,10 @@ namespace TankiIntegration
         bool cameraObstructed;
         Vector3 smoothFocus,focusVelocity;
         float viewDistance=12.5f;
-        public bool PointerOverUI => !Running || Input.mousePosition.x>Screen.width-150 && Input.mousePosition.y>Screen.height-90;
+        // OnGUI uses a 1600 x 900 reference surface, including the pause hit area.
+        static readonly Rect PauseArea=new Rect(1430,24,145,54);
+        static Vector2 HudPointer => new Vector2(PilotControls.Aim.x*1600f/Screen.width,(1-PilotControls.Aim.y/Screen.height)*900f);
+        public bool PointerOverUI => !Running || PauseArea.Contains(new Vector2(Input.mousePosition.x*1600f/Screen.width,(1-Input.mousePosition.y/Screen.height)*900f));
 
         void Start()
         {
@@ -84,7 +87,7 @@ namespace TankiIntegration
             Vector3 facing=spawnPoints[1]-spawnPoints[0];facing.y=0;playerTank.transform.rotation=Quaternion.LookRotation(facing);
             viewYaw=playerTank.transform.eulerAngles.y;UpdateCamera(true);
             effects=gameObject.AddComponent<BattleEffects>();projectiles=gameObject.AddComponent<BattleProjectiles>();BrowserGraphics.Apply();
-            SetupAtmosphere(sun);
+            SetupAtmosphere(sun);PilotControls.Configure(cameraRig);focusHud=PilotControls.Focus;
             TrainingCheckpoint(0);
             if(entry!=null)ConnectNetwork();
             else if(BattleEntry.AutoStart)
@@ -104,14 +107,16 @@ namespace TankiIntegration
             if(!tank.agent.Warp(point))throw new System.InvalidOperationException("Tank spawn is off NavMesh");
             return tank;
         }
+        bool focusHud;
         void Update()
         {
             if(!playerTank)return;
-            if(Input.GetKeyDown(KeyCode.Escape))
+            if(Running && !watching && AdminProfileSync.InputFocused && PilotControls.ToggleFocus()){focusHud=!focusHud;PilotControls.SaveFocus(focusHud);}
+            if(AdminProfileSync.InputFocused && (Input.GetKeyDown(KeyCode.Escape)||PilotControls.Tap(4)))
             {if(state==State.Playing)state=State.Paused;else if(state==State.Paused){BattleSoundSettings.Save();state=State.Playing;}}
             Time.timeScale=Running || networkActive?1:0;
             if(Running)damageFlash=Mathf.MoveTowards(damageFlash,0,Time.deltaTime*.8f);
-            if(!watching)UpdateDeveloper();
+            MeasureFrames();if(!watching)UpdateDeveloper();
             if(networkActive)UpdateNetwork();
             if(Running && !networkActive)
             {
@@ -132,7 +137,12 @@ namespace TankiIntegration
             if(snap){focusVelocity=Vector3.zero;cameraBoomVelocity=0;}
             viewYaw=snap?playerTank.transform.eulerAngles.y:Mathf.LerpAngle(viewYaw,playerTank.transform.eulerAngles.y,1-Mathf.Exp(-6*Time.deltaTime));
             Vector3 focus=playerTank.transform.position+Vector3.up*2;
-            if(Running && !PointerOverUI)viewDistance=Mathf.Clamp(viewDistance-Input.mouseScrollDelta.y*.7f,8,18);
+            if(Running && AdminProfileSync.InputFocused && !PointerOverUI)
+            {
+                float zoom=(Input.GetKey(KeyCode.Equals)||Input.GetKey(KeyCode.KeypadPlus)?1:0)
+                          -(Input.GetKey(KeyCode.Minus)||Input.GetKey(KeyCode.KeypadMinus)?1:0);
+                viewDistance=Input.GetKeyDown(KeyCode.Home)?12.5f:Mathf.Clamp(viewDistance-Input.mouseScrollDelta.y*.7f-zoom*7f*Time.unscaledDeltaTime,8,18);
+            }
             smoothFocus=snap?focus:Vector3.SmoothDamp(smoothFocus,focus,ref focusVelocity,.12f);
             Quaternion heading=Quaternion.Euler(0,viewYaw,0);
             Vector3 desired=smoothFocus+heading*new Vector3(0,viewDistance*.54f,-viewDistance);
@@ -165,7 +175,7 @@ namespace TankiIntegration
         }
         public Vector3 MouseAim()
         {
-            Ray ray=cameraRig.ScreenPointToRay(Input.mousePosition);
+            Ray ray=cameraRig.ScreenPointToRay(PilotControls.Aim);
             foreach(var hit in Physics.RaycastAll(ray,350,(1<<WorldLayer)|(1<<TankLayer)).OrderBy(h=>h.distance))
             {
                 var tank=hit.collider.GetComponent<BattleTank>();
@@ -274,7 +284,7 @@ namespace TankiIntegration
         void OnApplicationFocus(bool focus){if(!focus && Running)state=State.Paused;}
         void OnDestroy()
         {
-            ReleaseClimate();ReleaseAtmosphere();
+            ResetPilotGraphics();ReleaseClimate();ReleaseAtmosphere();
             DestroySupplies();
             BattleSoundSettings.Save();
             if(networkActive)ArenaClose();
@@ -310,9 +320,9 @@ namespace TankiIntegration
         void Styles()
         {
             if(textStyle!=null)return;
-            textStyle=new GUIStyle(GUI.skin.label){font=interfaceFont,fontSize=22,normal={textColor=new Color(.9f,.95f,1)}};
-            titleStyle=new GUIStyle(textStyle){fontSize=36,fontStyle=FontStyle.Bold};smallStyle=new GUIStyle(textStyle){fontSize=17};
-            buttonStyle=new GUIStyle(GUI.skin.button){font=interfaceFont,fontSize=22,fontStyle=FontStyle.Bold};
+            textStyle=new GUIStyle(GUI.skin.label){font=interfaceFont,fontSize=Mathf.RoundToInt(22*PilotControls.TextScale),normal={textColor=new Color(.9f,.95f,1)}};
+            titleStyle=new GUIStyle(textStyle){fontSize=36,fontStyle=FontStyle.Bold};smallStyle=new GUIStyle(textStyle){fontSize=Mathf.RoundToInt(17*PilotControls.TextScale)};
+            buttonStyle=new GUIStyle(GUI.skin.button){font=interfaceFont,fontSize=Mathf.RoundToInt(22*PilotControls.TextScale),fontStyle=FontStyle.Bold};
             choiceStyle=new GUIStyle(buttonStyle){fontSize=16};
         }
         void Paint(Rect r,Color color){GUI.color=color;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;}
@@ -323,37 +333,51 @@ namespace TankiIntegration
             if(!playerTank || !cameraRig)return;Styles();
             GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(Screen.width/1600f,Screen.height/900f,1));
             var ink=new Color(.025f,.045f,.06f,.88f);var cyan=new Color(.25f,.8f,1);var gold=new Color(1,.75f,.27f);
-            if(damageFlash>0 && Running)
+            if(damageFlash>0 && Running && PilotControls.Flash>0)
             {
-                Color hurt=new Color(1,.08f,.02f,damageFlash);
+                Color hurt=new Color(1,.08f,.02f,damageFlash*PilotControls.Flash);
                 Paint(new Rect(0,0,1600,12),hurt);Paint(new Rect(0,888,1600,12),hurt);
                 Paint(new Rect(0,12,12,876),hurt);Paint(new Rect(1588,12,12,876),hurt);
             }
-            Paint(new Rect(24,22,470,89),ink);Text(MapName+"  /  ОПЕРАЦИЯ",42,32,440,32);Text(watching?"Наблюдение за другом":controlPoints.Count>0&&teamBattle?WardenText("Удерживайте точки до 100 очков","Hold points to reach 100"):Objective,42,71,430,30,smallStyle);
+            if(focusHud && Running && !watching)Text(WardenText("F2   Вернуть интерфейс","F2   Restore HUD"),42,32,400,32,smallStyle);
+            else
+            {
+                Paint(new Rect(24,22,470,89),ink);Text(MapName+"  /  ОПЕРАЦИЯ",42,32,440,32);Text(watching?"Наблюдение за другом":controlPoints.Count>0&&teamBattle?WardenText("Удерживайте точки до 100 очков","Hold points to reach 100"):Objective,42,71,430,30,smallStyle);
+            }
             if(nextWave>0)Text("Подкрепление через "+Mathf.CeilToInt(nextWave-Time.time)+" с",42,124,450,35);
             if(Mission==2)Text("До базы: "+Mathf.RoundToInt(Vector3.Distance(playerTank.transform.position,spawnPoints[0]))+" м",42,159,450,35,smallStyle);
             Paint(new Rect(710,22,180,60),ink);Text(Mission==4?"∞":((int)remaining/60).ToString("00")+":"+((int)remaining%60).ToString("00"),751,33,140,45,titleStyle);
-            if(Button("ПАУЗА",1430,24,145) && Running)state=State.Paused;
+            if(GUI.Button(PauseArea,GameLanguage.Tr("ПАУЗА"),buttonStyle) && Running)state=State.Paused;
             Paint(new Rect(24,760,405,118),ink);Text("БРОНЯ  "+Mathf.CeilToInt(playerTank.health)+" / "+(int)playerTank.maxHealth,42,775,380,30,smallStyle);
             Paint(new Rect(42,810,365,12),new Color(.2f,.2f,.2f));Paint(new Rect(42,810,365*playerTank.health/playerTank.maxHealth,12),gold);
             Text("ЩИТ  "+Mathf.CeilToInt(playerTank.shield),42,831,160,30,smallStyle);
             Paint(new Rect(205,842,202,8),new Color(.2f,.2f,.2f));Paint(new Rect(205,842,202*playerTank.shield/Mathf.Max(1,playerTank.maxShield),8),cyan);
             Paint(new Rect(1245,785,330,93),ink);Text(playerTank.weaponName.ToUpperInvariant(),1264,796,300,35);
-            float reload=Mathf.Clamp01(1-(playerTank.nextShot-Time.time)/playerTank.Reload);Paint(new Rect(1264,846,285,8),new Color(.2f,.2f,.2f));Paint(new Rect(1264,846,285*reload,8),cyan);
+            float reload=networkActive?networkReloadProgress:Mathf.Clamp01(1-(playerTank.nextShot-Time.time)/playerTank.Reload);Paint(new Rect(1264,846,285,8),new Color(.2f,.2f,.2f));Paint(new Rect(1264,846,285*reload,8),cyan);
             if(playerTank.ChargeProgress>0)Text("ЗАРЯД "+Mathf.RoundToInt(playerTank.ChargeProgress*100)+"%",1264,821,280,25,smallStyle);
             if(!watching)Paint(new Rect(440,760,790,118),ink);
-            if(!watching)Text("↑ ↓ — движение   ← → — поворот   Мышь — прицел   Пробел / ЛКМ — огонь",447,851,785,30,smallStyle);
+            if(!watching&&!focusHud)Text(PilotControls.Key(0)+"/"+PilotControls.Key(1)+WardenText(" ход   "," drive   ")+PilotControls.Key(2)+"/"+PilotControls.Key(3)+WardenText(" поворот   "," turn   ")+PilotControls.Key(4)+WardenText(" огонь    "," fire    ")+PilotControls.Key(9)+WardenText(" меню"," menu"),447,851,785,30,smallStyle);
             // Small tactical radar: relative enemy positions, no hidden labels behind walls.
             Paint(new Rect(1374,99,200,200),ink);Text("РАДАР",1385,105,170,25,smallStyle);
             Paint(new Rect(1471,194,6,6),cyan);
+            Paint(new Rect(1473,179,2,15),cyan);
+            float bearing=Mathf.DeltaAngle(playerTank.transform.eulerAngles.y,playerTank.turret.eulerAngles.y)*Mathf.Deg2Rad;
+            for(int sign=-1;sign<=1;sign+=2)for(int i=9;i<=65;i+=5){
+                float angle=bearing+sign*.21f;
+                Paint(new Rect(1473+Mathf.Sin(angle)*i,196-Mathf.Cos(angle)*i,2,2),gold);
+            }
             foreach(var bot in bots.Where(b=>!b.dead))
             {
                 Vector3 delta=Quaternion.Euler(0,-playerTank.transform.eulerAngles.y,0)*(bot.transform.position-playerTank.transform.position);
                 Vector2 d=Vector2.ClampMagnitude(new Vector2(delta.x,-delta.z)*1.1f,77);
-                Color teamColor=(networkActive&&!networkSolo?teamBattle&&bot.team==playerTank.team:bot.team==0)?cyan:new Color(1,.37f,.2f);
+                bool friendly=networkActive&&!networkSolo?teamBattle&&bot.team==playerTank.team:bot.team==0;
+                Color teamColor=friendly?cyan:new Color(1,.37f,.2f);
+                if(friendly){
+                    Paint(new Rect(1468+d.x,196+d.y,12,2),cyan);Paint(new Rect(1473+d.x,191+d.y,2,12),cyan);
+                }
                 Paint(new Rect(1471+d.x,194+d.y,6,6),teamColor);
                 var screen=cameraRig.WorldToScreenPoint(bot.Target+Vector3.up*1.5f);
-                if(screen.z>0 && (CanSee(playerTank,bot)||playerTank.module&&playerTank.module.ActiveFor(9)>0))
+                if(!focusHud && screen.z>0 && (CanSee(playerTank,bot)||playerTank.module&&playerTank.module.ActiveFor(9)>0))
                 {float x=screen.x/Screen.width*1600,y=(1-screen.y/Screen.height)*900;Paint(new Rect(x-36,y,72,6),ink);Paint(new Rect(x-36,y,72*bot.health/bot.maxHealth,6),teamColor);}
             }
             TrainingHUD();
@@ -366,11 +390,38 @@ namespace TankiIntegration
                 if(playerTank.module)
                 {
                     var module=playerTank.module;
-                    string status=module.Active>0?" · "+module.Active.ToString("0.0")+" с":module.Cooldown>0?" · "+Mathf.CeilToInt(module.Cooldown)+" с":" · ГОТОВ";
-                    for(int slot=0;slot<4;slot++){int id=module.Slot(slot);string cd=module.Remaining(id)>0?Mathf.CeilToInt(module.Remaining(id))+" с":" · ГОТОВ";Text((slot+1)+"  "+BattleModule.Names[id]+"  "+cd,450+(slot%2)*390,773+(slot/2)*34,390,32,smallStyle);}
+                    for(int slot=0;slot<4;slot++)
+                    {
+                        int id=module.Slot(slot);
+                        float active=module.ActiveFor(id), cooldown=module.Remaining(id);
+                        string status=active>0?WardenText("Действует ","Active ")+active.ToString("0.0"):
+                            cooldown>0?Mathf.CeilToInt(cooldown)+WardenText(" с"," s"):WardenText("ГОТОВ","READY");
+                        Text(PilotControls.Key(slot+5)+"  "+GameLanguage.Tr(BattleModule.Names[id])+"  "+status,
+                            450+(slot%2)*390,773+(slot/2)*34,390,32,smallStyle);
+                    }
                 }
-                float x=Input.mousePosition.x/Screen.width*1600,y=(1-Input.mousePosition.y/Screen.height)*900;
-                var color=Time.time<flashUntil?gold:Color.white;Paint(new Rect(x-12,y-1,8,2),color);Paint(new Rect(x+4,y-1,8,2),color);Paint(new Rect(x-1,y-12,2,8),color);Paint(new Rect(x-1,y+4,2,8),color);
+                if(!PointerOverUI && !playerTank.dead && AdminProfileSync.InputFocused)
+                {
+                    bool blocked=networkActive?barrelCovered:Physics.Linecast(playerTank.turret.position,playerTank.Muzzle,1<<WorldLayer);
+                    if(blocked)Text(WardenText("Ствол за укрытием","Barrel blocked"),670,689,360,35,smallStyle);
+                    var pointer=HudPointer;
+                    float x=pointer.x,y=pointer.y,gap=5+5*(1-reload);
+                    var color=blocked?Color.red:Time.time<flashUntil?gold:Color.white;
+                    // The dark rim keeps the sight readable over sky and snow.
+                    for(int rim=1;rim>=0;rim--)
+                    {
+                        var tint=rim==1?ink:color;
+                        float w=2+2*rim,len=9+2*rim;
+                        Paint(new Rect(x-gap-9-rim,y-1-rim,len,w),tint);
+                        Paint(new Rect(x+gap-rim,y-1-rim,len,w),tint);
+                        Paint(new Rect(x-1-rim,y-gap-9-rim,w,len),tint);
+                        Paint(new Rect(x-1-rim,y+gap-rim,w,len),tint);
+                    }
+                    if(reload<1){
+                        Paint(new Rect(x-17,y+22,34,5),ink);
+                        Paint(new Rect(x-16,y+23,32*reload,3),cyan);
+                    }
+                }
                 return;
             }
             Paint(new Rect(0,0,1600,900),new Color(0,.015f,.03f,.62f));Paint(new Rect(420,225,760,450),ink);

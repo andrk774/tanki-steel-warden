@@ -84,3 +84,70 @@ test('rank thresholds and maximum stay independent of league',()=>{
  assert.equal(rank(100).level,2);assert.equal(rank(100).next,225);
  assert.equal(rank(225).level,3);assert.equal(rank(1e6).level,20);assert.equal(rank(1e6).next,0);
 });
+
+test('opposing teams reaching the point cap together draw and both captures are logged',()=>{
+ const {room,players,run}=setup();
+ for(const [i,player] of [[0,players[0]],[1,players[2]]]){
+  Object.assign(player,room.points[i].p);
+  room.points[i].control=i===0?.999:-.999;
+ }
+ room.scores=[99.99,99.99];run(1);points.finalize(room);
+ assert.equal(room.finished,true);assert.equal(room.draw,true);
+ assert.deepEqual(room.captureLog.map(e=>e.owner),[0,1]);
+ assert.equal(require('../network/rewards.cjs').wonMatch(room,players[0],players),false);
+});
+
+test('railgun charge is canceled on EMP or death, and the muzzle reports cover',()=>{
+ const {room,players,sim,map}=setup();
+ const [a,,b]=players;Object.assign(a,{gun:'Railgun',fire:true,charge:.3,charging:true,empUntil:2});
+ sim.tick(room,.05,0);assert.equal(a.charge,0);assert.equal(a.charging,false);
+ Object.assign(a,{charge:.25,charging:true,shield:0,hp:10});
+ sim.damage(room,a,b,100,{x:0,y:0,z:1});assert.equal(a.hp,0);assert.equal(a.charge,0);
+ map.cast=()=>({distance:0});assert(sim.packet(room,b).obstructed);
+});
+
+test('railgun impact on a ramp stays finite and is weaker on heavy hulls',()=>{
+ const nav=[-80,-8,-80,80,-8,-80,80,8,80,-80,-8,-80,80,8,80,-80,8,80];
+ function impact(hull){
+  const data={nav,spawns:[{x:0,y:0,z:0}]},sim=createSimulation(data,geometry(data),rules);
+  const room={started:true,players:new Map(),elapsed:0,shots:[],projectiles:[]};
+  const p={id:'target',hull,gun:'Smoky',lastInput:0};
+  assert(sim.spawn(p,room));room.players.set(p.id,p);
+  sim.damage(room,p,{id:'gunner',gun:'Railgun'},2,{x:0,y:.15,z:1});sim.tick(room,.05,0);
+  assert(Number.isFinite(p.y)&&p.z>0);assert(Math.abs(p.y-.1*p.z)<.001);return p.z;
+ }
+ assert(impact('Wasp')>impact('Titan'));
+});
+
+test('moving hulls separate without penetrating and displace a light tank farther',()=>{
+ for(const speed of [0,3,7]){
+  const {room,players,sim}=setup();room.players.clear();
+  const [a,b]=players;
+  Object.assign(a,{x:-1,z:0,mass:1,speed});Object.assign(b,{x:1,z:0,mass:2.2,speed:-speed});
+  room.players.set(a.id,a);room.players.set(b.id,b);
+  for(let i=0;i<40;i++)sim.tick(room,.05,i*50);
+  assert(-1-a.x>b.x-1);assert(b.x-a.x>2.4);
+ }
+});
+
+test('neutral capture decays only after six consecutive empty seconds, owned sites stay intact',()=>{
+ const {room,players:[a,b,enemy],run}=setup(),mid=room.points[1];
+ Object.assign(a,mid.p);run(80);a.x=80;
+ run(120);assert(Math.abs(mid.control-.5)<1e-6);
+ run(60);assert(Math.abs(mid.control-.25)<1e-6);
+ Object.assign(b,mid.p);Object.assign(enemy,mid.p);run(160);
+ assert.equal(mid.vacant,0);assert(Math.abs(mid.control-.25)<1e-6);
+ b.x=enemy.x=80;run(181);assert.equal(mid.control,0);
+ Object.assign(a,mid.p);run(160);a.x=80;run(400);
+ assert.equal(mid.owner,0);assert.equal(mid.control,1);assert.equal(a.captures,1);
+});
+
+test('capture layouts stay distinct on a shared mesh and preserve marker order',()=>{
+ const {room,sim}=setup();
+ for(const [map,expected] of Object.entries({
+  SandboxBattle:[[-24,10],[0,0],[30,-8]],FoundryBattle:[[-30,12],[0,0],[30,12]],QuarryBattle:[[-24,-18],[0,0],[24,14]]
+ })){
+  room.map=map;points.install(room,{spawns:[]},sim);
+  assert.deepEqual(room.points.map(({p})=>[p.x,p.z]),expected);
+ }
+});

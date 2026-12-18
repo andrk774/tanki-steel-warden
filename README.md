@@ -8,6 +8,8 @@
 
 ![Ангар Steel Warden с танком № 026 в расцветке Boreal и Cyber](docs/screenshots/garage.png)
 
+**[Проверка игры и синхронизации](docs/REVIEW.ru.md)** · [100 улучшений](docs/IMPROVEMENTS.ru.md) · [Сборка и откат 0.3.0](docs/RELEASE_03.ru.md) · [Карты и захват](docs/TACTICS.ru.md)
+
 ## Скриншоты игры
 
 Снимки сделаны 15 и 17 декабря 2026 года в Chrome на локальной WebGL-сборке.

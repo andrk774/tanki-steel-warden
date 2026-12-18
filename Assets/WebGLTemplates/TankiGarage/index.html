@@ -27,4 +27,4 @@ const compactDevice=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(naviga
 const config={dataUrl:'Build/{{{ DATA_FILENAME }}}',frameworkUrl:'Build/{{{ FRAMEWORK_FILENAME }}}',codeUrl:'Build/{{{ CODE_FILENAME }}}',streamingAssetsUrl:'StreamingAssets',companyName:{{{ JSON.stringify(COMPANY_NAME) }}},productName:{{{ JSON.stringify(PRODUCT_NAME) }}},productVersion:{{{ JSON.stringify(PRODUCT_VERSION) }}},devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5)};
 if(compactDevice)config.devicePixelRatio=1;
 const loader=document.createElement('script');loader.src='Build/{{{ LOADER_FILENAME }}}';
-</script><script src="startup.js?v=2"></script><script src="landing.js"></script></body></html>
+</script><link rel="stylesheet" href="pilot.css"><script src="pilot.js"></script><script src="startup.js?v=2"></script><script src="landing.js"></script></body></html>

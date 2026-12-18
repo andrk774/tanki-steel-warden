@@ -22,7 +22,9 @@ namespace TankiIntegration
             if(!tank||!dust)return;
             if(tank.battle.EffectsPaused){if(dust.isPlaying)dust.Pause();return;}if(dust.isPaused)dust.Play();
             if(tank.dead||!tank.battle.Running||BrowserGraphics.Level==0||Time.time<next||Mathf.Abs(tank.chassis.ForwardSpeed)<1)return;
-            next=Time.time+.1f;
+            float distance=(tank.battle.playerTank.transform.position-transform.position).sqrMagnitude;
+            if(distance>75*75)return;
+            next=Time.time+(PilotControls.Busy||distance>35*35?.35f:.1f);
             foreach(float side in new[]{-1f,1f})dust.Emit(new ParticleSystem.EmitParams{position=transform.TransformPoint(new Vector3(side*1.25f,.2f,-1.7f)),velocity=Vector3.up*.3f-transform.forward*.25f},1);
         }
         void OnDestroy(){if(material)Destroy(material);if(texture)Destroy(texture);}

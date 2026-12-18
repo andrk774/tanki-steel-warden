@@ -11,7 +11,7 @@ namespace TankiIntegration
 
     public sealed partial class SandboxBattle
     {
-        int trainingStep;
+        int trainingStep,coverStage;
         bool trainingRecorded;
         Vector3 trainingPosition;
         float trainingAim;
@@ -48,7 +48,20 @@ namespace TankiIntegration
             if(Mission!=7||!Running||networkFinished)return;
             string[] ru={"ДВИЖЕНИЕ · Проедь 8 метров: W / S или ↑ / ↓.","ПРИЦЕЛ · Поверни башню мышью минимум на 45°.","ВЫСТРЕЛ · Нажми Пробел или левую кнопку мыши.","МОДУЛЬ · Нажми 1–4: используй любой готовый модуль."};
             string[] en={"MOVE · Drive 8 metres: W / S or arrow keys.","AIM · Turn the turret at least 45° using the mouse.","FIRE · Press Space or the left mouse button.","MODULE · Press 1–4 to activate any ready module."};
+            ru[0]="ДВИЖЕНИЕ · 8 метров · "+PilotControls.Key(0)+" / "+PilotControls.Key(1);
+            en[0]="MOVE · 8 metres · "+PilotControls.Key(0)+" / "+PilotControls.Key(1);
+            ru[2]="ВЫСТРЕЛ · "+PilotControls.Key(4)+" / ЛКМ";en[2]="FIRE · "+PilotControls.Key(4)+" / LMB";
+            string moduleKeys=PilotControls.Key(5)+" / "+PilotControls.Key(6)+" / "+PilotControls.Key(7)+" / "+PilotControls.Key(8);
+            ru[3]="МОДУЛЬ · "+moduleKeys;en[3]="MODULE · "+moduleKeys;
             Paint(new Rect(435,155,820,120),new Color(.025f,.045f,.06f,.94f));
+            if(trainingDrill&&trainingStep==4){
+                Text(WardenText("СМЕНА УКРЫТИЯ","CHANGE COVER"),460,172,770,32);
+                string hint=coverStage==0?WardenText("Подъедь к стене ближе чем на 5 м.","Move within 5 m of a wall."):
+                    coverStage==1?WardenText("Отъедь от исходной позиции на 3 м и выстрели.","Move 3 m from your starting point and fire."):
+                    WardenText("Смени позицию на 8 м.","Move 8 m from your firing position.");
+                Text(hint,460,218,770,45,smallStyle);
+                return;
+            }
             Text(WardenText("ОБУЧЕНИЕ · ШАГ ","TRAINING · STEP ")+Mathf.Min(trainingStep+1,4)+" / 4",460,172,770,32);
             Text((GameLanguage.Current=="en"?en:ru)[Mathf.Clamp(trainingStep,0,3)],460,218,770,45,smallStyle);
         }

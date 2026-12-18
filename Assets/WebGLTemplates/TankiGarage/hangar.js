@@ -34,6 +34,8 @@
  '<div class="orbit">'+icon('orbit')+'<span></span></div>'+
  '<footer><div class="locale"></div><div class="social"></div>'+action('help')+'<span class="version"></span><div class="signout"></div></footer>';
  document.body.append(hu);
+ const pilot=document.createElement('button');pilot.type='button';pilot.className='pilot-open';pilot.textContent='⚙+';
+ pilot.onclick=window.wardenPilot.open;hu.querySelector('.wallet').prepend(pilot);
  const get=s=>hu.querySelector(s);
  const panel={'.auth-language':'.locale','.friends-launcher':'.social','.chat-launcher':'.social','.support-launcher':'.social','.sw-launch':'.party-anchor','.auth-account':'.signout'};
  const dock=()=>{for(const [selector,slot] of Object.entries(panel)){
@@ -100,6 +102,7 @@
  let updateFinishes=null,draft=null,view=false,preview=false,edited='body',editTimer;
  function labels(){
   get('[data-action=training]').textContent=t('Обучение','Training');
+  pilot.title=t('Пульт пилота','Pilot console');pilot.setAttribute('aria-label',pilot.title);
   get('[data-action=rooms]').textContent=t('Комнаты','Rooms');
   styleBtn.textContent=t('Мастерская','Workshop');
   viewBtn.textContent=t('Осмотр','Inspect');

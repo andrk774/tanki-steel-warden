@@ -61,7 +61,11 @@ namespace TankiIntegration
             if(!tank)return;
             if(tank.networked){ring.enabled=Active>0;return;}
             if(!tank.battle.Running){float dt=Time.deltaTime;readyAt+=dt;until+=dt;for(int i=0;i<17;i++){timers[i]+=dt;ends[i]+=dt;}return;}
-            if(tank.battle.Running){for(int i=0;i<4;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i)))ActivateSlot(i);if(Input.GetKeyDown(KeyCode.F))ActivateSlot(0);}
+            if(tank.player && !tank.dead && AdminProfileSync.InputFocused)
+            {
+                for(int i=0;i<4;i++)
+                    if(PilotControls.Tap(i))ActivateSlot(i);
+            }
             if(ActiveFor(11)>0&&tank.battle.Running)foreach(var ally in tank.battle.bots)if(!ally.dead&&ally.team==tank.team&&Vector3.Distance(ally.transform.position,transform.position)<12)ally.fieldUntil=Time.time+.2f;
             if(ActiveFor(11)>0)tank.fieldUntil=Time.time+.2f;
             if(tank.dead){until=0;System.Array.Clear(ends,0,17);}

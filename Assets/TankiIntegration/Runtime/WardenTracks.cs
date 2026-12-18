@@ -24,8 +24,10 @@ namespace TankiIntegration
    if(Mathf.Abs(distance)<.000001f&&Mathf.Abs(pendingDistance)<.000001f)return;
    travel=Mathf.Repeat(travel+distance,Perimeter);pendingDistance+=distance;
    // Keep physical travel exact; only reduce cosmetic work on the low preset.
-   if(Application.isPlaying&&BrowserGraphics.Level==0&&Time.time<nextPoseAt)return;
-   nextPoseAt=Time.time+.05f;distance=pendingDistance;pendingDistance=0;Pose();
+   if(Application.isPlaying&&Time.time<nextPoseAt)return;
+   var camera=Camera.main;
+   float distanceSquared=camera?(camera.transform.position-transform.position).sqrMagnitude:0;
+   nextPoseAt=Time.time+(distanceSquared>65*65?.2f:distanceSquared>35*35||BrowserGraphics.Level==0?.05f:0);distance=pendingDistance;pendingDistance=0;Pose();
    if(wheels!=null)foreach(var wheel in wheels)if(wheel)wheel.Rotate(Vector3.up,-distance/.335f*Mathf.Rad2Deg,Space.Self);
   }
   public void Pose()
