@@ -11,13 +11,13 @@ namespace TankiIntegration
   Quaternion alignment;
   bool mounted;
   Camera view;
-  public void SetSuspension(float pitch,float roll,float blend)
+  public void SetSuspension(float pitch,float roll,float blend,float lift=0,float tilt=0)
   {
    if(!mounted){rest=transform.localPosition;alignment=transform.localRotation;mounted=true;}
    // Let the chassis pitch under load without pushing its front shoes through the road.
    var correction=Quaternion.Inverse(Quaternion.Euler(pitch,0,roll));
-   transform.localRotation=Quaternion.Slerp(transform.localRotation,correction*alignment,blend);
-   transform.localPosition=Vector3.Lerp(transform.localPosition,correction*rest,blend);
+   transform.localRotation=Quaternion.Slerp(transform.localRotation,correction*Quaternion.Euler(tilt,0,0)*alignment,blend);
+   transform.localPosition=Vector3.Lerp(transform.localPosition,correction*(rest+Vector3.up*(lift/Mathf.Max(.001f,transform.parent.lossyScale.y))),blend);
   }
   public float Perimeter=>4*halfLength+2*Mathf.PI*radius;
   public void Move(float distance)

@@ -102,7 +102,11 @@ const unityFixture=`window.createUnityInstance=async()=>{
   assert.equal(await host.locator('.bind').first().innerText(),'I');
   await host.getByRole('button',{name:'Сброс клавиш'}).click();
   await host.getByRole('button',{name:'Техника',exact:true}).click();
-  await host.locator('.pilot-panel').getByText('Wasp',{exact:true}).waitFor();
+  const hullA=host.getByLabel('Корпус A',{exact:true});
+  await hullA.waitFor();
+  assert.equal(await hullA.inputValue(),'Wasp');
+  await host.locator('.pilot-all summary').first().click();
+  await host.locator('.pilot-all table').getByText('Wasp',{exact:true}).waitFor();
   await host.getByRole('button',{name:'Графика',exact:true}).click();
   await host.locator('.comparison canvas').waitFor();
   if(process.env.SW_SCREENSHOT_DIR){fs.mkdirSync(process.env.SW_SCREENSHOT_DIR,{recursive:true});await host.screenshot({path:path.join(process.env.SW_SCREENSHOT_DIR,'pilot.png')});}

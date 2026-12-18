@@ -164,3 +164,47 @@ test('projectile impact carries the final segment for oriented surface effects',
  assert.deepEqual(impact.a,position);
  assert.deepEqual(impact.b,{x:0,y:1,z:.5});
 });
+
+test('Twins fires alternate barrels, independently of visibility checks and packet count',()=>{
+ const {room,sim,players:[pilot]}=setup();
+ Object.assign(pilot,{gun:'Twins',x:0,z:0,fire:true});
+ const launches=[];
+ for(let i=0;i<4;i++){
+  pilot.cooldown=0;
+  sim.tick(room,.05,0);
+  const packet=sim.packet(room,pilot);
+  const launch=packet.shots.find(s=>s.id===pilot.id&&s.launch);
+  assert.ok(launch);
+  launches.push(launch);
+  if(i%2===0)sim.packet(room,pilot);
+  room.shots.length=0;
+ }
+ assert.deepEqual(launches.map(s=>s.side),[-1,1,-1,1]);
+ assert.ok(Math.abs(launches[1].a.x-launches[0].a.x-.44)<1e-5);
+});
+
+test('respawn reports remaining protection and rejects damage and shove until expiry',()=>{
+ const {room,sim,players:[a,,enemy]}=setup();
+ a.hp=0;a.respawn=.01;
+ sim.tick(room,.05,0);
+ const remaining=()=>sim.packet(room,enemy).players.find(p=>p.id===a.id).protection;
+ assert(Math.abs(remaining()-2)<1e-8);
+ const hit=()=>sim.damage(room,a,enemy,5,{x:0,y:0,z:1});
+ const total=a.hp+a.shield;
+ room.elapsed+=1.75;
+ hit();assert(Math.abs(remaining()-.25)<1e-8);assert.equal(a.hp+a.shield,total);assert.equal(a.impact.z,0);
+ room.elapsed+=.25;
+ hit();assert.equal(remaining(),0);assert.equal(a.hp+a.shield,total-5);assert(a.impact.z>0);
+});
+
+test('heavy hull starts rotating more slowly and retains angular momentum longer',()=>{
+ const {room,sim,players:[light,heavy]}=setup();
+ Object.assign(light,{x:0,z:0,turn:1,mass:1});
+ Object.assign(heavy,{x:20,z:0,turn:1,mass:2.8});
+ sim.tick(room,.05,0);
+ assert(light.turnSpeed>heavy.turnSpeed && heavy.turnSpeed>0);
+ light.turn=heavy.turn=0;
+ light.turnSpeed=heavy.turnSpeed=45;
+ sim.tick(room,.05,0);
+ assert(heavy.turnSpeed>light.turnSpeed && light.turnSpeed>=0);
+});

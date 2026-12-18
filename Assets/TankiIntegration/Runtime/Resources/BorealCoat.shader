@@ -23,6 +23,7 @@ Shader "Steel Warden/Boreal Coat"
         sampler2D _Enamel, _Steel;
         float4x4 _ToPart;
         half _Layer, _Turret;
+        #include "../BattleFinish.cginc"
         fixed4 _PaintColor;
         struct Input { float3 part; float3 localPos; };
         void vert(inout appdata_full v, out Input o)
@@ -111,11 +112,13 @@ Shader "Steel Warden/Boreal Coat"
             half grime = (1-smoothstep(-.2,.6,p.y))*(1-_Turret)*saturate(.48+grit*.4);
             baseColor *= 1+grain*.24;
             baseColor = lerp(baseColor,baseColor*half3(.72,.65,.57),grime*.55);
-            o.Albedo = saturate(baseColor * _PaintColor.rgb);
+            half dust=saturate(grime*(.48+iron.g));
+            o.Albedo = saturate(lerp(baseColor * _PaintColor.rgb, half3(.12,.089,.065),dust));
             o.Metallic = lerp((_Series>3.5 && _Series<4.5) ? .057 : .22,.61,metal);
             o.Smoothness = saturate(.38 + iron.g * .61 - .22*scuff + .13*step(5.5,_Series));
-            o.Smoothness = saturate(o.Smoothness+.14*metal-.17*grime+grain*.35);
+            o.Smoothness = saturate(o.Smoothness+.10*metal-.24*grime+grain*.4-.085);
             o.Occlusion = 1-.18*grime;
+            BattleFinish(o);
             o.Alpha = 1;
         }
         ENDCG

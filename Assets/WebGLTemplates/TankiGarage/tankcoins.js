@@ -9,7 +9,7 @@ async function readServer(response){
  if(!content.includes('application/json'))throw Error(t(response.status===404||response.status===405?'Сервер ещё не обновлён. Перезапустите сервер игры и обновите страницу.':'Сервер вернул некорректный ответ. Повторите попытку.',response.status===404||response.status===405?'The server needs updating. Restart the game server and reload this page.':'Invalid server response. Please try again.'));
  try{return await response.json();}catch{throw Error(t('Ответ сервера повреждён. Повторите попытку.','Invalid server response. Please try again.'));}
 }
-const dialog=document.createElement('dialog');dialog.style.cssText='background:#10202c;color:#fff;border:1px solid #ac884b;border-radius:12px;padding:28px;max-width:460px;width:calc(100% - 80px);font:16px system-ui';
+const dialog=document.createElement('dialog');dialog.className='sw-store';dialog.style.cssText='background:#10202c;color:#fff;border:1px solid #ac884b;border-radius:12px;padding:28px;max-width:460px;width:calc(100% - 80px);font:16px system-ui';
  document.body.append(bar,dialog);
  const animationStyle=document.createElement('style');animationStyle.textContent=`
  .container-stage{position:relative;min-height:190px;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse,#264d65,transparent 70%);margin:16px 0;border-radius:10px;text-align:center}

@@ -17,7 +17,7 @@ namespace TankiIntegration
         public string hullName;public float spawnProtectionUntil;
         public float nextShot, lastHit,weaponDisabledUntil,slowUntil,fieldUntil;
         public Vector3 aimPoint, muzzleLocal;
-        float drive, turnSpeed,recoil,recoilVelocity;
+        float drive, turnSpeed;
         bool shotRequested;
         Vector3 impactVelocity;
         float chargeStarted=-1;
@@ -26,7 +26,7 @@ namespace TankiIntegration
         public float networkCharge;
         public float ChargeProgress=>networked?Mathf.Clamp01(networkCharge):chargeStarted<0?0:Mathf.Clamp01((Time.time-chargeStarted)/BattleRules.RailCharge);
         public string Tactic=>brain?brain.Tactic:"Player";
-        Vector3 mountPosition;
+        BarrelMotion gunMotion;
         BattleBrain brain;
         public int team;
         public BattleChassis chassis;
@@ -37,6 +37,7 @@ namespace TankiIntegration
         public Vector3 Muzzle => turret.TransformPoint(muzzleLocal);
         Transform displayTurret, displayTip;
         Vector3 displayMount;
+        BarrelStroke displayStroke;
         public Vector3 EffectMuzzle => displayTip ? displayTip.position : Muzzle;
         public Vector3 Target => transform.position + Vector3.up * 1.4f;
         public float Reload => BattleRules.Reload(weaponName)*(module&&!networked?module.ReloadMultiplier:1);
@@ -60,7 +61,6 @@ namespace TankiIntegration
             var mount=hull.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name=="mount" || t.name=="mount_point");
             turret=Instantiate(gunAsset,hull).transform;turret.position=mount?mount.position:hull.position+Vector3.up;
             turret.localRotation=Quaternion.identity;
-            mountPosition=turret.localPosition;
             var gunBounds=new Bounds();bool first=true;
             foreach(var mf in turret.GetComponentsInChildren<MeshFilter>())
                 foreach(var p in mf.sharedMesh.vertices)
@@ -76,9 +76,9 @@ namespace TankiIntegration
                 // Keep the equipped pivot, muzzle, scale and recoil for aim and hit tests.
                 // The cosmetic rig follows that pivot independently on the suspension.
                 var oldHull=hull;
+                var mountPosition=visual.InverseTransformPoint(turret.position);
                 turret=new GameObject("Weapon pivot").transform;
                 turret.SetParent(visual,false);
-                mountPosition=Vector3.Scale(oldHull.localScale,mountPosition);
                 turret.localPosition=mountPosition;
                 turret.localScale=Vector3.Scale(oldHull.localScale,gunAsset.transform.localScale);
                 oldHull.gameObject.SetActive(false);
@@ -99,6 +99,7 @@ namespace TankiIntegration
             var topPart=displayTurret?displayTurret:turret;
             var baseSkin=style.Resolve(false,skin);
             var topSkin=style.Resolve(true,skin);
+            if(!gunModel)gunMotion=new BarrelMotion(owner,topPart,gunName);
             RareCosmetics.Apply(hull,topPart,baseSkin);
             if(!bodyModel)BorealTrim.Fit(hull, hullName, false);
             if(!gunModel)BorealTrim.Fit(topPart, gunName, true);
@@ -149,7 +150,7 @@ namespace TankiIntegration
                 float grip=BattleMotion.Grip(chassis.GroundNormal);
                 drive=Mathf.MoveTowards(drive,target,dt*(braking?BattleRules.Braking:input==0?BattleRules.Coasting:BattleRules.Acceleration)*grip/Mathf.Sqrt(Mass));
                 float steerLimit=Mathf.Lerp(BattleRules.TurnSlow,BattleRules.TurnFast,Mathf.Abs(drive)/speed)/Mathf.Sqrt(Mass);
-                turnSpeed=Mathf.MoveTowards(turnSpeed,turn*steerLimit,dt*(turn==0?BattleRules.TurnBraking:BattleRules.TurnAcceleration)*grip);
+                turnSpeed=Mathf.MoveTowards(turnSpeed,turn*steerLimit,dt*(turn==0?BattleRules.TurnBraking:BattleRules.TurnAcceleration)*grip/Mathf.Sqrt(Mass));
                 transform.Rotate(0,turnSpeed*dt,0,Space.World);
                 Vector3 step=transform.forward*drive*dt;
                 if(NavMesh.Raycast(transform.position,transform.position+step,out var edge,NavMesh.AllAreas))
@@ -195,21 +196,51 @@ namespace TankiIntegration
             }
             chargeStarted=-1;
             nextShot=Time.time+Mathf.Max(.1f,Reload*(player?1:new[]{2.8f,2.2f,1.5f}[battle.Difficulty])-(ConceptSeries.WeaponBase(weaponName)=="Railgun"?BattleRules.RailCharge:0));
-            Kick();
-            Vector3 origin=Muzzle;
-            if(ConceptSeries.WeaponBase(weaponName)=="Twins")origin+=turret.right*((barrel++%2==0?-.22f:.22f));
+            int side=ConceptSeries.WeaponBase(weaponName)=="Twins"?(barrel++%2==0?-1:1):0;
+            Kick(side);
+            Vector3 origin=Muzzle+turret.right*(side*.22f);
             battle.Fire(this,(aimPoint-origin).normalized,player?Damage:Damage*new[]{.3f,.45f,.65f}[battle.Difficulty],origin);
         }
-        public void Kick()
+        internal Vector3 FlashOrigin(Vector3 origin)=>gunMotion!=null?gunMotion.FlashOrigin(origin):origin;
+        public void Kick(int side=0)
         {
             string gun=ConceptSeries.WeaponBase(weaponName);
             float impulse=gun=="Railgun"?.2f:gun=="Smoky"?.15f:gun=="Firebird"?.008f:.035f;
-            recoil=Mathf.Min(.28f,recoil+impulse);recoilVelocity=0;
+            if(displayTurret && gunMotion==null)displayStroke.Start(impulse);
+            gunMotion?.Kick(side);
             if(chassis&&turret)chassis.Recoil(turret.forward,impulse);
+        }
+        bool wreck;
+        float lastGlow;
+        LineRenderer guard;
+        static readonly int WreckId=Shader.PropertyToID("_Wreck"),ShieldId=Shader.PropertyToID("_SpawnShield");
+        void UpdateFinish()
+        {
+            float remaining=dead?0:Mathf.Max(0,spawnProtectionUntil-Time.time);
+            float glow=Mathf.Clamp01(remaining*.5f);
+            if(remaining>0)
+            {
+                if(!guard)guard=battle.GetComponent<BattleEffects>().CreateGuard(transform);
+                guard.enabled=true;
+                guard.transform.localPosition=Vector3.up*(.12f+2.6f*(1-glow));
+                guard.startColor=guard.endColor=new Color(.2f,.85f,1,Mathf.Clamp01(remaining*3));
+            }
+            else if(guard)guard.enabled=false;
+            if(wreck==dead && Mathf.Approximately(lastGlow,glow))return;
+            wreck=dead;lastGlow=glow;
+            foreach(var part in armor)
+            {
+                if(!part)continue;
+                part.GetPropertyBlock(properties);
+                properties.SetFloat(WreckId,dead?1:0);
+                properties.SetFloat(ShieldId,glow);
+                part.SetPropertyBlock(properties);
+            }
         }
         void LateUpdate()
         {
             if(!turret)return;
+            UpdateFinish();
             if(!networked && !dead && battle.Running)
             {
                 Vector3 aim=aimPoint-turret.position;
@@ -219,13 +250,14 @@ namespace TankiIntegration
                 if(shotRequested)FireRequested();else chargeStarted=-1;
             }
             shotRequested=false;
-            if(Time.deltaTime>0)recoil=Mathf.SmoothDamp(recoil,0,ref recoilVelocity,ConceptSeries.WeaponBase(weaponName)=="Railgun"?.18f:ConceptSeries.WeaponBase(weaponName)=="Smoky"?.14f:.09f,Mathf.Infinity,Time.deltaTime);
-            turret.localPosition=mountPosition-turret.parent.InverseTransformDirection(turret.forward)*recoil*PilotControls.Motion;
             if(displayTurret)
             {
                 displayTurret.rotation=turret.rotation;
-                displayTurret.localPosition=displayMount-displayTurret.localRotation*Vector3.forward*recoil*PilotControls.Motion;
+                if(dead)displayStroke=default;
+                float recoil=displayStroke.Step(Time.deltaTime,.14f)*PilotControls.Motion;
+                displayTurret.localPosition=displayMount-displayTurret.localRotation*Vector3.forward*recoil;
             }
+            gunMotion?.Update(Time.deltaTime,dead);
         }
         bool playerHitHull;
         public void TakeDamage(float damage,BattleTank source=null)
@@ -239,13 +271,12 @@ namespace TankiIntegration
             {
                 if(playerHitHull && source && !source.player)battle.assists++;
                 dead=true;agent.isStopped=true;agent.enabled=false;GetComponent<Collider>().enabled=false;
-                foreach(var r in armor){r.GetPropertyBlock(properties);properties.SetColor("_PaintColor",new Color(.12f,.12f,.12f));properties.SetFloat("_isSkin",0);r.SetPropertyBlock(properties);}
                 battle.TankDestroyed(this);
             }
         }
         public void Impact(Vector3 direction,float strength)
         {
-            if(networked || dead || module && module.Invincible)return;direction.y=0;
+            if(networked || dead || Time.time<spawnProtectionUntil || module && module.Invincible)return;direction.y=0;
             impactVelocity=Vector3.ClampMagnitude(impactVelocity+direction.normalized*(strength/Mass),3);
         }
     }

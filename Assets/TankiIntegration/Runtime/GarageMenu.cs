@@ -14,10 +14,10 @@ namespace TankiIntegration
     {
         public Font interfaceFont;
         static Font returnFont;
-        readonly Color ink = new Color(.045f, .09f, .12f, .96f);
+        readonly Color ink = new Color(.035f, .078f, .108f, .98f);
         readonly Color muted = new Color(.66f, .76f, .8f);
-        readonly Color cyan = new Color(.49f, .89f, .83f);
-        readonly Color gold = new Color(1f, .67f, .39f);
+        readonly Color cyan = new Color(.34f, .87f, .86f);
+        readonly Color gold = new Color(1f, .66f, .32f);
         readonly List<Object> owned = new List<Object>();
         GameInfoSaver info;
         Transform hangar, model;
@@ -248,7 +248,7 @@ namespace TankiIntegration
         }
         void PositionCamera()
         {
-            cam.transform.position=new Vector3(13.5f,10,19)*distance;
+            cam.transform.position=new Vector3(13.5f,8.1f,19)*distance;
             cameraAspect=cam.aspect;
             float widen=Mathf.Clamp(.99f/Mathf.Max(cameraAspect,.25f),1,2.65f);
             cam.fieldOfView=2*Mathf.Rad2Deg*Mathf.Atan(Mathf.Tan(20*Mathf.Deg2Rad)*widen);
@@ -385,6 +385,12 @@ namespace TankiIntegration
         {
             var image=Panel(parent,name,x,y,w,h,color);image.raycastTarget=true;var button=image.gameObject.AddComponent<Button>();button.targetGraphic=image;
             var colors=button.colors;colors.highlightedColor=new Color(1.2f,1.2f,1.2f);colors.pressedColor=new Color(.7f,.85f,1);colors.fadeDuration=.12f;colors.disabledColor=new Color(.55f,.62f,.65f,.7f);button.colors=colors;
+            if(color.a>.5f && w>=90 && h>=32)
+            {
+                var edge=color==gold?new Color(1,.9f,.61f):new Color(.41f,.76f,.83f,.45f);
+                Panel(image.transform,"Upper edge",6,0,w-12,2,edge);
+                if(color==gold)Panel(image.transform,"Lower edge",6,h-3,w-12,3,new Color(.58f,.25f,.05f,.65f));
+            }
             button.onClick.AddListener(action);var text=Label(image.transform,"Label",title,8,0,w-16,h,18,color==gold?ink:Color.white,FontStyle.Bold);text.alignment=TextAnchor.MiddleCenter;
             text.resizeTextForBestFit=true;text.resizeTextMinSize=12;text.resizeTextMaxSize=18;return button;
         }

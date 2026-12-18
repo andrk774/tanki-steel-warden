@@ -23,6 +23,7 @@ Shader "Steel Warden/Coachwork"
         #pragma surface surf Standard vertex:vert fullforwardshadows
         #pragma multi_compile_local __ ROAD_RIM TRACK_LINK
         sampler2D _Atlas, _Steel, _Enamel, _Skin;
+        #include "../BattleFinish.cginc"
         fixed4 _PaintColor;
         half _isSkin;
         struct Input { float3 local; float3 panel; };
@@ -43,7 +44,11 @@ Shader "Steel Warden/Coachwork"
                 half3 alloy = tex2D(_Atlas,uv).rgb;
                 half tyre = smoothstep(.424,.446,r);
                 c = lerp(alloy * 1.32, half3(.045,.053,.059),tyre);
-                metal = lerp(.41,.02,tyre);
+                // Dark recess inside the rim, exposed metal on the machined lip.
+                half band=smoothstep(.30,.32,r)*(1-smoothstep(.36,.38,r));
+                c *= 1-.52*band;
+                c += half3(.14,.13,.11)*smoothstep(.38,.395,r)*(1-smoothstep(.40,.416,r));
+                metal = lerp(.51,.02,tyre);
             #elif defined(TRACK_LINK)
                 // Each link rotates independently. Sample its own pad in local coordinates.
                 float2 uv = float2(.25,.25)+clamp(p.xz * float2(.46,.32),-.238,.238);
@@ -70,6 +75,13 @@ Shader "Steel Warden/Coachwork"
                     o.Emission = c*1.35*_PaintColor.rgb;
                 }
                 if (kind > 5.5) { c = plate * 1.12; metal = .33; }
+                if(kind<3.5)
+                {
+                    half grain=tex2D(_Steel,uv*4.7).g;
+                    half dust=(1-smoothstep(.12,1.25,p.y))*saturate(.20+grain*.66);
+                    c=lerp(c*(.84+grain*.58),half3(.105,.082,.06),dust);
+                    metal*=1-.55*dust;
+                }
                 if (kind > 7.5) c=insignia(i.panel.xy,kind);
                 else if (kind > 6.5)
                 {
@@ -79,7 +91,8 @@ Shader "Steel Warden/Coachwork"
             #endif
             o.Albedo = saturate(c * _PaintColor.rgb);
             o.Metallic = _Series>3.5 && _Series<4.5 && metal<.28 ? .065 : metal;
-            o.Smoothness = .25 + metal*.4 + .13*step(5.5,_Series);
+            o.Smoothness = .19 + metal*.37 + .13*step(5.5,_Series);
+            BattleFinish(o);
             o.Alpha = 1;
         }
         ENDCG

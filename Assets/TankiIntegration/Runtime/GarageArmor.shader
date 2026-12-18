@@ -19,6 +19,7 @@ Shader "Tanki/Garage Armor" {
   #pragma surface surf Standard fullforwardshadows
   #pragma target 3.0
   sampler2D _MainTex, _BumpMap, _PaintMask, _MetallicGlossMap, _OcclusionMap, _EmissionMap, _Skin;
+  #include "BattleFinish.cginc"
   fixed4 _PaintColor; half _Smoothness, _isSkin, _LightStrength;
   struct Input { float2 uv_MainTex; };
   void surf(Input IN, inout SurfaceOutputStandard o) {
@@ -43,6 +44,7 @@ Shader "Tanki/Garage Armor" {
    o.Smoothness = saturate(lerp(.32+metal.a*_Smoothness*.45+wear*.12,.28,coating)+grain);
    o.Occlusion = lerp(1,tex2D(_OcclusionMap,IN.uv_MainTex).g,.85);
    o.Emission = tex2D(_EmissionMap,IN.uv_MainTex).rgb*_LightStrength;
+   BattleFinish(o);
    o.Alpha = 1;
   }
   ENDCG

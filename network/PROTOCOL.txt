@@ -128,3 +128,12 @@ For Twins impactOnly events, a is the previous projectile position and b is the
 impact position. Renderers can use b-a to orient marks on terrain. Damage and
 the impact position are still computed by the server. Ignore zero-length
 segments received from older servers.
+
+For Twins and variants, shots[].side is -1 for the left barrel and 1 for the
+right, including shots intercepted by cover. Missing or zero means unspecified.
+Use this field only for presentation. The server owns projectile coordinates.
+
+players[].protection is the remaining spawn protection in seconds at the
+snapshot tick. Zero or omitted means no protection indicator. Damage and
+knockback immunity are decided on the server. Reset interpolation history on
+death, respawn and warp. Never extrapolate past the last received position.

@@ -6,7 +6,7 @@
  const canvas=()=>document.getElementById('unity-canvas');
  const defaults={keys:['KeyW','KeyS','KeyA','KeyD','Space','Digit1','Digit2','Digit3','Digit4','KeyP'],
   sensitivity:100,dead:18,scale:100,touch:matchMedia('(pointer:coarse)').matches,left:false,invert:false,
-  flash:100,motion:100,text:100,fps:60,focus:false,adaptive:false,shadows:1,range:180,low:false};
+  reverseTurn:false,precision:45,diagnostics:true,centerDot:false,flash:100,motion:100,text:100,fps:60,focus:false,adaptive:false,shadows:1,range:180,low:false};
  const labels=()=>[tr('Вперёд','Forward'),tr('Назад','Reverse'),tr('Влево','Left'),tr('Вправо','Right'),tr('Выстрел','Fire'),'1','2','3','4',tr('Меню','Menu')];
  const load=()=>{try{return JSON.parse(localStorage.getItem('warden.pilot.3'))||{};}catch{return {};}};
  const pref={...defaults,...load()};
@@ -87,10 +87,11 @@
   const x=axis(a[2]||0),y=axis(-(a[3]||0));
   if(x||y)Object.assign(touch,{aim:true,x,y});
   const precision=held.has('ShiftLeft')||held.has('ShiftRight')||pressed(6);
-  const speed=precision?.45:1;
-  return [speed*(down(0,'ArrowUp')-down(1,'ArrowDown')||touch.drive||axis(-(a[1]||0))),
-   speed*(down(3,'ArrowRight')-down(2,'ArrowLeft')||touch.turn||axis(a[0]||0)),
-   Number(held.has(pref.keys[4])||touch.fire||pressed(7)),clicks|(pref.focus?64:0),Number(touch.aim),touch.x,touch.y,
+  const speed=precision?Math.min(80,Math.max(20,Number(pref.precision)||45))/100:1;
+  const drive=speed*(down(0,'ArrowUp')-down(1,'ArrowDown')||touch.drive||axis(-(a[1]||0)));
+  const turn=speed*(down(3,'ArrowRight')-down(2,'ArrowLeft')||touch.turn||axis(a[0]||0));
+  return [drive,pref.reverseTurn&&drive<0&&turn?-turn:turn,
+   Number(held.has(pref.keys[4])||touch.fire||pressed(7)),clicks|(pref.focus?64:0)|(pref.centerDot?128:0),Number(touch.aim),touch.x,touch.y,
    pref.sensitivity/100,pref.invert?-1:1,pref.flash/100,pref.motion/100,pref.text/100,pref.fps,
    Number(pref.adaptive),pref.shadows,pref.range,Number(pref.low),jitter];
  }
@@ -108,10 +109,13 @@
   const group=el('span'),val=el('output');group.append(control,val);
   function update(){if(min!==undefined)val.textContent=' '+control.value;}
   control.setAttribute('aria-label',name);
-  control.oninput=()=>{pref[key]=min===undefined?control.checked:Number(control.value);update();save();};update();row(name,group);
+  control.oninput=()=>{pref[key]=min===undefined?control.checked:Number(control.value);update();save();
+   if(['shadows','range','fps','adaptive','low'].includes(key))
+    body.querySelectorAll('.pilot-presets button').forEach(b=>b.refreshPreset());
+   if(key==='diagnostics'&&!pref.diagnostics)net.hidden=true;};update();row(name,group);
  }
  function render(){
-  modal.scrollTop=0;
+  modal.scrollTop=0;modal.classList.toggle('pilot-equipment',tab===3);
   const gen=++revision;focusKey=-1;cancelAnimationFrame(frame);body.replaceChildren();notice.textContent='';
   title.textContent=tr('Пульт пилота','Pilot console');close.setAttribute('aria-label',tr('Закрыть','Close'));
   nav.replaceChildren();
@@ -127,6 +131,8 @@
   }else if(tab===1){
    setting('sensitivity',tr('Чувствительность, %','Sensitivity, %'),50,160,5);
    setting('invert',tr('Инверсия по вертикали','Invert vertical axis'));
+   setting('reverseTurn',tr('Инверсия поворота задним ходом','Reverse steering when backing up'));
+   setting('precision',tr('Точный ход · Shift / LT, %','Precision speed · Shift / LT, %'),20,80,5);
    setting('touch',tr('Сенсорные кнопки','Touch controls'));
    setting('left',tr('Для левшей','Left-handed layout'));
    setting('scale',tr('Размер кнопок, %','Button size, %'),70,140,5);
@@ -135,7 +141,22 @@
    function draw(){const p=gamepad();monitor.textContent=p?Array.from(p.axes).slice(0,4).map(v=>axis(v).toFixed(2)).join('  '):tr('Подключите геймпад и нажмите кнопку','Connect a gamepad and press a button');frame=requestAnimationFrame(draw);}
    draw();
   }else if(tab===2){
+   const presets=el('div',null,'pilot-presets');
+   for(const [label,shadows,range,fps,adaptive,low] of [
+    [tr('Экономия','Power saving'),0,140,30,true,true],
+    [tr('Баланс','Balanced'),1,220,60,true,false],
+    [tr('Детализация','Detail'),2,360,60,false,false]
+   ]){
+    const values={shadows,range,fps,adaptive,low};
+    const preset=btn(label,()=>{Object.assign(pref,values);save();render();});
+    preset.refreshPreset=()=>preset.setAttribute('aria-pressed',String(Object.entries(values).every(([k,v])=>pref[k]===v)));
+    preset.refreshPreset();
+    presets.append(preset);
+   }
+   body.append(presets);
    setting('focus',tr('Фокус в бою · F2','Battle focus · F2'));
+   setting('centerDot',tr('Точка в прицеле','Reticle dot'));
+   setting('diagnostics',tr('Частота кадров и задержка','Frame rate and latency'));
    setting('flash',tr('Вспышки, %','Flashes, %'),0,100,5);
    setting('motion',tr('Отдача, %','Recoil, %'),0,100,5);
    setting('text',tr('Текст HUD, %','HUD text, %'),90,120,5);
@@ -154,15 +175,100 @@
    body.append(compare);
   }else loadPage(gen);
  }
+ function comparison(title,list,stats,bays){
+  if(!list?.length)return;
+  const card=el('article',null,'pilot-card'),options=el('div',null,'pilot-pair');
+  const lines=el('div');lines.setAttribute('aria-live','polite');
+  const format=n=>Number(n.toFixed(2)).toLocaleString(document.documentElement.lang);
+  const previews=[],names=[];
+  const selectors=['A','B'].map((letter,i)=>{
+   const select=el('select');select.setAttribute('aria-label',title+' '+letter);
+   for(const item of list)select.add(new Option(item.name,item.name));
+   const alternative=list.findIndex(item=>item.name===(stats[0][0]==='hp'?'Titan':'Twins'));
+   select.selectedIndex=i&&alternative>0?alternative:Math.min(i,list.length-1);
+   select.onchange=draw;
+   const label=el('label'),img=el('img');img.alt='';img.draggable=false;
+   img.onerror=()=>img.hidden=true;
+   previews.push(img);
+   const name=el('span');names.push(name);
+   bays[i].querySelector('figcaption').append(name);
+   bays[i].append(img);
+   label.append(el('b',letter),select);options.append(label);
+   return select;
+  });
+  const swap=btn('⇄',()=>{
+   const [first,second]=selectors;
+   [first.selectedIndex,second.selectedIndex]=[second.selectedIndex,first.selectedIndex];
+   draw();
+  });
+  swap.className='pilot-swap';
+  swap.title=tr('Поменять местами','Swap sides');
+  swap.setAttribute('aria-label',title+' · '+swap.title);
+  options.append(swap);
+  function draw(){
+   const [a,b]=selectors.map(x=>list[x.selectedIndex]);
+   previews.forEach((img,i)=>{
+    const id=selectors[i].value.replaceAll(' ','-');
+    names[i].textContent=selectors[i].value;
+    img.hidden=false;img.src='media/parts/'+encodeURIComponent(id)+'.webp';
+   });
+   swap.disabled=a===b;
+   lines.replaceChildren();
+   for(const [key,label,direction] of stats){
+    if(!Number.isFinite(a[key])||!Number.isFinite(b[key]))continue;
+    const row=el('div',null,'pilot-stat'),diff=Number((b[key]-a[key]).toFixed(2));
+    const color=diff*direction>0?' better':diff*direction<0?' worse':'';
+    const max=Math.max(...list.map(item=>item[key]||0),.001);
+    const value=item=>{
+     const number=el('b',format(item[key]));
+     number.style.setProperty('--amount',item[key]/max*100+'%');
+     return number;
+    };
+    row.append(el('span',label),value(a),value(b),
+     el('strong',diff?(diff>0?'+':'')+format(diff):'=', 'pilot-delta'+color));
+    lines.append(row);
+   }
+  }
+  const header=el('div',null,'pilot-stat pilot-head');
+  header.append(el('span',tr('Параметр','Stat')),el('b','A'),el('b','B'),el('b','B − A'));
+  const full=el('details',null,'pilot-all');
+  full.append(el('summary',tr('Весь список','Full list')+' · '+list.length));
+  const table=el('table'),head=table.createTHead().insertRow();
+  for(const name of [title,...stats.map(x=>x[1])])head.append(el('th',name));
+  const rows=table.createTBody();
+  for(const item of list){
+   const row=rows.insertRow();row.append(el('th',item.name));
+   for(const [key] of stats)row.insertCell().textContent=Number.isFinite(item[key])?format(item[key]):'—';
+  }
+  full.append(table);
+  const caption=el('h3',title);
+  caption.append(el('small',String(list.length).padStart(2,'0')));
+  card.append(caption,options,header,lines,full);body.append(card);draw();
+ }
  async function loadPage(gen){
   try{
    notice.textContent=tr('Загрузка…','Loading…');
    const data=await api({pilot:'list',mode});if(gen!==revision)return;notice.textContent='';
    if(tab===3){
-    for(const [name,list] of [[tr('Корпус · броня / щит / скорость','Hull · armor / shield / speed'),data.hulls],[tr('Орудие · урон / перезарядка / дальность','Gun · damage / reload / range'),data.weapons]]){
-     body.append(el('h3',name));
-     for(const x of list)row(x.name,el('span',[x.hp??x.damage,x.shield??x.reload,x.speed??x.range].map(v=>+v.toFixed(2)).join(' / ')));
+    if(!data.hulls?.length&&!data.weapons?.length){
+     notice.textContent=tr('Сервер не передал характеристики','Equipment data unavailable');return;
     }
+    const intro=el('div',null,'pilot-guide');
+    intro.append(el('strong',tr('Сравнение техники','Equipment comparison')),
+     el('span',tr('Базовые характеристики без улучшений','Base stats without upgrades')));
+    const stage=el('div',null,'pilot-stage');
+    const bays=['A','B'].map(letter=>{
+     const bay=el('figure'),legend=el('figcaption');
+     legend.append(el('b',letter));
+     bay.append(legend);stage.append(bay);
+     return bay;
+    });
+    body.append(intro,stage);
+    comparison(tr('Корпус','Hull'),data.hulls,[
+     ['hp',tr('Броня','Armor'),1],['shield',tr('Щит','Shield'),1],
+     ['speed',tr('Ход, м/с','Speed, m/s'),1],['mass',tr('Масса, коэф.','Mass factor'),0]],bays);
+    comparison(tr('Орудие','Weapon'),data.weapons,[
+     ['damage',tr('Урон','Damage'),1],['reload',tr('Перезарядка, с','Reload, s'),-1],['range',tr('Дальность, м','Range, m'),1]],bays);
    }else if(tab===4){
     const listed=el('input'),quiet=el('input');listed.type=quiet.type='checkbox';listed.checked=data.listed;quiet.checked=data.quiet;
     row(tr('Участвовать в открытом рейтинге','Join public ranking'),listed);row(tr('Пауза приглашений на час','Mute invitations for one hour'),quiet);
@@ -232,7 +338,7 @@
    });
   }
  }
- window.addEventListener('tanki-scene',()=>{radial.hidden=true;menuKey='';alert.hidden=true;net.hidden=true;});
+ window.addEventListener('tanki-scene',()=>{radial.hidden=true;menuKey='';alert.hidden=true;net.hidden=true;window.wardenMetrics=null;});
 
 
  function packet(p){
@@ -245,10 +351,13 @@
   commands(p);
   if(previous&&now-previous<1000)jitter=.9*jitter+.1*Math.abs(now-previous-50);
   previous=now;
-  if(now-last>=500){
+  if(!pref.diagnostics){net.hidden=true;return;}
+  if(!last||now-last>=500){
    net.hidden=false;last=now;
-   net.textContent='RTT '+rtt+' ms  ±'+Math.round(jitter)+' · #'+p.tick;
-   net.title=tr('Задержка и разброс интервалов','Round trip and jitter');
+   const fps=Math.round(window.wardenMetrics?.fps||0);
+   net.textContent=(fps?fps+' FPS  ·  ':'')+'RTT '+(rtt||'—')+' ms  ±'+Math.round(jitter)+' · #'+p.tick;
+   net.classList.toggle('unstable',rtt>=180||jitter>=55||fps>0&&fps<pref.fps*.75);
+   net.title=tr('Кадры в секунду, задержка и разброс интервалов','Frame rate, round trip and jitter');
   }
  }
  window.wardenPilot={focus(enabled){

@@ -4,11 +4,21 @@ Shader "Tanki/Moving Tracks"
  SubShader {
   Tags {"RenderType"="Opaque"}
   CGPROGRAM
-  #pragma surface surf Standard vertex:vert fullforwardshadows
+  #pragma surface surf Standard vertex:vert fullforwardshadows addshadow
   #pragma target 3.0
   struct Input {float2 beltUV;float side;};
   half4 _Color;float _LeftOffset,_RightOffset;
-  void vert(inout appdata_full v,out Input o){UNITY_INITIALIZE_OUTPUT(Input,o);o.beltUV=v.texcoord.xy;o.side=step(0,v.vertex.x);}
+  float4x4 _TrackToHull;
+  float4 _CornerTravel;
+  void vert(inout appdata_full v,out Input o){
+   UNITY_INITIALIZE_OUTPUT(Input,o);
+   float3 hull=mul(_TrackToHull,v.vertex).xyz;
+   o.beltUV=v.texcoord.xy;
+   o.side=step(0,hull.x);
+   float2 ends=lerp(_CornerTravel.xy,_CornerTravel.zw,o.side);
+   float lift=lerp(ends.x,ends.y,saturate(.5+hull.z/3.1));
+   v.vertex.xyz+=mul((float3x3)unity_WorldToObject,float3(0,lift,0));
+  }
   void surf(Input i,inout SurfaceOutputStandard o){
    float phase=frac((i.beltUV.x-lerp(_LeftOffset,_RightOffset,i.side))*3);
    float rib=smoothstep(.08,.15,phase)*(1-smoothstep(.67,.75,phase));

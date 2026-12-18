@@ -17,7 +17,26 @@ static class PresentationMotionTests
     }
     static void Main()
     {
+        for(int i=0;i<=100;i++)
+        {
+            float t=i*.01f;
+            Check(Math.Abs(SnapshotCurve.Sample(-4,0,2,8,.5f,1f/3,t)-2*t)<.00001f,"irregular ticks preserve constant velocity");
+            float x=SnapshotCurve.Sample(100,5,3,4,1,1,t);
+            Check(x>=3 && x<=5,"no overshoot before reversing");
+            Check(SnapshotCurve.Sample(-5,3,3,8,1,1,t)==3,"stationary tank stays still");
+        }
         foreach(int fps in new[]{30,60,120}){
+            var stroke=new BarrelStroke();
+            stroke.Start(.15f);
+            float previous=.15f;
+            for(int frame=0;frame<=fps;frame++){
+                float sample=stroke.Step(1f/fps,.14f);
+                Check(sample>=0&&sample<=previous,"stroke does not overshoot");
+                if(frame==0)Check(sample==.15f,"full impulse on first frame");
+                if(frame==fps/10)Check(Math.Abs(sample-.0873f)<.0002f,"same return at 100ms");
+                previous=sample;
+            }
+            Check(previous==0,"barrel at rest");
             float light=Sample(fps,1),heavy=Sample(fps,2.8f);
             Check(light>heavy&&light<3,"mass and bounded pitch");
             Check(Math.Abs(light-Sample(120,1))<.1f,"consistent peaks");

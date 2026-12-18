@@ -40,6 +40,7 @@ namespace TankiIntegration
             if(!browser)return;
             Flash=values[9];Motion=values[10];TextScale=values[11];Jitter=values[17];
         }
+        public static bool CenterDot=>browser && ((int)values[3]&128)!=0;
         public static bool Focus=>browser && ((int)values[3]&64)!=0;
         public static bool ToggleFocus(){
             Poll();return browser?((int)values[3]&32)!=0:Input.GetKeyDown(KeyCode.F2);

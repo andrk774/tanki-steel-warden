@@ -116,9 +116,7 @@ namespace TankiIntegration
             string[] difficulties={"НОВИЧОК","ОБЫЧНЫЙ","ВЕТЕРАН"};
             for(int i=0;i<modes.Length;i++)
             {
-                GUI.color=Mission==i?new Color(.3f,.9f,1):Color.white;
-                var tabStyle=new GUIStyle(choiceStyle){fontSize=11,padding=new RectOffset(2,2,2,2)};
-                if(GUI.Button(new Rect(466+i*82,322,79,44),GameLanguage.Tr(modes[i]),tabStyle))SelectMission(i,Difficulty);
+                if(Choice(new Rect(466+i*82,322,79,44),modes[i],Mission==i,true))SelectMission(i,Difficulty);
             }
             if(Mission==7)
             {
@@ -138,8 +136,7 @@ namespace TankiIntegration
             }
             for(int i=0;i<3;i++)
             {
-                GUI.color=Difficulty==i?new Color(1,.8f,.3f):Color.white;
-                if(GUI.Button(new Rect(466+i*218,374,210,40),GameLanguage.Tr(difficulties[i]),choiceStyle))SelectMission(Mission,i);
+                if(Choice(new Rect(466+i*218,374,210,40),difficulties[i],Difficulty==i))SelectMission(Mission,i);
             }
             GUI.color=Color.white;
             int award=(Mission==1?350:TeamMode?300:Mission==2?250:150)*new[]{80,100,130}[Difficulty]/100;

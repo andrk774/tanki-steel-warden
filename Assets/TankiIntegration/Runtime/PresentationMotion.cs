@@ -2,6 +2,21 @@ using System;
 
 namespace TankiIntegration
 {
+    // Critically damped return, sampled from elapsed time rather than frame count.
+    internal struct BarrelStroke
+    {
+        float amplitude,age;
+        public void Start(float travel){amplitude=travel;age=0;}
+        public float Step(float dt,float returnTime)
+        {
+            if(amplitude==0)return 0;
+            float x=2*age/returnTime;
+            age+=Math.Max(0,dt);
+            if(x>=10){amplitude=0;return 0;}
+            return amplitude*(1+x)*(float)Math.Exp(-x);
+        }
+    }
+
     // Exact solution for a damped spring during a constant-target interval.
     // Applied to the tank's visual child only, never to the authoritative collider.
     internal struct RideSpring
@@ -16,6 +31,23 @@ namespace TankiIntegration
             Position=target+attenuation*(x*c+(Velocity+decay*x)*s);
             Velocity=attenuation*(Velocity*c-(decay*Velocity+frequency*frequency*x)*s);
             return Position;
+        }
+    }
+
+    // Monotone cubic interpolation over irregular snapshot intervals.
+    internal static class SnapshotCurve
+    {
+        static float Tangent(float adjacent,float delta)
+        {
+            if(adjacent*delta<=0)return 0;
+            return 2*adjacent*delta/(adjacent+delta);
+        }
+        public static float Sample(float previous,float a,float b,float next,float before,float after,float t)
+        {
+            float delta=b-a;
+            float start=before>0?Tangent((a-previous)*before,delta):delta;
+            float end=after>0?Tangent((next-b)*after,delta):delta;
+            return a+t*delta+t*(1-t)*((1-t)*(start-delta)-t*(end-delta));
         }
     }
 

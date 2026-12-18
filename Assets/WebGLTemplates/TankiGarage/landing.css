@@ -6,3 +6,29 @@
 @media(prefers-reduced-motion:reduce){#tanki-landing{scroll-behavior:auto}}
 
 .sw-arrow{width:10px;height:10px;border-top:2px solid currentColor;border-right:2px solid currentColor;transform:rotate(45deg)}
+
+/* Full-width key art, with a separate gameplay capture below. */
+#tanki-landing .sw-header{position:relative;z-index:2;height:80px;border-color:#c5ebff33}
+#tanki-landing .sw-hero{position:relative;isolation:isolate;width:100%;max-width:none;padding:130px max(6vw,calc((100vw - 1440px)/2)) 65px;margin-top:-80px;min-height:clamp(650px,94svh,960px);grid-template-columns:1fr;overflow:hidden}
+.sw-cover,.sw-hero:before{position:absolute;inset:0;width:100%;height:100%;z-index:-2;object-fit:cover;object-position:58% 50%}
+.sw-hero:before{content:"";z-index:-1;background:linear-gradient(90deg,#050d16f5,#091622b5 30%,transparent 68%),linear-gradient(#03101bd9,transparent 30%,transparent 66%,#08131d)}
+.sw-hero-copy{max-width:520px}
+#tanki-landing .sw-hero h1{font:950 clamp(70px,8vw,132px)/.84 Arial,sans-serif;letter-spacing:-.075em;transform:skewX(-6deg);text-shadow:0 6px 28px #0007}
+#tanki-landing .sw-kicker,#tanki-landing .sw-mode-number{color:#8aede5}
+#tanki-landing .sw-intro{max-width:380px;color:#f2f6fa;text-shadow:0 1px 4px #000}
+#tanki-landing .sw-note{color:#c2d1df}
+#tanki-landing .sw-button{border-radius:5px;background:linear-gradient(115deg,#ffcb74,#ff993c);box-shadow:inset 0 1px #fff7,0 6px 17px #020b1455}
+#tanki-landing .sw-button:hover{filter:brightness(1.1)}
+#sw-modes{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center}
+#sw-modes .sw-hero-frame{transform:none;background:#132632;border:1px solid #3e5766;border-radius:8px}
+#sw-modes .sw-mode-grid,#sw-modes .sw-network{grid-column:1/-1;margin-top:0;border:0;gap:10px}
+#sw-modes .sw-mode-grid article{border:1px solid #314959;border-top:2px solid #69cdd0;padding:20px;background:linear-gradient(128deg,#182e3b,#0b1723);border-radius:6px}
+#tanki-landing .sw-network{background:#152c39;border-left:3px solid #ffa64a}
+#tanki-landing .sw-section{border-color:#344b5d}
+@media(max-width:800px){
+ #sw-modes{grid-template-columns:minmax(0,1fr)}
+ #tanki-landing .sw-hero{padding:280px 24px 40px;align-items:end;min-height:720px}
+ #tanki-landing .sw-cover{height:65%;object-position:66% 50%}
+ .sw-hero:before{background:linear-gradient(#07121deb,transparent 21%,#07121d20 36%,#08131d 64%)}
+ #tanki-landing .sw-hero h1{font-size:clamp(54px,15vw,82px)}
+}

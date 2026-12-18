@@ -83,6 +83,16 @@
   get('h2').textContent=t('Оснащение','Loadout');
   for(const [id,label,value] of [['hull',t('Корпус','Hull'),v.hull],['gun',t('Башня','Turret'),v.gun],['paint',t('Окраска','Paint'),v.paint||t('Штатная','Default')],['modules',t('Модули','Modules'),v.module]]){
    const btn=get('[data-action='+id+']');btn.querySelector('small').textContent=label;btn.querySelector('strong').textContent=value;btn.title=label+' · '+value;
+   if(id==='hull'||id==='gun'){
+    let preview=btn.querySelector('.sw-component');
+    if(!preview){
+     preview=element('img','sw-component');preview.alt='';preview.draggable=false;
+     preview.onerror=()=>preview.hidden=true;
+     btn.prepend(preview);
+    }
+    const src='media/parts/'+encodeURIComponent(value.replaceAll(' ','-'))+'.webp';
+    if(preview.getAttribute('src')!==src){preview.hidden=false;preview.src=src;}
+   }
   }
   for(const [id,title] of [['next',t('Следующая карта','Next map')],['previous',t('Предыдущая карта','Previous map')],['help',t('Управление','Controls')],['settings',t('Настройки','Settings')],['play',t('В бой','Play')]]){
    const btn=get('[data-action='+id+']');btn.title=title;btn.setAttribute('aria-label',title);

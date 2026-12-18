@@ -28,6 +28,7 @@ const {fixture}=require('../helpers/server.cjs');
       assert(await page.locator('[data-play]').first().isEnabled());
       await page.unroute('**/auth.js');await page.locator('[data-play]').first().click();
       await page.waitForFunction(()=>!document.getElementById('tanki-landing'));
+      if(process.env.SW_SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.SW_SCREENSHOT_DIR,'auth-'+width+'.png')});
       assert(await page.locator('#auth-overlay').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'sign-in overflow '+width);
       assert.equal(buildRequests.length,0,'sign-in does not load Unity');
       assert.deepEqual(errors,[]);await page.close();

@@ -1,12 +1,12 @@
 /* Shared Steel Warden palette. Keep critical navigation visible over bright scenes. */
 :root{
- --sw-surface:#10232c;--sw-line:#37525b;--sw-type:#f5f6f1;--sw-dim:#b2c7cb;
- --sw-action:#ffac63;--sw-signal:#7fe4d3;--sw-face:"Segoe UI",Arial,sans-serif;
- --sw-sheet:linear-gradient(134deg,#19333d 0%,#10222c 38%,#0b1a23 95%);
+ --sw-surface:#122432;--sw-line:#36556b;--sw-type:#f4f9fd;--sw-dim:#b7ccdc;
+ --sw-action:#ffaf50;--sw-signal:#70e1de;--sw-face:"Segoe UI",Arial,sans-serif;
+ --sw-sheet:radial-gradient(ellipse at 12% 0,#1e4154aa,transparent 55%),linear-gradient(140deg,#102536,#081421 86%);
  --sw-shadow:0 22px 65px #0009,inset 0 1px #e5ffff12
 }
 html body,body #tanki-landing,body.in-game dialog,body #steel-hangar{font-family:var(--sw-face)}
-body #tanki-landing{background:#0d1b21;color:var(--sw-type)}
+body #tanki-landing{background:#08131d;color:var(--sw-type)}
 #tanki-landing .sw-emblem,#tanki-landing .sw-button{background:var(--sw-action);color:#131e23}
 #tanki-landing .sw-hero em,#tanki-landing h1 span{color:var(--sw-action)}
 body #steel-hangar{--accent:var(--sw-action);--aqua:var(--sw-signal)}
@@ -114,4 +114,62 @@ body #unity-loading-bar #progress{background:linear-gradient(90deg,#de6b31,var(-
 }
 @media(prefers-reduced-motion:reduce){
  body.in-game *,#tanki-landing *{transition-duration:0s!important;animation-duration:0s!important;scroll-behavior:auto!important}
+}
+
+/* Shared surfaces for sign-in, the hangar, social panels and battle preparation. */
+body #auth-overlay:after{background:linear-gradient(90deg,#030c19aa,transparent 43%,#061220d9),linear-gradient(0deg,#041120de,transparent 50%)}
+body #auth-overlay .auth-form{box-sizing:border-box;padding:clamp(20px,3vw,40px)}
+body #auth-overlay .auth-form h2{letter-spacing:-.035em;font-size:clamp(25px,3vw,34px);margin:0 0 24px}
+body #auth-overlay .auth-kicker,body .auth-form label>span{color:var(--sw-signal);font-weight:700}
+body #auth-overlay .auth-form input,body.in-game dialog:not(.sw-gallery) :is(textarea,input:not([type]),input[type=text],input[type=search]){
+ color:var(--sw-type);background:#05111eab;border:1px solid #3b5b71;border-radius:6px;caret-color:var(--sw-signal);box-sizing:border-box;max-width:100%;font-size:16px
+}
+body #auth-overlay input:focus-visible,body #auth-overlay button:focus-visible{outline:2px solid var(--sw-signal);outline-offset:3px}
+body #auth-overlay .auth-form button[type=submit]{min-height:48px;border-radius:6px}
+body #unity-loading-bar .load-info{background:#071522e8;border:1px solid var(--sw-line);border-left:4px solid var(--sw-action);padding:16px 20px;box-sizing:border-box;border-radius:6px}
+body #load-meter{height:7px;background:#263c4c}
+body #progress{background:linear-gradient(90deg,#eb8531,#ffc475)}
+body #load-percent,body #sw-deploy output{font-variant-numeric:tabular-nums;color:var(--sw-action)}
+body #sw-deploy footer{border-top:1px solid #8cd5fc40;background:linear-gradient(90deg,#081624f5,#0c2133da);padding:18px;box-sizing:border-box}
+body #steel-hangar :is(header,footer){background:linear-gradient(90deg,#071422fa,#0d2030e8,#071422fa);border-color:#4c7a9388}
+body #steel-hangar .parts>button{background:linear-gradient(105deg,#193346f7,#071725ef);border-color:#46728a99;border-left:3px solid #539aaa;border-radius:6px}
+body #steel-hangar .parts>button:hover{border-color:var(--sw-signal);background:linear-gradient(105deg,#235366,#123344)}
+body #steel-hangar .parts small,body #steel-hangar .spec small{color:#a9c9da}
+#steel-hangar .sw-component{display:none}
+@media(min-width:1001px) and (min-height:600px){
+ #steel-hangar .sw-component:not([hidden]){display:block;width:30%;height:80%;object-fit:contain;filter:drop-shadow(0 4px 3px #000a) brightness(1.25)}
+ #steel-hangar .sw-component:not([hidden])+svg{display:none}
+}
+body #steel-hangar .map{box-shadow:inset 0 0 0 1px #88c8eb70,0 8px 25px #03081355}
+body #steel-hangar .map:before{background:linear-gradient(transparent 12%,#03132111 38%,#031320f5 92%)}
+body #steel-hangar .zone{background:#04121de6;border-left:3px solid var(--sw-action);color:white;font-variant-numeric:tabular-nums}
+body #steel-hangar .gauges{background:#071622eb;border-color:#54819988;box-shadow:0 6px 20px #03081370}
+body #steel-hangar .wd-modes button,body #steel-hangar .bay-tools button{background:#112b3cee;border:1px solid #456c84;color:#edf7ff}
+body #steel-hangar .design-drawer :is(select,input:not([type=range])),body.in-game .sw-lobby-controls select{background:#091a28;color:var(--sw-type);border:1px solid #45667b;border-radius:6px}
+body.in-game dialog:not(.sw-gallery)::backdrop{background:#030911bc;backdrop-filter:blur(5px)}
+body.in-game dialog:not(.sw-gallery){max-width:96vw;box-sizing:border-box;overscroll-behavior:contain}
+body.in-game :is(.sw-squad-panel,.sw-board,.server-chat-panel,.sw-friends,.referral-dialog,.support-dialog,.sw-store) :is(h2,h3){letter-spacing:-.015em}
+body.in-game :is(.sw-squad-panel,.sw-board,.server-chat-panel,.sw-friends,.referral-dialog,.support-dialog,.sw-store) h2:before{
+ content:"";display:inline-block;background:var(--sw-action);width:5px;height:.83em;transform:skew(-10deg);margin-right:10px
+}
+body.in-game :is(.sw-squad-panel,.server-chat-panel,.sw-friends,.referral-dialog,.support-dialog,.sw-store) button:not(:disabled){
+ min-height:36px;background:#19384b!important;color:#f3faff!important;border:1px solid #4f768d!important;font-weight:600
+}
+body.in-game :is(.sw-friends .sw-person,.support-message,.referral-stats>*,.sw-lobby-row,.sw-squad-panel .pilots>div){
+ background:#0a1b29cc;border:1px solid #355268;border-radius:6px;padding:10px
+}
+body.in-game .sw-store{width:min(530px,95vw);padding:24px!important}
+body.in-game .sw-store .container-stage{background:radial-gradient(ellipse at 50% 85%,#31546b,#071622 73%);border:1px solid var(--sw-line)}
+body.in-game .sw-store #shop-status{color:var(--sw-signal)}
+body.in-game .sw-lobby .sw-lobby-selected:not(:empty){background:linear-gradient(105deg,#123b40,#0c2333);border-color:#39828a;border-left-color:var(--sw-signal)}
+body.in-game .sw-lobby .terrain-card{background:#081a27;border:1px solid var(--sw-line);border-radius:8px;overflow:hidden}
+body.in-game .sw-lobby :is(.sw-guide summary,.terrain-card h3){color:var(--sw-signal)}
+body.in-game .sw-lobby .sw-countdown.urgent{color:#ffc17d}
+body.in-game dialog button:not(:disabled):hover,body #steel-hangar .design-drawer button:not(:disabled):hover{filter:brightness(1.16)}
+body.in-game dialog button:not(:disabled):active{filter:brightness(.87)}
+@media(prefers-reduced-motion:no-preference){
+ body.in-game dialog button,#auth-overlay button,.sw-button,.pilot-stat b:after{transition:filter .14s,border-color .14s,box-shadow .14s}
+}
+@media(prefers-reduced-motion:reduce){
+ body.in-game dialog *,#auth-overlay *,#steel-hangar *{transition:none!important;animation:none!important}
 }

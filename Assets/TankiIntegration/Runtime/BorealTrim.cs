@@ -178,6 +178,13 @@ namespace TankiIntegration
                         float z=pos*length*.266f;
                         float w=pos==0?.69f:.345f;
                         Pod(new Vector3(sx,h,z),new Vector3(.08f,.311f,w+.048f),Iron,.03f);
+                        // Retain the decal centre. Add small fasteners to the four corners
+                        // of each plate in the shared shell, without per-bolt GameObjects.
+                        foreach(int end in Sides)foreach(int row in Sides)
+                        {
+                            var bolt=new Vector3(sx+.047f*side,h+row*.126f,z+end*(w*.5f-.014f));
+                            Pod(bolt,new Vector3(.02f,.037f,.037f),Edge,.04f);
+                        }
                         Face(new Vector3(sx+.043f*side,h,z),w,.278f,
                             pos==0?FinishType.Number:pos==1?FinishType.Crest:FinishType.Sticker,90*side);
                     }
