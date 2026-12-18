@@ -34,8 +34,8 @@ namespace TankiIntegration
                 if (!track && mat.name == "Track steel") return;
                 block.SetTexture("_MainTex", steel);
                 block.SetColor("_Color", track ? new Color(.76f,.78f,.8f) : new Color(.94f,.97f,1f));
-                block.SetFloat("_Glossiness", track ? .36f : .48f);
-                block.SetFloat("_Metallic", track ? .52f : .68f);
+                block.SetFloat("_Glossiness", track ? .29f : .51f);
+                block.SetFloat("_Metallic", track ? .64f : .7f);
                 return;
             }
             bool wheel = renderer.name == "Road wheel";

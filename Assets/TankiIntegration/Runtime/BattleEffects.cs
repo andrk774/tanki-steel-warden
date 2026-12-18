@@ -20,6 +20,27 @@ namespace TankiIntegration
         readonly MaterialPropertyBlock block=new MaterialPropertyBlock();
         Material material,beamMaterial;Texture2D softParticle;int nextPuff,nextBeam,nextVoice;SandboxBattle battle;
         static readonly string[] guns={"Smoky","Twins","Railgun","Firebird","M65 Vulcan","Explosion"};
+        sealed class Scar {public Renderer renderer; public float life;}
+        readonly Scar[] scars=new Scar[24];
+        int scarIndex;
+        float nextScar;
+        Camera view;
+        Light muzzleLight;
+        float muzzleTime;
+        void Stamp(Vector3 p,Vector3 direction,float diameter)
+        {
+            if(scars[0]==null||BrowserGraphics.Level==0||Time.time<nextScar||direction.sqrMagnitude<.1f)return;
+            if(!Physics.Raycast(p-direction*.55f,direction,out var hit,.85f,1<<SandboxBattle.WorldLayer))return;
+            nextScar=Time.time+.06f;
+            var scar=scars[scarIndex++%scars.Length];scar.life=9;
+            var t=scar.renderer.transform;
+            t.SetPositionAndRotation(hit.point+hit.normal*.022f,Quaternion.FromToRotation(Vector3.back,hit.normal));
+            t.localScale=new Vector3(diameter,diameter,1);
+            scar.renderer.enabled=true;
+            Particle(hit.point,hit.normal*1.5f+Vector3.up*.6f,new Color(.3f,.28f,.25f,.65f),1.25f,.5f,1.6f,true);
+            for(int i=0;i<4;i++)
+                Particle(hit.point,hit.normal*4+Random.insideUnitSphere*3,new Color(1,.81f,.38f),.42f,.12f,-.15f,false,12);
+        }
         void Awake()
         {
             battle=GetComponent<SandboxBattle>();material=new Material(Shader.Find("Sprites/Default"));
@@ -33,6 +54,18 @@ namespace TankiIntegration
                 pixels[y*64+x]=new Color(1,1,1,alpha);
             }
             softParticle.SetPixels(pixels);softParticle.Apply(false,true);material.mainTexture=softParticle;
+            muzzleLight=new GameObject("Cannon light").AddComponent<Light>();
+            muzzleLight.transform.SetParent(transform);muzzleLight.type=LightType.Point;
+            muzzleLight.range=7;muzzleLight.shadows=LightShadows.None;muzzleLight.enabled=false;
+            if(BrowserGraphics.Level>0)for(int i=0;i<scars.Length;i++)
+            {
+                var go=GameObject.CreatePrimitive(PrimitiveType.Quad);go.name="Impact soot";
+                go.transform.SetParent(transform);var collider=go.GetComponent<Collider>();
+                collider.enabled=false;Destroy(collider);
+                var surface=go.GetComponent<Renderer>();surface.sharedMaterial=material;
+                surface.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                surface.enabled=false;scars[i]=new Scar{renderer=surface};
+            }
             for(int i=0;i<blasts.Length;i++)
             {
                 var go=new GameObject("Pooled blast ring");go.transform.SetParent(transform);var ring=go.AddComponent<LineRenderer>();ring.sharedMaterial=beamMaterial;ring.positionCount=49;ring.enabled=false;
@@ -93,8 +126,9 @@ namespace TankiIntegration
             int slot=Voice(priority);if(slot<0)return;var source=voices[slot];voiceVolumes[slot]=volume;
             source.Stop();source.transform.position=p;source.clip=clip;source.volume=volume*BattleSoundSettings.Weapons;source.spatialBlend=spatial;source.pitch=pitch;source.Play();
         }
-        public void Impact(Vector3 p)
+        public void Impact(Vector3 p,Vector3 approach=default)
         {
+            Stamp(p,approach.normalized,.65f);
             for(int i=0;i<4;i++)Particle(p,Random.onUnitSphere*3,new Color(.2f,1,1),.25f,.15f,.2f);
         }
         public void Shot(string gun,Vector3 a,Vector3 b,bool impact,bool tracer=true,BattleTank owner=null)
@@ -102,6 +136,11 @@ namespace TankiIntegration
             int index=System.Array.IndexOf(guns,ConceptSeries.WeaponBase(gun));if(index<0)index=0;
             Color color=index==1?new Color(.1f,1,1):index==2?new Color(.35f,.65f,1):new Color(1,.55f,.08f);
             Vector3 forward=(b-a).normalized;
+            if(BrowserGraphics.Level>0 && PilotControls.Flash>0 && !PilotControls.Busy && (owner==battle.playerTank||muzzleTime<=0))
+            {
+                muzzleTime=.085f;muzzleLight.transform.position=a;
+                muzzleLight.color=color;muzzleLight.enabled=true;
+            }
             if(index==3)
             {
                 int n=BrowserGraphics.Level==0?3:6;
@@ -127,6 +166,7 @@ namespace TankiIntegration
             }
             if(impact)
             {
+                if(index!=3)Stamp(b,forward,index==2?1.32f:.86f);
                 int n=BrowserGraphics.Level==0?2:5;
                 for(int i=0;i<n;i++)Particle(b,Random.onUnitSphere*3+Vector3.up*2,color,index==2?.45f:.3f,.12f,-.15f,false,7);
                 if(index==0 || index==4)Particle(b,Vector3.up,new Color(.25f,.23f,.2f,.5f),.8f,.35f,1.4f,true);
@@ -141,7 +181,14 @@ namespace TankiIntegration
         public void Explosion(Vector3 p)
         {
             var blast=blasts[nextBlast++%blasts.Length];blast.age=0;blast.p=p;blast.ring.enabled=true;blast.light.transform.position=p;blast.light.enabled=BrowserGraphics.Level>0;
-            int n=BrowserGraphics.Level==0?8:18;
+            if(Physics.Raycast(p+Vector3.up,Vector3.down,out var floor,4,1<<SandboxBattle.WorldLayer))
+                Stamp(floor.point,Vector3.down,3.5f);
+            int n=BrowserGraphics.Level==0||PilotControls.Busy?8:18;
+            if(n>8)for(int i=0;i<10;i++){
+                float angle=i*Mathf.PI*.2f;
+                var radial=new Vector3(Mathf.Cos(angle),.1f,Mathf.Sin(angle));
+                Particle(p+radial,radial*5,new Color(.43f,.36f,.29f,.56f),1.8f,.7f,2,true);
+            }
             for(int i=0;i<n;i++)
             {
                 Particle(p,Random.onUnitSphere*6,new Color(1,.3f,.03f),.5f,.5f,1.4f);
@@ -154,7 +201,9 @@ namespace TankiIntegration
         void Sound(int index,Vector3 p,float volume)
         {
             volume*=Gain(index);
-            PlayClip(clips[index],p,volume,1,index==5?3:1,Random.Range(.96f,1.04f));
+            float range=battle.playerTank?Vector3.Distance(p,battle.playerTank.transform.position):0;
+            float distant=Mathf.InverseLerp(18,92,range);
+            PlayClip(clips[index],p,volume,1,index==5?3:1,Random.Range(.97f,1.03f)*(1-.13f*distant));
         }
         void Particle(Vector3 p,Vector3 velocity,Color color,float life,float size,float growth,bool smoke=false,float gravity=0)
         {
@@ -166,7 +215,19 @@ namespace TankiIntegration
         {
             // Pause freezes effects as well as combat. Result screens finish the final explosion.
             float dt=battle.EffectsPaused?0:Mathf.Min(Time.unscaledDeltaTime,.05f);
-            var view=Camera.main;
+            muzzleTime-=dt;
+            if(muzzleLight.enabled){
+                muzzleLight.intensity=2.6f*PilotControls.Flash*Mathf.Clamp01(muzzleTime/.085f);
+                muzzleLight.enabled=muzzleTime>0;
+            }
+            foreach(var scar in scars){
+                if(scar==null||scar.life<=0)continue;
+                scar.life-=dt;
+                if(scar.life<=0){scar.renderer.enabled=false;continue;}
+                block.SetColor("_Color",new Color(.035f,.023f,.016f,.93f*Mathf.Clamp01(scar.life/2)));
+                scar.renderer.SetPropertyBlock(block);
+            }
+            if(!view)view=Camera.main;
             foreach(var p in puffs)
             {
                 if(!p.t.gameObject.activeSelf)continue;p.age+=dt;
@@ -174,7 +235,14 @@ namespace TankiIntegration
                 if(p.smoke)p.velocity=Vector3.Lerp(p.velocity,new Vector3(.25f,1.2f,0),1-Mathf.Exp(-dt));
                 p.velocity+=Vector3.down*(p.gravity*dt);
                 p.t.position+=p.velocity*dt;p.t.localScale=Vector3.one*Mathf.Max(.01f,p.size+p.growth*p.age);
-                if(view)p.t.rotation=view.transform.rotation;
+                if(view){
+                    p.t.rotation=view.transform.rotation;
+                    if(p.gravity>0&&p.velocity.sqrMagnitude>2){
+                        Vector3 streak=view.transform.InverseTransformDirection(p.velocity);
+                        p.t.Rotate(0,0,Mathf.Atan2(streak.y,streak.x)*Mathf.Rad2Deg);
+                        p.t.localScale=Vector3.Scale(p.t.localScale,new Vector3(2.8f,.68f,1));
+                    }
+                }
                 Color c=p.color;c.a*=1-p.age/p.life;block.SetColor("_Color",c);p.r.SetPropertyBlock(block);
             }
             foreach(var b in beams)

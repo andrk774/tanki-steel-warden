@@ -43,12 +43,29 @@ namespace TankiIntegration
             trackRenderer.sharedMaterials=new[]{trackRenderer.sharedMaterial,trackMaterial};block=new MaterialPropertyBlock();
             ResetMotion();Debug.Log("SANDBOX_TRACKS: "+hullName+"; triangles="+range.count/3);
         }
-        public void ResetMotion(){lastPosition=transform.position;lastYaw=transform.eulerAngles.y;ForwardSpeed=lastSpeed=TurnRate=0;}
+        RideSpring pitchSpring,rollSpring,liftSpring;
+        float suspensionTime;
+        public void Recoil(Vector3 direction,float impulse)
+        {
+            var local=transform.InverseTransformDirection(direction);
+            float kick=impulse*360*PilotControls.Motion/tank.Mass;
+            pitchSpring.Velocity=Mathf.Clamp(pitchSpring.Velocity-local.z*kick,-100,100);
+            rollSpring.Velocity=Mathf.Clamp(rollSpring.Velocity+local.x*kick,-100,100);
+        }
+        public void ResetMotion(){
+            pitchSpring=rollSpring=liftSpring=default;
+            suspensionTime=nextSuspension=0;
+            GroundNormal=Vector3.up;
+            if(visual){visual.localPosition=baseLocalPosition;visual.localRotation=Quaternion.identity;}
+            lastPosition=transform.position;lastYaw=transform.eulerAngles.y;
+            ForwardSpeed=lastSpeed=TurnRate=0;
+        }
         float nextSuspension;
         void LateUpdate()
         {
             if(!tank || !visual)return;
-            if(!tank.battle.Running || tank.dead){ResetMotion();return;}
+            if(tank.dead){ResetMotion();return;}
+            if(!tank.battle.Running&&!tank.networked)return;
             float dt=Mathf.Max(.001f,Time.deltaTime);
             Vector3 delta=transform.position-lastPosition;
             float distance=Vector3.Dot(delta,transform.forward);
@@ -60,11 +77,13 @@ namespace TankiIntegration
             if(wardenTracks!=null && wardenTracks.Length>0){foreach(var belt in wardenTracks)belt.Move((distance+(belt.left?turn:-turn)*1.25f)/Mathf.Max(.001f,belt.transform.lossyScale.z));}
             else if(trackRenderer){block.SetFloat("_LeftOffset",LeftTravel);block.SetFloat("_RightOffset",RightTravel);trackRenderer.SetPropertyBlock(block,1);}
             lastPosition=transform.position;lastYaw=transform.eulerAngles.y;
+            suspensionTime+=dt;
             if(!tank.player&&tank.battle.playerTank&&(transform.position-tank.battle.playerTank.transform.position).sqrMagnitude>55*55){
                 if(Time.time<nextSuspension)return;
                 nextSuspension=Time.time+.08f;
             }
 
+            dt=Mathf.Min(suspensionTime,.15f);suspensionTime=0;
             Vector3 surfaceNormal=Vector3.zero;float surfaceHeight=0;int hits=0;
             for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2)
             {
@@ -82,11 +101,14 @@ namespace TankiIntegration
             if(hits>0)heave=Mathf.Clamp(surfaceHeight/hits-transform.position.y,-.18f,.24f);
             GroundNormal=Vector3.Slerp(GroundNormal,normal,1-Mathf.Exp(-8*dt));
             float acceleration=(ForwardSpeed-lastSpeed)/dt;lastSpeed=ForwardSpeed;
-            float pitch=Mathf.Clamp(-acceleration*.14f,-2.5f,2.5f),roll=Mathf.Clamp(-turn/dt*ForwardSpeed*.12f,-2,2);
+            float frequency=19/Mathf.Sqrt(tank.Mass);
+            float pitch=pitchSpring.Step(Mathf.Clamp(-acceleration*.14f,-2.5f,2.5f),frequency,dt);
+            float roll=rollSpring.Step(Mathf.Clamp(-TurnRate*Mathf.Deg2Rad*ForwardSpeed*.12f,-2,2),frequency,dt);
+            heave=liftSpring.Step(heave,frequency*1.25f,dt);
             var slope=Quaternion.FromToRotation(Vector3.up,transform.InverseTransformDirection(GroundNormal));
             if(wardenTracks!=null)foreach(var belt in wardenTracks)belt.SetSuspension(pitch,roll,1-Mathf.Exp(-7*dt));
-            visual.localRotation=Quaternion.Slerp(visual.localRotation,slope*Quaternion.Euler(pitch,0,roll),1-Mathf.Exp(-7*dt));
-            visual.localPosition=Vector3.Lerp(visual.localPosition,baseLocalPosition+Vector3.up*heave,1-Mathf.Exp(-9*dt));
+            visual.localRotation=slope*Quaternion.Euler(pitch,0,roll);
+            visual.localPosition=baseLocalPosition+Vector3.up*Mathf.Clamp(heave,-.2f,.26f);
         }
         void OnDestroy(){if(trackMesh)Destroy(trackMesh);if(trackMaterial)Destroy(trackMaterial);}
     }

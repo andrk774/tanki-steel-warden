@@ -123,3 +123,8 @@ requiredSeconds, drill, coverStage, rematch, votes and voted. Ticks reset on res
 ping echoes sent in pong. A rematch requires all original players after settlement.
 signal carries point (zero-based) and kind (attack, defend, help) to allies only.
 repeat-step accepts unlocked training steps 0–3, cover drill 4, or -1 to cancel.
+
+For Twins impactOnly events, a is the previous projectile position and b is the
+impact position. Renderers can use b-a to orient marks on terrain. Damage and
+the impact position are still computed by the server. Ignore zero-length
+segments received from older servers.

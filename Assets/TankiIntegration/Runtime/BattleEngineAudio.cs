@@ -5,6 +5,7 @@ namespace TankiIntegration
     public sealed class BattleEngineAudio : MonoBehaviour
     {
         BattleTank tank;AudioSource engine,tracks;AudioClip trackClip;bool started;float engineGain=1;
+        float previousSpeed,engineLoad;
         public bool Audible=>engine && engine.isPlaying;
         public float EnginePitch=>engine?engine.pitch:0;
         public void Configure(BattleTank owner)
@@ -35,13 +36,20 @@ namespace TankiIntegration
             if(tank.dead || !tank.battle.Running)
             {
                 if(started){engine.Stop();tracks.Stop();started=false;}
+                previousSpeed=engineLoad=0;
                 return;
             }
             float moving=Mathf.Clamp01(Mathf.Abs(tank.chassis.ForwardSpeed)/tank.speed);
             float turning=Mathf.Clamp01(Mathf.Abs(tank.chassis.TurnRate)/85)*.6f;
             float load=Mathf.Max(moving,turning),blend=1-Mathf.Exp(-8*Time.deltaTime);
-            engine.pitch=Mathf.Lerp(engine.pitch,.7f+load*.7f,blend);
-            engine.volume=(tank.player?.14f:.09f)*(.75f+.25f*load)*engineGain*BattleSoundSettings.Engine;
+            float acceleration=(moving-previousSpeed)/Mathf.Max(.001f,Time.deltaTime);
+            previousSpeed=moving;
+            float climbing=Mathf.Max(0,-Vector3.Dot(transform.forward,tank.chassis.GroundNormal)*Mathf.Sign(tank.chassis.ForwardSpeed));
+            float throttle=Mathf.Clamp01(load+.18f*Mathf.Clamp01(acceleration)+climbing*moving);
+            engineLoad=Mathf.Lerp(engineLoad,throttle,1-Mathf.Exp(-(throttle>engineLoad?10:4)*Time.deltaTime));
+            float weight=Mathf.InverseLerp(1,2.8f,tank.Mass);
+            engine.pitch=Mathf.Lerp(engine.pitch,(.74f+engineLoad*.65f)*(1-.13f*weight),blend);
+            engine.volume=(tank.player?.14f:.09f)*(.7f+.3f*engineLoad)*engineGain*BattleSoundSettings.Engine;
             tracks.volume=Mathf.Lerp(tracks.volume,(tank.player?.15f:.09f)*load*BattleSoundSettings.Tracks,blend);
             if(BattleSoundSettings.Tracks<=0)tracks.volume=0;
             tracks.pitch=Mathf.Lerp(tracks.pitch,.7f+load,blend);

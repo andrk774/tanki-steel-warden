@@ -14,10 +14,10 @@ namespace TankiIntegration
     {
         public Font interfaceFont;
         static Font returnFont;
-        readonly Color ink = new Color(.035f, .052f, .072f, .95f);
-        readonly Color muted = new Color(.57f, .66f, .72f);
-        readonly Color cyan = new Color(.22f, .78f, 1f);
-        readonly Color gold = new Color(.96f, .73f, .26f);
+        readonly Color ink = new Color(.045f, .09f, .12f, .96f);
+        readonly Color muted = new Color(.66f, .76f, .8f);
+        readonly Color cyan = new Color(.49f, .89f, .83f);
+        readonly Color gold = new Color(1f, .67f, .39f);
         readonly List<Object> owned = new List<Object>();
         GameInfoSaver info;
         Transform hangar, model;
@@ -208,6 +208,12 @@ namespace TankiIntegration
             cam=new GameObject("Garage Camera").AddComponent<Camera>();cam.tag="MainCamera";cam.fieldOfView=40;cam.nearClipPlane=.1f;cam.farClipPlane=90;
             cam.backgroundColor=new Color(.025f,.045f,.08f);cam.clearFlags=CameraClearFlags.SolidColor;cam.gameObject.AddComponent<AudioListener>();
             cam.gameObject.AddComponent<GarageGlow>();
+            inspectionLight=new GameObject("Inspection softbox").AddComponent<Light>();
+            inspectionLight.transform.SetParent(cam.transform,false);
+            inspectionLight.transform.localPosition=new Vector3(-2.4f,1.5f,1.2f);
+            inspectionLight.type=LightType.Spot;inspectionLight.spotAngle=61;
+            inspectionLight.range=23;inspectionLight.color=new Color(.83f,.91f,1);
+            inspectionLight.intensity=1.35f;inspectionLight.enabled=false;
             model=new GameObject("Tank display").transform;model.position=new Vector3(0,1.18f,0);
             DetailHangar();
             RoundDisplayPlatform();
@@ -217,6 +223,29 @@ namespace TankiIntegration
         }
 
         float cameraAspect;
+        Light inspectionLight;
+        float elevation,azimuth,zoomTarget=.69f,eyeHeight=2.2f;
+        float targetElevation,targetAzimuth,targetHeight=2.2f;
+        void SetCameraView(string preset)
+        {
+            if(preset=="closer"||preset=="farther"){
+                zoomTarget=Mathf.Clamp(zoomTarget+(preset=="closer"?-.075f:.075f),.46f,1.15f);
+                return;
+            }
+            targetAzimuth=preset=="side"?90:preset=="rear"?180:preset=="front"?0:35;
+            targetElevation=preset=="top"?58:preset=="side"?6:preset=="front"?10:19;
+            targetHeight=preset=="side"?1.85f:2.2f;
+            zoomTarget=preset=="side"?.58f:preset=="top"?.74f:.69f;
+        }
+        void OrbitCamera()
+        {
+            float blend=1-Mathf.Exp(-10*Time.unscaledDeltaTime);
+            elevation=Mathf.Lerp(elevation,targetElevation,blend);
+            azimuth=Mathf.LerpAngle(azimuth,targetAzimuth,blend);
+            distance=Mathf.Lerp(distance,zoomTarget,blend);
+            eyeHeight=Mathf.Lerp(eyeHeight,targetHeight,blend);
+            PositionCamera();
+        }
         void PositionCamera()
         {
             cam.transform.position=new Vector3(13.5f,10,19)*distance;
@@ -224,7 +253,20 @@ namespace TankiIntegration
             float widen=Mathf.Clamp(.99f/Mathf.Max(cameraAspect,.25f),1,2.65f);
             cam.fieldOfView=2*Mathf.Rad2Deg*Mathf.Atan(Mathf.Tan(20*Mathf.Deg2Rad)*widen);
             float offset=cameraAspect<.92f && draft!=null && !inspect ? 4.85f : 0;
-            cam.transform.LookAt(new Vector3(-.25f,2.2f-offset,0));
+            inspectionLight.enabled=inspect&&BrowserGraphics.Level>0;
+            if(inspect){
+                Vector3 focus=Vector3.up*eyeHeight;
+                // Stay inside the rear catwalk, ceiling trusses and side workshops.
+                // Compensate for shortened camera travel with the field of view.
+                Vector3 ray=Quaternion.Euler(-elevation,azimuth,0)*Vector3.forward;
+                float desired=24*distance;
+                float radius=Mathf.Min(desired,13.5f/Mathf.Max(.01f,Mathf.Abs(ray.x)));
+                radius=Mathf.Min(radius,(11.4f-eyeHeight)/Mathf.Max(.01f,ray.y));
+                if(ray.z<0)radius=Mathf.Min(radius,9.4f/-ray.z);
+                cam.transform.position=focus+ray*radius;
+                cam.fieldOfView=Mathf.Min(96,2*Mathf.Rad2Deg*Mathf.Atan(Mathf.Tan(20*Mathf.Deg2Rad)*widen*desired/radius));
+                cam.transform.LookAt(focus);
+            }else cam.transform.LookAt(new Vector3(-.25f,2.2f-offset,0));
         }
 
         void Update()
@@ -239,13 +281,21 @@ namespace TankiIntegration
             bool overUI = EventSystem.current && EventSystem.current.IsPointerOverGameObject();
             if (!modal && !overUI)
             {
-                if(Input.GetMouseButton(0)) yaw -= Input.GetAxis("Mouse X")*5;
                 float scroll=Input.mouseScrollDelta.y;
-                if(scroll!=0) { distance=Mathf.Clamp(distance-scroll*.045f,.68f,1.2f);PositionCamera(); }
+                if(inspect){
+                    if(Input.GetMouseButton(0)){
+                        targetAzimuth+=Input.GetAxis("Mouse X")*4;
+                        targetElevation=Mathf.Clamp(targetElevation-Input.GetAxis("Mouse Y")*3,4,63);
+                    }
+                    if(Input.GetKeyDown(KeyCode.Home))SetCameraView("reset");
+                    zoomTarget=Mathf.Clamp(zoomTarget-scroll*.045f,.46f,1.15f);
+                }
+                else if(Input.GetMouseButton(0))yaw-=Input.GetAxis("Mouse X")*5;
+                if(!inspect&&scroll!=0) { distance=Mathf.Clamp(distance-scroll*.045f,.68f,1.2f);PositionCamera(); }
             }
             dragYaw=Mathf.LerpAngle(dragYaw,yaw,1-Mathf.Exp(-12*Time.unscaledDeltaTime));
             model.rotation=Quaternion.Euler(0,dragYaw,0);
-            if(inspect)return;
+            if(inspect){OrbitCamera();return;}
             if(Input.GetKeyDown(KeyCode.Escape)) CloseModal();
             else if(equipmentRoot && !modal) EquipmentKeys();
         }
@@ -329,8 +379,9 @@ namespace TankiIntegration
         Button Btn(Transform parent,string name,string title,float x,float y,float w,float h,Color color,UnityEngine.Events.UnityAction action)
         {
             var image=Panel(parent,name,x,y,w,h,color);image.raycastTarget=true;var button=image.gameObject.AddComponent<Button>();button.targetGraphic=image;
-            var colors=button.colors;colors.highlightedColor=new Color(1.2f,1.2f,1.2f);colors.pressedColor=new Color(.7f,.85f,1);button.colors=colors;
-            button.onClick.AddListener(action);var text=Label(image.transform,"Label",title,8,0,w-16,h,18,color==gold?ink:Color.white,FontStyle.Bold);text.alignment=TextAnchor.MiddleCenter;return button;
+            var colors=button.colors;colors.highlightedColor=new Color(1.2f,1.2f,1.2f);colors.pressedColor=new Color(.7f,.85f,1);colors.fadeDuration=.12f;colors.disabledColor=new Color(.55f,.62f,.65f,.7f);button.colors=colors;
+            button.onClick.AddListener(action);var text=Label(image.transform,"Label",title,8,0,w-16,h,18,color==gold?ink:Color.white,FontStyle.Bold);text.alignment=TextAnchor.MiddleCenter;
+            text.resizeTextForBestFit=true;text.resizeTextMinSize=12;text.resizeTextMaxSize=18;return button;
         }
 
         void BuildInterface()
@@ -348,7 +399,7 @@ namespace TankiIntegration
             Label(ui,"Player",info.enterName,94,20,300,28,21,Color.white,FontStyle.Bold);
             Label(ui,"Profile caption","ЛИЧНЫЙ АНГАР",95,51,280,18,11,muted);
             var brand=Btn(ui,"Hangar","STEEL WARDEN",650,6,300,54,new Color(0,0,0,0),CloseModal);
-            brand.GetComponentInChildren<Text>().fontSize=29;
+            var brandText=brand.GetComponentInChildren<Text>();brandText.resizeTextMaxSize=29;brandText.fontSize=29;
             Label(ui,"Brand subtitle","ЛИЧНЫЙ АНГАР",650,59,300,18,10,muted).alignment=TextAnchor.MiddleCenter;
             activeHeaderTab=Panel(ui,"Active tab",650,85,300,2,cyan);
             Label(ui,"Balance","КРИСТАЛЛЫ",1300,17,260,20,11,muted);
@@ -378,8 +429,8 @@ namespace TankiIntegration
             Label(ui,"Loadout caption","ОСНАЩЕНИЕ",1262,472,282,22,12,muted);
             tankName=Label(ui,"Equipped title","",1262,510,282,38,23,Color.white,FontStyle.Bold);
             stats=Label(ui,"Stats","",1262,562,282,53,13,muted);
-            launch=Btn(ui,"Launch","ИГРАТЬ  >",1240,669,328,90,new Color(.55f,.82f,.25f),()=>{if(!AdminProfileSync.TrainingCompleted)ShowSortie();else StartCoroutine(Launch());});
-            var playText=launch.GetComponentInChildren<Text>();playText.fontSize=31;playText.color=new Color(.055f,.09f,.035f);
+            launch=Btn(ui,"Launch","ИГРАТЬ  >",1240,669,328,90,gold,()=>{if(!AdminProfileSync.TrainingCompleted)ShowSortie();else StartCoroutine(Launch());});
+            var playText=launch.GetComponentInChildren<Text>();playText.resizeTextMaxSize=31;playText.fontSize=31;playText.color=new Color(.055f,.09f,.035f);
             Label(ui,"Launch hint","Выбор режима перед боем",1240,770,328,26,12,muted).alignment=TextAnchor.MiddleCenter;
             Label(ui,"Prototype version","PROTOTYPE | v"+Application.version,1000,24,230,22,12,muted);
             Label(ui,"Orbit hint","Мышь — поворот обзора  ·  Колесо — масштаб",365,727,830,26,12,muted).alignment=TextAnchor.MiddleCenter;
@@ -482,14 +533,31 @@ namespace TankiIntegration
             SandboxBattle.PendingEntry=entry;
             StartCoroutine(Launch());
         }
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        static extern void WardenDeploy(string scene,float progress);
+#else
+        static void WardenDeploy(string scene,float progress){}
+#endif
         IEnumerator Launch()
         {
             if(loading)yield break;loading=true;openGate=true;launch.interactable=false;CloseModal();
             info.SaveGame();PlayerPrefs.Save();
+            string destination=levels[levelIndex];
+            WardenDeploy(destination,0);
             message.text="Загрузка полигона…";
             yield return new WaitForSecondsRealtime(.78f);
-            var op=SceneManager.LoadSceneAsync(levels[levelIndex]);
-            while(!op.isDone) { message.text="Загрузка  "+Mathf.RoundToInt(op.progress/.9f*100)+"%";yield return null; }
+            var op=SceneManager.LoadSceneAsync(destination);
+            int shown=0;
+            while(!op.isDone) {
+                int percent=Mathf.RoundToInt(op.progress*100);
+                if(shown!=percent){
+                    shown=percent;message.text="Загрузка  "+shown+"%";
+                    WardenDeploy(destination,op.progress);
+                }
+                yield return null;
+            }
+            WardenDeploy(destination,-1);
         }
         void OnDestroy() { foreach(var resource in owned) if(resource) ReleasePreviewObject(resource); }
     }

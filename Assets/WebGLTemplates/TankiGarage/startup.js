@@ -38,6 +38,7 @@
  window.startTanki=()=>{
   if(started)return;
   started=true;
+  loading.querySelector(".load-brand small").textContent=english()?"HANGAR 01":"АНГАР 01";
   document.getElementById('load-version').textContent='v'+config.productVersion;
   status.textContent=(window.tankiText?.('loading')||(english()?'Preparing the hangar':'Подготовка ангара'))+'…';
   loading.hidden=false;

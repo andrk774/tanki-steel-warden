@@ -24,9 +24,11 @@ namespace TankiIntegration
     var card=Btn(p,"Module "+id,"",24+(j%4)*244,174+(j/4)*172,234,160,id==inspectedModule?new Color(.15f,.29f,.34f):new Color(.035f,.065f,.09f),()=>{inspectedModule=choice;moduleStatus="";Modules();}).transform;
     Panel(card,"Rarity",0,0,234,2,compatible?cyan:muted);
     if(art&&artIndex[id]>=0){int index=artIndex[id];var icon=Rect(card,"Device illustration",50,8,134,96).gameObject.AddComponent<RawImage>();icon.texture=art;icon.raycastTarget=false;icon.uvRect=new Rect((42+(index%7)*233)/1672f,(941-(index<7?328:560))/941f,205/1672f,148/941f);}
-    else{var icon=Rect(card,"Icon",88,18,58,58).gameObject.AddComponent<ModuleIconGraphic>();icon.kind=id==4?4:id==15?5:2;icon.color=cyan;icon.raycastTarget=false;}
+    else{var icon=Rect(card,"Icon",88,18,58,58).gameObject.AddComponent<ModuleIconGraphic>();icon.gameObject.AddComponent<Shadow>().effectDistance=new Vector2(2,-3);icon.kind=id==4?4:id==15?5:2;icon.color=cyan;icon.raycastTarget=false;}
     Label(card,"Name",BattleModule.Names[id],10,106,214,24,14,Color.white,FontStyle.Bold);
-    Label(card,"Level","УРОВЕНЬ "+ModuleProgress.Level(id)+" / 5",10,134,214,20,12,compatible?cyan:muted);
+    int tier=ModuleProgress.Level(id);
+    Label(card,"Level","УРОВЕНЬ "+tier+" / 5",10,132,127,22,14,compatible?cyan:muted);
+    for(int i=0;i<5;i++)Panel(card,"Tier "+i,138+i*17,140,14,5,i<tier?(compatible?cyan:muted):ink);
    }
    Btn(p,"Prev","<",24,705,48,36,ink,()=>{modulePage=1-modulePage;Modules();});Label(p,"Page",(modulePage+1)+" / 2",84,710,90,28,17,Color.white);Btn(p,"Next",">",174,705,48,36,ink,()=>{modulePage=1-modulePage;Modules();});
    var detail=Panel(p,"Details",1010,174,386,535,new Color(.04f,.085f,.11f)).transform;

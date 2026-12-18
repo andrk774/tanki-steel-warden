@@ -151,3 +151,16 @@ test('capture layouts stay distinct on a shared mesh and preserve marker order',
   assert.deepEqual(room.points.map(({p})=>[p.x,p.z]),expected);
  }
 });
+
+test('projectile impact carries the final segment for oriented surface effects',()=>{
+ const {room,map,sim,players:[owner]}=setup();
+ const position={x:0,y:1,z:0};
+ const cast=map.cast;
+ map.cast=(o,d,range,r)=>o===position?{distance:.5}:cast(o,d,range,r);
+ room.projectiles.push({owner,position,direction:{x:0,y:0,z:1},remaining:12});
+ sim.tick(room,.05,0);
+ assert.equal(room.projectiles.length,0);
+ const impact=room.shots.find(s=>s.impactOnly);
+ assert.deepEqual(impact.a,position);
+ assert.deepEqual(impact.b,{x:0,y:1,z:.5});
+});

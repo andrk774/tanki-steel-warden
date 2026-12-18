@@ -6,6 +6,7 @@
   gun:'M4 17v-4l3-4h7l3 4v4H4zm11-7 6-4M7 20h7',
   paint:'m5 4 12 12m-8-9-6 6 7 7 8-8-7-7-2 2zm-5 6h13m3 2q-4 6 0 6t0-6',
   modules:'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm14 0v7m-4-3.5h8',
+  console:'M2 4h20v14H2zM8 22h8M12 18v4M6 9l3 2-3 2m6 0h5',
   settings:'M4 6h8m4 0h4M4 12h3m4 0h9M4 18h9m4 0h3M12 4v4M7 10v4m10 2v4',
   help:'M11 17h.1M9 9a3 3 0 1 1 5 2l-2 1v2M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0',
   friends:'M2 20v-2a6 5 0 0 1 12 0v2M5 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0m10-3a3 3 0 0 1 0 6m2 3q5 1 5 7',
@@ -20,9 +21,20 @@
   orbit:'M3 10c0-6 18-6 18 1 0 6-14 7-18 2l1 5m-1-5 5-1',
  };
  const icon=id=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[id]+'"/></svg>';
+ // Faceted equipment emblems. Only fixed paths are inserted into the SVG.
+ const relief={
+  hull:['M3 22 14 12 38 9 46 16 35 28 10 32Z','M3 22 10 32 35 28 46 16 46 23 35 35 10 39 3 30Z','M9 21 17 15 36 13 30 21 14 24Z','M13 30 33 27 33 31 13 34Z'],
+  gun:['M4 21 13 14 29 14 34 22 25 30 7 29Z','M7 29 25 30 34 22 34 28 25 36 7 34Z','M19 19 42 5 46 9 25 25Z','M10 20 15 17 20 17 14 22Z'],
+  modules:['M5 15 22 6 41 14 24 24Z','M5 15 24 24 41 14 41 29 24 39 5 30Z','M11 15 22 10 35 15 24 20Z','M10 22 20 27 20 33 10 28ZM28 27 37 21 37 26 28 32Z'],
+  paint:['M5 14 29 6 43 13 19 22Z','M5 14 19 22 43 13 43 29 19 39 5 31Z','M13 15 29 10 35 13 19 18Z','M19 28 43 19 43 24 19 34Z']
+ };
+ function equipment(id){
+  return '<svg class="equipment-art" viewBox="0 0 48 44" aria-hidden="true">'+relief[id].map((path,i)=>
+    '<path fill="'+['#b0d2db','#3d667b','#608d9d','#ffad62'][i]+'" d="'+path+'"/>').join('')+'</svg>';
+ }
  const hu=document.createElement('main');hu.id='steel-hangar';hu.hidden=true;
  const action=(id,glyph=id)=>'<button data-action="'+id+'">'+icon(glyph)+'<span></span></button>';
- const item=id=>'<button data-action="'+id+'">'+icon(id)+'<div><small></small><strong></strong></div>'+icon('next')+'</button>';
+ const item=id=>'<button data-action="'+id+'">'+equipment(id)+'<div><small></small><strong></strong></div>'+icon('next')+'</button>';
  const stat=id=>'<div class="spec" data-stat="'+id+'">'+icon(id)+'<small></small><b></b></div>';
  hu.innerHTML='<header><button class="identity"><img alt=""><div><strong></strong><small></small><i></i></div></button>'+
  '<div class="wordmark"><svg viewBox="0 0 48 42" aria-hidden="true"><path fill="currentColor" stroke="none" d="M0 3h10l10 17 4-7 4 7L38 3h10L28 38l-4-7-4 7zM15 3h18l-5 8h-8z"/></svg>STEEL <em>WARDEN</em></div>'+
@@ -34,9 +46,12 @@
  '<div class="orbit">'+icon('orbit')+'<span></span></div>'+
  '<footer><div class="locale"></div><div class="social"></div>'+action('help')+'<span class="version"></span><div class="signout"></div></footer>';
  document.body.append(hu);
- const pilot=document.createElement('button');pilot.type='button';pilot.className='pilot-open';pilot.textContent='⚙+';
+ const pilot=document.createElement('button');pilot.type='button';pilot.className='pilot-open';pilot.innerHTML=icon('console');
  pilot.onclick=window.wardenPilot.open;hu.querySelector('.wallet').prepend(pilot);
  const get=s=>hu.querySelector(s);
+ const badge=document.createElement('span');
+ badge.className='wd-rank';badge.setAttribute('aria-hidden','true');
+ get('.identity').prepend(badge);
  const panel={'.auth-language':'.locale','.friends-launcher':'.social','.chat-launcher':'.social','.support-launcher':'.social','.sw-launch':'.party-anchor','.auth-account':'.signout'};
  const dock=()=>{for(const [selector,slot] of Object.entries(panel)){
   const button=$(selector);if(!button||hu.contains(button))continue;
@@ -57,6 +72,8 @@
   get('.identity img').src='avatars/avatars-'+String(p.avatar||1).padStart(2,'0')+'.png';
   get('.identity strong').textContent=v.name;
   const rank=p.rank;
+  badge.hidden=!rank;
+  if(rank)badge.textContent=String(rank.level).padStart(2,'0');
   get('.identity small').textContent=rank?t(rank.ru,rank.en)+'  ·  '+fmt(rank.xp)+(rank.next?' / '+fmt(rank.next):'')+' XP':t('Профиль','Profile');
   const pct=!rank?0:rank.next?100*(rank.xp-rank.start)/(rank.next-rank.start):100;
   get('.identity i').style.setProperty('--progress',pct+'%');
@@ -98,9 +115,26 @@
  const tools=element('div','bay-tools'),drawer=element('section','design-drawer');
  const styleBtn=button('atelier','',()=>openWorkshop()),viewBtn=button('studio','',()=>inspect());
  tools.append(styleBtn,viewBtn);get('.parts').append(tools);
- drawer.hidden=true;drawer.setAttribute('role','dialog');hu.append(drawer);
+ drawer.hidden=true;drawer.setAttribute('role','dialog');drawer.setAttribute('aria-modal','true');hu.append(drawer);
+ let returnFocus;
  let updateFinishes=null,draft=null,view=false,preview=false,edited='body',editTimer;
+ const cameraBar=element('nav','sw-camera');
+ cameraBar.hidden=true;document.body.append(cameraBar);
+ const views=[['front','Спереди','Front'],['side','Сбоку','Side'],['rear','Сзади','Rear'],
+  ['top','Сверху','Top'],['closer','+','+'],['farther','−','−'],['reset','Сброс','Reset'],['exit','В ангар','Back']];
+ for(const [key] of views){
+  const b=button('camera-'+key,'',()=>{
+   if(key==='exit'){exitView();return;}
+   send('camera:'+key);$('#unity-canvas').focus();
+  });
+  cameraBar.append(b);
+ }
  function labels(){
+  cameraBar.setAttribute('aria-label',t('Камера ангара','Garage camera'));
+  views.forEach(([key,ru,en],i)=>{
+   const b=cameraBar.children[i];b.textContent=t(ru,en);
+   b.setAttribute('aria-label',key==='closer'?t('Приблизить','Zoom in'):key==='farther'?t('Отдалить','Zoom out'):b.textContent);
+  });
   get('[data-action=training]').textContent=t('Обучение','Training');
   pilot.title=t('Пульт пилота','Pilot console');pilot.setAttribute('aria-label',pilot.title);
   get('[data-action=rooms]').textContent=t('Комнаты','Rooms');
@@ -115,7 +149,7 @@
   }
  }
  function resetDrawer(){
-  clearTimeout(editTimer);updateFinishes=null;draft=null;drawer.hidden=true;drawer.replaceChildren();
+  drawer.classList.remove('dossier');cameraBar.hidden=true;clearTimeout(editTimer);updateFinishes=null;draft=null;drawer.hidden=true;drawer.replaceChildren();
   hu.classList.remove('designing');hu.classList.remove('inspecting');view=preview=false;
  }
  function closeDrawer(save=false){
@@ -123,33 +157,44 @@
    if(save){send('apply:'+JSON.stringify(draft));data.style=draft;}
    else send('cancel');
   }
-  resetDrawer();render();$('#unity-canvas').focus();
+  resetDrawer();render();
+  (returnFocus?.isConnected?returnFocus:$('#unity-canvas')).focus({preventScroll:true});returnFocus=null;
  }
  function inspect(paint){
   if(hu.hidden||view)return;
   preview=!!paint;
   if(preview)send('reward:'+paint);
-  view=true;hu.classList.add('inspecting');send('inspect');$('#unity-canvas').focus();
+  cameraBar.hidden=false;view=true;hu.classList.add('inspecting');send('inspect');$('#unity-canvas').focus();
  }
  function exitView(){
   if(!view)return;
-  send('exit');if(preview)send('cancel');
-  hu.classList.remove('inspecting');view=preview=false;
+  cameraBar.hidden=true;send('exit');if(preview)send('cancel');
+  hu.classList.remove('inspecting');view=preview=false;$('#unity-canvas').focus();
  }
  window.previewWardrobeReward=inspect;
  let tap=0,down;
- window.addEventListener('pointerdown',e=>{if(view)down=[e.clientX,e.clientY];},true);
+ window.addEventListener('pointerdown',e=>{down=view&&!cameraBar.contains(e.target)?[e.clientX,e.clientY]:null;},true);
  window.addEventListener('pointerup',e=>{
   if(!view||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>8)return;
   const now=performance.now();if(tap&&now-tap<450){exitView();tap=0;}else tap=now;
  },true);
  window.addEventListener('keydown',e=>{
   if(hu.hidden||(!view&&drawer.hidden))return;
+  if(!drawer.hidden&&e.key==='Tab'){
+   const controls=[...drawer.querySelectorAll('button,select,input,a[href]')].filter(n=>!n.disabled&&n.tabIndex>=0&&n.getClientRects().length);
+   const index=controls.indexOf(document.activeElement);
+   if(controls.length&&(index<0||index===(e.shiftKey?0:controls.length-1))){
+    e.preventDefault();controls[e.shiftKey?controls.length-1:0].focus();
+   }
+   e.stopImmediatePropagation();return;
+  }
+  if(view&&e.key==='Home'){e.preventDefault();send('camera:reset');return;}
   if(e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();if(view)exitView();else closeDrawer();}
   else if(drawer.contains(e.target))e.stopImmediatePropagation();
  },true);
  function openDrawer(title,tag){
   if(!drawer.hidden)closeDrawer();
+  returnFocus=hu.contains(document.activeElement)?document.activeElement:null;
   hu.classList.add('designing');drawer.hidden=false;drawer.setAttribute('aria-label',title);
   const top=element('div','drawer-title'),text=element('div');
   text.append(element('small','',tag),element('h3','',title));
@@ -223,6 +268,16 @@
   const league=t(['Бронза','Серебро','Золото','Алмаз'],['Bronze','Silver','Gold','Diamond'])[p.league||0];
   details.append(element('div','wd-note',t('Лига  ·  ','League  ·  ')+league));
   person.append(get('.identity img').cloneNode(),details);
+  if(p.rank){
+   const rank=p.rank;
+   const strip=element('section','wd-rank-line'),value=element('strong','',t(rank.ru,rank.en));
+   const xp=element('span','',rank.next?rank.xp+' / '+rank.next+' XP':rank.xp+' XP');
+   const meter=element('progress');
+   meter.max=Math.max(1,rank.next-rank.start);meter.value=rank.next?rank.xp-rank.start:meter.max;
+   meter.setAttribute('aria-label',t('Опыт звания','Rank progress'));
+   strip.append(badge.cloneNode(true),value,xp,meter);
+   details.append(strip);
+  }
   const upgrades=(p.upgrades||[]).reduce((a,v)=>a+Number(v.level||0),0),paints=data.paints?.length||0;
   const stats=element('div','wd-stats');
   const record=p.career;
@@ -241,9 +296,11 @@
   for(const [title,goal,value,needed,glyph] of badges){
    const row=element('div',value>=needed?'earned':''),label=element('div');row.innerHTML=icon(glyph);
    label.append(element('strong','',title),element('div','wd-note',goal));
-   row.append(label,element('b','',value>=needed?'✓':value+' / '+needed));list.append(row);
+   const progress=element('progress');progress.max=needed;progress.value=Math.min(value,needed);
+   progress.setAttribute('aria-label',title);label.append(progress);
+   row.append(label,element('b','',value>=needed?t('Получено','Earned'):value+' / '+needed));list.append(row);
   }
-  drawer.append(person,stats,...(record?[element('div','wd-note',t('Зачётные бои после обновления.','Eligible battles since the update.'))]:[]),element('h4','',t('Достижения','Achievements')),list,
+  drawer.classList.add('dossier');drawer.append(person,stats,...(record?[element('div','wd-note',t('Зачётные бои после обновления.','Eligible battles since the update.'))]:[]),element('h4','',t('Достижения','Achievements')),list,
    button('open-squad',t('Перейти к отряду','Open squad'),()=>{closeDrawer();$('.sw-launch')?.click();}));
  }
  get('.identity').onclick=openProfile;

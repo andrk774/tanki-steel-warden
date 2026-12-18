@@ -77,10 +77,11 @@ namespace TankiIntegration
         WardenStyle draft;
         SkinCard rewardPaint;
         bool inspect;
-        float previousZoom;
+        float previousZoom,previousYaw;
         void SetStyle(string command)
         {
             if(command=="editing"){draft=WardenStyle.Parse(JsonUtility.ToJson(WardenStyle.Active));PositionCamera();return;}
+            if(command.StartsWith("camera:")&&inspect){SetCameraView(command.Substring(7));return;}
             if(command=="doors"){openGate=!openGate;return;}
             if(command.StartsWith("preview:"))draft=WardenStyle.Parse(command.Substring(8));
             else if(command.StartsWith("apply:"))
@@ -97,8 +98,10 @@ namespace TankiIntegration
             else if(command=="inspect" || command=="exit"){
                 if(inspect==(command=="inspect"))return;
                 inspect=command=="inspect";
-                if(inspect){previousZoom=distance;distance=.69f;}
-                else distance=previousZoom;
+                if(inspect){
+                    previousZoom=distance;previousYaw=yaw;yaw=0;
+                    elevation=19;azimuth=35;eyeHeight=2.2f;SetCameraView("reset");
+                }else{distance=previousZoom;yaw=previousYaw;}
                 PositionCamera();
                 return;
             }

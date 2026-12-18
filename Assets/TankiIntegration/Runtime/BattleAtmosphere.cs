@@ -17,6 +17,7 @@ namespace TankiIntegration
 
         void SetupAtmosphere(Light sun)
         {
+            DressArena(sun);
             daylightSource=sun;daylight=sun.intensity;midday=sun.transform.rotation;
             clearSky=RenderSettings.fogColor;clearDistance=RenderSettings.fogEndDistance;
             if(BrowserGraphics.Level>0&&!snowfall)
@@ -35,6 +36,7 @@ namespace TankiIntegration
                 bool bar=(x+Mathf.Abs(y-8)/2)%12<8;
                 tread.SetPixel(x,y,new Color(1,1,1,(bar?.69f:.12f)*Mathf.Clamp01(Mathf.Min(y,15-y)*.47f)));
             }
+            atmosphereAssets.Add(tread);
             tread.Apply(true,true);rubber.mainTexture=tread;
             previousLocation=playerTank.transform.position;
             for(int i=0;i<2;i++)
@@ -106,6 +108,7 @@ namespace TankiIntegration
                 }
             }
             float cloud=Mathf.SmoothStep(0,1,.5f-.5f*Mathf.Cos(elapsedWeather*.092f));
+            AnimateSky(cloud);
             daylightSource.intensity=daylight*(1-.39f*cloud);
             daylightSource.transform.rotation=Quaternion.AngleAxis(13*Mathf.Sin(elapsedWeather*.029f),Vector3.up)*midday;
             cameraRig.backgroundColor=RenderSettings.fogColor=Color.Lerp(clearSky,new Color(.39f,.46f,.53f)*daylight,.64f*cloud);

@@ -20,10 +20,77 @@ const unityFixture=`window.createUnityInstance=async()=>{
    if(english)await p.addInitScript(()=>localStorage.setItem('tanki.language','en'));
    await p.route('**/Build/fixture-unity.js',r=>r.fulfill({contentType:'application/javascript',body:unityFixture}));
    await p.goto(f.url);await p.locator('[data-play]').first().click();await p.locator('.sw-lobby-launcher:not([hidden])').waitFor();
+   await p.waitForFunction(()=>typeof window.wardenHangar==='function'&&getComputedStyle(document.querySelector('#steel-hangar')).getPropertyValue('--loaded'));
+   assert(await p.evaluate(()=>{
+    window.cameraCommands=[];
+    const original=window.unityInstance.SendMessage;
+    window.unityInstance.SendMessage=(target,method,command)=>{
+     if(method==='HangarAction')window.cameraCommands.push(command);
+     else original(target,method,command);
+    };
+    return window.wardenHangar(JSON.stringify({name:'Pilot',module:'Repair',crystals:2400,hull:'Hunter',gun:'Smoky',map:'SandboxBattle',title:'Sandbox',index:0,total:3,version:'0.3',armor:100,speed:10,shield:50}));
+   }));
+   const save=async(name,locator=p)=>{
+    if(!process.env.SW_SCREENSHOT_DIR)return;
+    fs.mkdirSync(process.env.SW_SCREENSHOT_DIR,{recursive:true});
+    await locator.screenshot({path:path.join(process.env.SW_SCREENSHOT_DIR,name+'-'+p.viewportSize().width+'.png')});
+   };
+   await p.evaluate(()=>{
+    window.LibraryManager={library:{}};window.mergeInto=Object.assign;window.UTF8ToString=s=>s;
+   });
+   await p.addScriptTag({content:fs.readFileSync(path.join(__dirname,'../../Assets/Plugins/WebGL/TankiLocale.jslib'),'utf8')});
+   for(const key of Object.keys(maps)){
+    await p.evaluate(k=>LibraryManager.library.WardenDeploy(k,.42),key);
+    assert.equal(await p.locator('#sw-deploy progress').evaluate(x=>x.value),42);
+    await p.evaluate(()=>new Promise(resolve=>setTimeout(resolve,280)));
+    await save('deploy-'+key);
+   }
+   await p.evaluate(()=>LibraryManager.library.WardenDeploy('QuarryBattle',-1));
+   assert(await p.locator('#sw-deploy').isHidden());
+   await save('hangar');
+   await p.locator('#steel-hangar .identity').click();
+   const profile=p.locator('.design-drawer.dossier');
+   await profile.waitFor();
+   assert(await profile.locator('.wd-badges progress').count()>=4);
+   assert(await profile.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+   await save('profile',profile);
+   await p.keyboard.press('Shift+Tab');
+   assert(await profile.locator('.open-squad').evaluate(n=>n===document.activeElement));
+   await p.keyboard.press('Tab');
+   assert(await profile.locator('.close-design').evaluate(n=>n===document.activeElement));
+   await p.keyboard.press('Escape');
+   assert(await p.locator('#steel-hangar .identity').evaluate(n=>n===document.activeElement));
+   await p.locator('#steel-hangar .studio').click();
+   const bar=p.locator('.sw-camera');
+   await bar.waitFor();
+   assert(await bar.evaluate(node=>[...node.children].every(button=>{
+    const box=button.getBoundingClientRect();
+    return box.width>0&&box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight;
+   })));
+   if(process.env.SW_SCREENSHOT_DIR){
+    fs.mkdirSync(process.env.SW_SCREENSHOT_DIR,{recursive:true});
+    await bar.screenshot({path:path.join(process.env.SW_SCREENSHOT_DIR,'camera-'+p.viewportSize().width+'.png')});
+   }
+   const presets=['front','side','rear','top','closer','farther','reset'];
+   for(const key of presets)await bar.locator('.camera-'+key).click();
+   await bar.locator('.camera-exit').click();
+   assert(await bar.isHidden());
+   assert.deepEqual(await p.evaluate(()=>cameraCommands),['style:inspect',...presets.map(k=>'style:camera:'+k),'style:exit']);
+   await p.locator('#steel-hangar .studio').click();await p.keyboard.press('Escape');
+   assert(await bar.isHidden());
+   await p.evaluate(()=>{
+    window.fixtureGarage=window.tankiGarageTarget;
+    LibraryManager.library.WardenDeploy('QuarryBattle',.9);
+    LibraryManager.library.TankiSceneChanged('QuarryBattle');
+   });
+   assert(await p.locator('#sw-deploy').isHidden());
+   await p.evaluate(()=>{LibraryManager.library.TankiSceneChanged('Garage');LibraryManager.library.TankiGarageReady(window.fixtureGarage);});
+   await p.evaluate(()=>window.wardenHangar(''));
    await p.locator('.sw-lobby-launcher').click();await p.locator('.sw-lobby').waitFor();
    await p.waitForFunction(()=>!document.querySelector('.sw-lobby-controls button').disabled);return p;
   }
   const host=await open(a,false),guest=await open(b,true);
+  console.log('PASS deployment, profile focus, inspection toolbar RU/EN, four angles, zoom, reset, exit and Escape; Unity receiver stubbed');
   await host.getByText('Управление в бою',{exact:true}).focus();
   await host.keyboard.press('Enter');
   await host.locator('.sw-guide kbd').first().waitFor();

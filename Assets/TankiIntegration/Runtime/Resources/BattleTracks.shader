@@ -13,9 +13,13 @@ Shader "Tanki/Moving Tracks"
    float phase=frac((i.beltUV.x-lerp(_LeftOffset,_RightOffset,i.side))*3);
    float rib=smoothstep(.08,.15,phase)*(1-smoothstep(.67,.75,phase));
    float edge=1-smoothstep(.37,.48,abs(frac(i.beltUV.y)-.5));
+   float fade=1-smoothstep(.12,.5,fwidth(i.beltUV.x)*3);
+   float bevel=(smoothstep(.06,.13,phase)*(1-smoothstep(.13,.2,phase)))*fade;
+   rib=lerp(.6,rib,fade);
    float dirt=(1-rib)*.35;
    o.Albedo=lerp(_Color.rgb*lerp(.35,1.35,rib)*lerp(.6,1,edge),float3(.27,.23,.17),dirt);
-   o.Metallic=lerp(.62,.2,dirt);o.Smoothness=lerp(.08,.28,rib);o.Occlusion=lerp(.5,1,rib);o.Alpha=1;
+   o.Albedo+=bevel*float3(.13,.14,.15);
+   o.Metallic=lerp(.68,.2,dirt)+bevel*.24;o.Smoothness=lerp(.08,.28,rib)+.28*bevel;o.Occlusion=lerp(.5,1,rib);o.Alpha=1;
   }
   ENDCG
  }

@@ -34,7 +34,7 @@ namespace TankiIntegration
         int kills, shots, hits, reward;
         bool leaving;
         string defeatReason="";
-        GUIStyle textStyle, titleStyle, smallStyle, buttonStyle,choiceStyle;
+        GUIStyle textStyle, titleStyle, smallStyle, buttonStyle,choiceStyle,commandStyle,primaryStyle;
         float cameraBoom,cameraBoomVelocity,damageFlash;
         bool cameraObstructed;
         Vector3 smoothFocus,focusVelocity;
@@ -197,7 +197,7 @@ namespace TankiIntegration
         {
             var victim=hit.collider.GetComponent<BattleTank>();
             if(victim && victim.team!=source.team)ApplyHit(source,victim,damage,direction,true);
-            effects.Impact(hit.point);
+            effects.Impact(hit.point,direction);
         }
         void ApplyHit(BattleTank source,BattleTank victim,float damage,Vector3 direction,bool count)
         {
@@ -267,6 +267,7 @@ namespace TankiIntegration
         void Finish(bool victory,string reason,bool draw=false)
         {
             if(!Running)return; // One settlement per mission, even on repeated death callbacks.
+            resultAt=Time.unscaledTime;
             state=draw?State.Draw:victory?State.Victory:State.Defeat;defeatReason=reason;
             reward=victory&&!draw?(Mission==1?350:TeamMode?300:Mission==2?250:150)*new[]{80,100,130}[Difficulty]/100:0;
             if(Application.platform==RuntimePlatform.WebGLPlayer||developerUsed||Mission==7)reward=0;
@@ -324,10 +325,40 @@ namespace TankiIntegration
             titleStyle=new GUIStyle(textStyle){fontSize=36,fontStyle=FontStyle.Bold};smallStyle=new GUIStyle(textStyle){fontSize=Mathf.RoundToInt(17*PilotControls.TextScale)};
             buttonStyle=new GUIStyle(GUI.skin.button){font=interfaceFont,fontSize=Mathf.RoundToInt(22*PilotControls.TextScale),fontStyle=FontStyle.Bold};
             choiceStyle=new GUIStyle(buttonStyle){fontSize=16};
+            commandStyle=new GUIStyle(textStyle){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
+            primaryStyle=new GUIStyle(commandStyle){normal={textColor=new Color(.04f,.09f,.12f)}};
         }
         void Paint(Rect r,Color color){GUI.color=color;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;}
         void Text(string s,float x,float y,float w=700,float h=35,GUIStyle style=null){GUI.Label(new Rect(x,y,w,h),GameLanguage.Tr(s),style??textStyle);}
-        bool Button(string s,float x,float y,float w=270){return GUI.Button(new Rect(x,y,w,54),GameLanguage.Tr(s),buttonStyle);}
+        static readonly Color Mint=new Color(.49f,.89f,.83f), Amber=new Color(1,.67f,.39f), Coral=new Color(1,.46f,.38f);
+        bool Button(string s,float x,float y,float w=270,bool primary=false)=>Command(new Rect(x,y,w,54),s,primary);
+        bool Command(Rect rect,string caption,bool primary=false)
+        {
+            bool clicked=GUI.Button(rect,GUIContent.none,GUIStyle.none);
+            bool hover=GUI.enabled&&rect.Contains(Event.current.mousePosition);
+            Color fill=primary?Amber:new Color(.08f,.17f,.22f);
+            Paint(rect,hover?Color.Lerp(fill,Color.white,.16f):fill);
+            Paint(new Rect(rect.x,rect.y,rect.width,2),primary?new Color(1,.84f,.62f):Mint);
+            GUI.Label(rect,GameLanguage.Tr(caption),primary?primaryStyle:commandStyle);
+            return clicked;
+        }
+        void ResultStat(int index,string label,string value,Color accent)
+        {
+            float x=466+index*220, y=390+12*(1-ResultProgress(.06f*index));
+            Paint(new Rect(x,y,206,82),new Color(.07f,.15f,.19f));
+            Paint(new Rect(x,y,3,82),accent);
+            Text(label,x+14,y+4,186,30,smallStyle);
+            Text(value,x+14,y+32,186,45,titleStyle);
+        }
+        float resultAt;
+        float ResultProgress(float delay=0)=>PilotControls.Motion<.01f?1:
+            Mathf.SmoothStep(0,1,(Time.unscaledTime-resultAt-delay)/.42f);
+        void ResultAccent(float x,float y,float width,Color accent)
+        {
+            float extent=width*ResultProgress();
+            if(extent<=0)return;
+            Paint(new Rect(x+(width-extent)/2,y,extent,4),accent);
+        }
         void OnGUI()
         {
             if(!playerTank || !cameraRig)return;Styles();
@@ -347,7 +378,7 @@ namespace TankiIntegration
             if(nextWave>0)Text("Подкрепление через "+Mathf.CeilToInt(nextWave-Time.time)+" с",42,124,450,35);
             if(Mission==2)Text("До базы: "+Mathf.RoundToInt(Vector3.Distance(playerTank.transform.position,spawnPoints[0]))+" м",42,159,450,35,smallStyle);
             Paint(new Rect(710,22,180,60),ink);Text(Mission==4?"∞":((int)remaining/60).ToString("00")+":"+((int)remaining%60).ToString("00"),751,33,140,45,titleStyle);
-            if(GUI.Button(PauseArea,GameLanguage.Tr("ПАУЗА"),buttonStyle) && Running)state=State.Paused;
+            if(Command(PauseArea,"ПАУЗА") && Running)state=State.Paused;
             Paint(new Rect(24,760,405,118),ink);Text("БРОНЯ  "+Mathf.CeilToInt(playerTank.health)+" / "+(int)playerTank.maxHealth,42,775,380,30,smallStyle);
             Paint(new Rect(42,810,365,12),new Color(.2f,.2f,.2f));Paint(new Rect(42,810,365*playerTank.health/playerTank.maxHealth,12),gold);
             Text("ЩИТ  "+Mathf.CeilToInt(playerTank.shield),42,831,160,30,smallStyle);
@@ -425,28 +456,35 @@ namespace TankiIntegration
                 return;
             }
             Paint(new Rect(0,0,1600,900),new Color(0,.015f,.03f,.62f));Paint(new Rect(420,225,760,450),ink);
-            Paint(new Rect(420,225,760,3),gold);
+            if(state==State.Briefing||state==State.Paused)Paint(new Rect(420,225,760,3),Amber);
             if(state==State.Briefing)
             {
                 Text("ОПЕРАЦИЯ "+MapName,466,262,680,55,titleStyle);
                 BriefingOptions();
                 if(Mission==3&&AdminProfileSync.DeveloperAllowed)networkPractice=GUI.Toggle(new Rect(466,530,650,30),networkPractice,"Тренировка владельца: вход без второго игрока, без наград",smallStyle);
-                if(Button(Mission==3?"ПОДКЛЮЧИТЬСЯ":"НАЧАТЬ БОЙ",466,568,300)){if(Mission==3 || Mission!=4 && AdminProfileSync.Online)ConnectNetwork();else {state=State.Playing;Debug.Log("SANDBOX_STARTED");}}
+                if(Button(Mission==3?"ПОДКЛЮЧИТЬСЯ":"НАЧАТЬ БОЙ",466,568,300,true)){if(Mission==3 || Mission!=4 && AdminProfileSync.Online)ConnectNetwork();else {state=State.Playing;Debug.Log("SANDBOX_STARTED");}}
                 if(Button("В АНГАР",812,568,300))ReturnToGarage();
             }
             else if(state==State.Paused)
             {
                 SoundControls();
                 Text("ПАУЗА",466,270,650,55,titleStyle);Text(networkActive?"Сетевой матч продолжается. Esc — вернуться.":"Бой остановлен. Продолжить — Esc.",466,350);
-                if(Button("ПРОДОЛЖИТЬ",466,470,646)){BattleSoundSettings.Save();state=State.Playing;}
+                if(Button("ПРОДОЛЖИТЬ",466,470,646,true)){BattleSoundSettings.Save();state=State.Playing;}
                 if(!networkActive&&Button("ЗАНОВО",466,558,300))RestartMission();if(Button("В АНГАР",812,558,300))ReturnToGarage();
             }
             else
             {
-                Text(Mission==7&&state==State.Victory?WardenText("ОБУЧЕНИЕ ЗАВЕРШЕНО","TRAINING COMPLETE"):state==State.Draw?"НИЧЬЯ":state==State.Victory?"ПОБЕДА":"ПОРАЖЕНИЕ",466,260,660,55,titleStyle);
-                Text((TeamMode?"Счёт: "+Mathf.FloorToInt(teamScores[0])+" : "+Mathf.FloorToInt(teamScores[1])+" · ":"")+(state==State.Victory?"Операция завершена.":defeatReason),466,327,650,55,smallStyle);
-                Text("Уничтожено: "+kills+WardenText("   Помощь: ","   Assists: ")+assists+"   Точность: "+(shots>0?Mathf.RoundToInt(100f*hits/shots):0)+"%\nВремя: "+(int)elapsed+" с     Награда: "+reward+" кристаллов",466,395,660,100);
-                if(Button("ЕЩЁ БОЙ",466,568,300))RestartMission();if(Button("В АНГАР",812,568,300))ReturnToGarage();
+                Color accent=state==State.Draw?Amber:state==State.Victory?Mint:Coral;
+                ResultAccent(420,225,760,accent);
+                string result=state==State.Draw?WardenText("НИЧЬЯ","DRAW"):state==State.Victory?WardenText("ПОБЕДА","VICTORY"):WardenText("ПОРАЖЕНИЕ","DEFEAT");
+                Text(Mission==7&&state==State.Victory?WardenText("ОБУЧЕНИЕ ЗАВЕРШЕНО","TRAINING COMPLETE"):result,466,260,660,55,titleStyle);
+                string score=TeamMode?WardenText("Счёт: ","Score: ")+Mathf.FloorToInt(teamScores[0])+" : "+Mathf.FloorToInt(teamScores[1])+" · ":"";
+                Text(score+(state==State.Victory?WardenText("Операция завершена.","Mission complete."):GameLanguage.Tr(defeatReason)),466,327,650,55,smallStyle);
+                ResultStat(0,WardenText("Уничтожено","Kills"),kills.ToString(),accent);
+                ResultStat(1,WardenText("Помощь","Assists"),assists.ToString(),accent);
+                ResultStat(2,WardenText("Точность","Accuracy"),(shots>0?Mathf.RoundToInt(100f*hits/shots):0)+"%",accent);
+                Text(WardenText("Время  ","Time  ")+(int)elapsed/60+":"+((int)elapsed%60).ToString("00")+WardenText("     Кристаллы  +","     Crystals  +")+reward,466,493,650,44);
+                if(Button(WardenText("ЕЩЁ БОЙ","REMATCH"),466,568,300,true))RestartMission();if(Button("В АНГАР",812,568,300))ReturnToGarage();
             }
         }
         void SoundControls()

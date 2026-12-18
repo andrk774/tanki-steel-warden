@@ -10,6 +10,7 @@ namespace TankiIntegration
   Vector3 rest;
   Quaternion alignment;
   bool mounted;
+  Camera view;
   public void SetSuspension(float pitch,float roll,float blend)
   {
    if(!mounted){rest=transform.localPosition;alignment=transform.localRotation;mounted=true;}
@@ -25,8 +26,8 @@ namespace TankiIntegration
    travel=Mathf.Repeat(travel+distance,Perimeter);pendingDistance+=distance;
    // Keep physical travel exact; only reduce cosmetic work on the low preset.
    if(Application.isPlaying&&Time.time<nextPoseAt)return;
-   var camera=Camera.main;
-   float distanceSquared=camera?(camera.transform.position-transform.position).sqrMagnitude:0;
+   if(!view)view=Camera.main;
+   float distanceSquared=view?(view.transform.position-transform.position).sqrMagnitude:0;
    nextPoseAt=Time.time+(distanceSquared>65*65?.2f:distanceSquared>35*35||BrowserGraphics.Level==0?.05f:0);distance=pendingDistance;pendingDistance=0;Pose();
    if(wheels!=null)foreach(var wheel in wheels)if(wheel)wheel.Rotate(Vector3.up,-distance/.335f*Mathf.Rad2Deg,Space.Self);
   }

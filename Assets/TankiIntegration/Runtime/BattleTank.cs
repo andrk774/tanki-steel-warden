@@ -169,7 +169,13 @@ namespace TankiIntegration
             if(ConceptSeries.WeaponBase(weaponName)=="Twins")origin+=turret.right*((barrel++%2==0?-.22f:.22f));
             battle.Fire(this,(aimPoint-origin).normalized,player?Damage:Damage*new[]{.3f,.45f,.65f}[battle.Difficulty],origin);
         }
-        public void Kick(){recoil=Mathf.Min(.28f,recoil+(ConceptSeries.WeaponBase(weaponName)=="Railgun"?.2f:ConceptSeries.WeaponBase(weaponName)=="Smoky"?.15f:ConceptSeries.WeaponBase(weaponName)=="Firebird"?.008f:.035f));recoilVelocity=0;}
+        public void Kick()
+        {
+            string gun=ConceptSeries.WeaponBase(weaponName);
+            float impulse=gun=="Railgun"?.2f:gun=="Smoky"?.15f:gun=="Firebird"?.008f:.035f;
+            recoil=Mathf.Min(.28f,recoil+impulse);recoilVelocity=0;
+            if(chassis&&turret)chassis.Recoil(turret.forward,impulse);
+        }
         void LateUpdate()
         {
             if(!turret)return;

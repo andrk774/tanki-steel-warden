@@ -105,10 +105,17 @@ Shader "Steel Warden/Boreal Coat"
                 baseColor = iron * half3(.62,.69,.74) * (.62 + rim * 2 + hub * .55);
                 baseColor *= 1 - .75 * smoothstep(.45,.48,r);
             }
+            // Fine steel grain fades with the screen footprint; keep painted markings intact.
+            half fade = 1-smoothstep(.012,.065,max(fwidth(uv.x),fwidth(uv.y)));
+            half grain = (tex2D(_Steel,uv*6).g-iron.g)*fade;
+            half grime = (1-smoothstep(-.2,.6,p.y))*(1-_Turret)*saturate(.48+grit*.4);
+            baseColor *= 1+grain*.24;
+            baseColor = lerp(baseColor,baseColor*half3(.72,.65,.57),grime*.55);
             o.Albedo = saturate(baseColor * _PaintColor.rgb);
             o.Metallic = lerp((_Series>3.5 && _Series<4.5) ? .057 : .22,.61,metal);
             o.Smoothness = saturate(.38 + iron.g * .61 - .22*scuff + .13*step(5.5,_Series));
-            o.Occlusion = 1;
+            o.Smoothness = saturate(o.Smoothness+.14*metal-.17*grime+grain*.35);
+            o.Occlusion = 1-.18*grime;
             o.Alpha = 1;
         }
         ENDCG

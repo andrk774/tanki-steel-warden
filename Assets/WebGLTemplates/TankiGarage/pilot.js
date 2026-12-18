@@ -107,9 +107,11 @@
   else{Object.assign(control,{type:'range',min,max,step,value:pref[key]});}
   const group=el('span'),val=el('output');group.append(control,val);
   function update(){if(min!==undefined)val.textContent=' '+control.value;}
+  control.setAttribute('aria-label',name);
   control.oninput=()=>{pref[key]=min===undefined?control.checked:Number(control.value);update();save();};update();row(name,group);
  }
  function render(){
+  modal.scrollTop=0;
   const gen=++revision;focusKey=-1;cancelAnimationFrame(frame);body.replaceChildren();notice.textContent='';
   title.textContent=tr('Пульт пилота','Pilot console');close.setAttribute('aria-label',tr('Закрыть','Close'));
   nav.replaceChildren();
@@ -170,7 +172,11 @@
     select.value=mode;select.onchange=()=>{mode=select.value;render();};row(tr('Режим','Mode'),select);
     body.append(el('h3',tr('Победы / бои с версии 0.3','Wins / rounds since 0.3')));
     if(!data.board.length)body.append(el('p',tr('Участников пока нет','No entries yet')));
-    data.board.forEach((p,n)=>row((n+1)+'. '+p.name,el('span',p.wins+' / '+p.battles)));
+    data.board.forEach((p,n)=>{
+     row(p.name,el('span',p.wins+' / '+p.battles));
+     const item=body.lastElementChild;item.classList.add('standing');
+     item.prepend(el('b',String(n+1).padStart(2,'0'),'place'));
+    });
    }else{
     if(!data.purchases.length)body.append(el('p',tr('Покупок пока нет','No purchases recorded')));
     for(const x of data.purchases)row(new Date(x.time).toLocaleString()+' · '+x.item,el('span',(x.crystals?'−'+x.crystals+' ◆':'−'+x.coins+' TC')+' → '+x.balance+' ◆ / '+x.tankcoins+' TC'));
