@@ -226,10 +226,22 @@ namespace TankiIntegration
         Light inspectionLight;
         float elevation,azimuth,zoomTarget=.69f,eyeHeight=2.2f;
         float targetElevation,targetAzimuth,targetHeight=2.2f;
+        bool orbitActive;
         void SetCameraView(string preset)
         {
             if(preset=="closer"||preset=="farther"){
                 zoomTarget=Mathf.Clamp(zoomTarget+(preset=="closer"?-.075f:.075f),.46f,1.15f);
+                return;
+            }
+            orbitActive=preset=="rotate";
+            if(orbitActive||preset=="stop")return;
+            if(preset=="tracks"||preset=="gun")
+            {
+                bool tracks=preset=="tracks";
+                targetAzimuth=tracks?81:49;
+                targetElevation=tracks?4:13;
+                targetHeight=tracks?1.06f:3.02f;
+                zoomTarget=tracks?.47f:.49f;
                 return;
             }
             targetAzimuth=preset=="side"?90:preset=="rear"?180:preset=="front"?0:35;
@@ -239,6 +251,7 @@ namespace TankiIntegration
         }
         void OrbitCamera()
         {
+            if(orbitActive)targetAzimuth=Mathf.Repeat(targetAzimuth+14*Time.unscaledDeltaTime,360);
             float blend=1-Mathf.Exp(-10*Time.unscaledDeltaTime);
             elevation=Mathf.Lerp(elevation,targetElevation,blend);
             azimuth=Mathf.LerpAngle(azimuth,targetAzimuth,blend);
@@ -255,6 +268,10 @@ namespace TankiIntegration
             float offset=cameraAspect<.92f && draft!=null && !inspect ? 4.85f : 0;
             inspectionLight.enabled=inspect&&BrowserGraphics.Level>0;
             if(inspect){
+                // Grazing light picks out the treads and softens as the camera zooms out.
+                inspectionLight.intensity=Mathf.Lerp(1.8f,1.15f,Mathf.InverseLerp(.46f,1.15f,distance));
+                inspectionLight.color=Color.Lerp(new Color(1,.89f,.76f),new Color(.78f,.89f,1),
+                    Mathf.InverseLerp(1,3,eyeHeight));
                 Vector3 focus=Vector3.up*eyeHeight;
                 // Stay inside the rear catwalk, ceiling trusses and side workshops.
                 // Compensate for shortened camera travel with the field of view.
@@ -284,6 +301,7 @@ namespace TankiIntegration
                 float scroll=Input.mouseScrollDelta.y;
                 if(inspect){
                     if(Input.GetMouseButton(0)){
+                        orbitActive=false;
                         targetAzimuth+=Input.GetAxis("Mouse X")*4;
                         targetElevation=Mathf.Clamp(targetElevation-Input.GetAxis("Mouse Y")*3,4,63);
                     }

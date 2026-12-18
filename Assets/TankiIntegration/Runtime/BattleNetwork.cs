@@ -28,7 +28,7 @@ namespace TankiIntegration
         int countdown,votes,activeTime,requiredTime;
         float retryUntil;
         string disconnectedReason;
-        [System.Serializable] public class NetworkPacket {public bool drill,obstructed,rematch,voted;public int coverStage,votes,activeSeconds,requiredSeconds,tick;public bool warming;public int countdown;public RankProgress progress;public int trainingStep;public NetworkReward reward;public SupplyPacket[] drops;public SupplyPacket lastDrop;public string type,id,room,message,map,match;public int protocol;public bool started,finished,developer,practice,solo,victory,draw,teamBattle,closed;public int mercy;public int award,wave;public float hold;public Vector3 objective;public ControlPoint[] points;public float[] scores;public float remaining;public NetworkPlayer[] players;public NetworkShot[] shots;public NetworkBolt[] projectiles;public NetworkDevice[] devices;}
+        [System.Serializable] public class NetworkPacket {public string contract;public bool drill,obstructed,rematch,voted;public int coverStage,votes,activeSeconds,requiredSeconds,tick;public bool warming;public int countdown;public RankProgress progress;public int trainingStep;public NetworkReward reward;public SupplyPacket[] drops;public SupplyPacket lastDrop;public string type,id,room,message,map,match;public int protocol;public bool started,finished,developer,practice,solo,victory,draw,teamBattle,closed;public int mercy;public int award,wave;public float hold;public Vector3 objective;public ControlPoint[] points;public float[] scores;public float remaining;public NetworkPlayer[] players;public NetworkShot[] shots;public NetworkBolt[] projectiles;public NetworkDevice[] devices;}
         [System.Serializable] class NetworkInput {public string type="input";public float drive,turn,aim,pitch;public bool fire;}
         readonly Dictionary<string,Transform> moduleDevices=new Dictionary<string,Transform>();
         readonly Dictionary<string,BattleTank> peers=new Dictionary<string,BattleTank>();
@@ -105,6 +105,9 @@ namespace TankiIntegration
             if(teamBattle)networkStatus=(watching?"Наблюдение":closedMatch?"Закрытый бой":"Командный бой")+"  ·  "+(int)teamScores[0]+" : "+(int)teamScores[1]+(!networkStarted&&countdown==0?"  ·  Ожидание команд":"")+(packet.mercy>0?"  ·  До завершения "+packet.mercy+" с":"");
             else if(watching)networkStatus="Наблюдение за другом";
             if(warming&&countdown>0&&!teamBattle)networkStatus=WardenText("Комната  ·  ","Room  ·  ")+roomName;
+            if(ContractMode && !packet.finished)
+                networkStatus=packet.contract=="armor"?WardenText("+45 · сохраните 50% брони","+45 · keep 50% armor"):
+                    WardenText("+45 · оставьте 20 с в запасе","+45 · finish with 20 s left");
             if(Mission==7)networkStatus=WardenText("Обучение · серверный полигон","Training · server arena");
             foreach(var p in packet.players)
             {

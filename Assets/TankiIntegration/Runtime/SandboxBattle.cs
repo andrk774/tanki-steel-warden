@@ -48,7 +48,7 @@ namespace TankiIntegration
         {
             Time.timeScale=1;state=State.Briefing;AudioListener.volume=BattleSoundSettings.Master;
             Difficulty=Mathf.Clamp(PlayerPrefs.GetInt("Sandbox.Difficulty",1),0,2);
-            Mission=Mathf.Clamp(PlayerPrefs.GetInt("Sandbox.Mission",0),0,7);
+            Mission=Mathf.Clamp(PlayerPrefs.GetInt("Sandbox.Mission",0),0,9);
             if(!GameInfoSaver.instance){SceneManager.LoadScene("Garage");return;}
             if(!navigation || spawnPoints==null || spawnPoints.Length<4)throw new System.InvalidOperationException("Sandbox navigation/spawns missing");
             navInstance=NavMesh.AddNavMeshData(navigation);
@@ -67,7 +67,9 @@ namespace TankiIntegration
             cameraRig.gameObject.AddComponent<AudioListener>();
             var sun=new GameObject("Sandbox sun").AddComponent<Light>();sun.type=LightType.Directional;
             sun.transform.rotation=Quaternion.Euler(48,-35,0);sun.intensity=1.1f;sun.color=new Color(1,.94f,.82f);sun.shadows=LightShadows.Soft;
-            QualitySettings.shadowDistance=65;QualitySettings.pixelLightCount=2;
+            sun.shadowBias=.025f;sun.shadowNormalBias=.22f;
+            sun.shadows=BrowserGraphics.Level>1?LightShadows.Soft:LightShadows.Hard;
+            QualitySettings.pixelLightCount=BrowserGraphics.Level>1?4:2;
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Trilight;
             RenderSettings.ambientSkyColor=new Color(.64f,.72f,.8f);RenderSettings.ambientEquatorColor=new Color(.42f,.47f,.51f);RenderSettings.ambientGroundColor=new Color(.27f,.28f,.25f);
             RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogColor=cameraRig.backgroundColor;RenderSettings.fogStartDistance=130;RenderSettings.fogEndDistance=440;
@@ -120,7 +122,7 @@ namespace TankiIntegration
             if(networkActive)UpdateNetwork();
             if(Running && !networkActive)
             {
-                elapsed+=Time.deltaTime;remaining=Mission==4?0:Mathf.Max(0,(Mission==7?600:300)-elapsed);
+                elapsed+=Time.deltaTime;remaining=Mission==4?0:Mathf.Max(0,OperationSeconds-elapsed);
                 if(Mission!=4 && remaining<=0){if(TeamMode)FinishTeams("Время боя истекло");else Finish(false,"Время операции истекло");}
                 if(Mission==7)AdvanceTraining();else AdvanceMission();
             }
@@ -132,10 +134,14 @@ namespace TankiIntegration
             }
         }
         void LateUpdate(){if(playerTank){if(Running && !networkActive)ResolveContacts();UpdateCamera(false);TickAtmosphere();}}
+        float cameraLead;
         void UpdateCamera(bool snap)
         {
             if(snap){focusVelocity=Vector3.zero;cameraBoomVelocity=0;}
             viewYaw=snap?playerTank.transform.eulerAngles.y:Mathf.LerpAngle(viewYaw,playerTank.transform.eulerAngles.y,1-Mathf.Exp(-6*Time.deltaTime));
+            float targetLead=playerTank.chassis && !playerTank.dead?
+                Mathf.Clamp(playerTank.chassis.ForwardSpeed*.14f,-.65f,1.45f)*PilotControls.Motion:0;
+            cameraLead=snap?0:Mathf.Lerp(cameraLead,targetLead,1-Mathf.Exp(-4*Time.deltaTime));
             Vector3 focus=playerTank.transform.position+Vector3.up*2;
             if(Running && AdminProfileSync.InputFocused && !PointerOverUI)
             {
@@ -145,7 +151,7 @@ namespace TankiIntegration
             }
             smoothFocus=snap?focus:Vector3.SmoothDamp(smoothFocus,focus,ref focusVelocity,.12f);
             Quaternion heading=Quaternion.Euler(0,viewYaw,0);
-            Vector3 desired=smoothFocus+heading*new Vector3(0,viewDistance*.54f,-viewDistance);
+            Vector3 desired=smoothFocus+heading*new Vector3(0,viewDistance*.54f+.18f*Mathf.Abs(cameraLead),-viewDistance-Mathf.Abs(cameraLead)*.58f);
             // Trace from the hull, not above the turret, so low walls cannot hide the entire tank.
             Vector3 traceStart=playerTank.transform.position+Vector3.up*.8f,offset=desired-traceStart;
             float allowed=BattleCamera.ClearDistance(traceStart,desired,.4f,1<<WorldLayer);
@@ -174,7 +180,7 @@ namespace TankiIntegration
             cameraRig.transform.position=cameraPosition;
             // Keep the reticle ahead as the camera squeezes against cover.
             float proximity=Mathf.SmoothStep(0,1,1-cameraBoom/8);
-            cameraRig.transform.LookAt(Vector3.Lerp(smoothFocus,focus,proximity)+heading*Vector3.forward*(2.5f+2*proximity));
+            cameraRig.transform.LookAt(Vector3.Lerp(smoothFocus,focus,proximity)+heading*Vector3.forward*(2.5f+2*proximity+cameraLead*(1-proximity)));
         }
         public Vector3 MouseAim()
         {
@@ -265,7 +271,7 @@ namespace TankiIntegration
             {
                 kills++;Debug.Log("SANDBOX_KILL: "+kills);
                 if(bots.All(b=>b.dead || b.team==0))
-                {if(Mission==0 || Mission==1 && wave==3)Finish(true,"");else nextWave=Time.time+5;}
+                {if(Mission==0 || Mission==8 || Mission==9 && wave==2 || Mission==1 && wave==3)Finish(true,"");else nextWave=Time.time+5;}
             }
         }
         void Finish(bool victory,string reason,bool draw=false)
@@ -273,8 +279,8 @@ namespace TankiIntegration
             if(!Running)return; // One settlement per mission, even on repeated death callbacks.
             resultAt=Time.unscaledTime;
             state=draw?State.Draw:victory?State.Victory:State.Defeat;defeatReason=reason;
-            reward=victory&&!draw?(Mission==1?350:TeamMode?300:Mission==2?250:150)*new[]{80,100,130}[Difficulty]/100:0;
-            if(Application.platform==RuntimePlatform.WebGLPlayer||developerUsed||Mission==7)reward=0;
+            reward=victory&&!draw?OperationBase*new[]{80,100,130}[Difficulty]/100:0;
+            if(Application.platform==RuntimePlatform.WebGLPlayer||developerUsed||Mission==7||ContractMode)reward=0;
             if(reward>0)
             {
                 var currency=GameInfoSaver.instance.CurrencyProp;
@@ -412,8 +418,10 @@ namespace TankiIntegration
             HudPanel(new Rect(1245,785,330,93),Mint);Text(playerTank.weaponName.ToUpperInvariant(),1264,796,300,35);
             float reload=networkActive?networkReloadProgress:Mathf.Clamp01(1-(playerTank.nextShot-Time.time)/playerTank.Reload);Gauge(new Rect(1264,846,285,8),reload,Mint);
             if(playerTank.ChargeProgress>0)Text("ЗАРЯД "+Mathf.RoundToInt(playerTank.ChargeProgress*100)+"%",1264,821,280,25,smallStyle);
-            if(!watching)HudPanel(new Rect(440,760,790,118),Mint);
-            if(!watching&&!focusHud)Text(PilotControls.Key(0)+"/"+PilotControls.Key(1)+WardenText(" ход   "," drive   ")+PilotControls.Key(2)+"/"+PilotControls.Key(3)+WardenText(" поворот   "," turn   ")+PilotControls.Key(4)+WardenText(" огонь    "," fire    ")+PilotControls.Key(9)+WardenText(" меню"," menu"),447,851,785,30,smallStyle);
+            bool showKeys=!watching && !focusHud && (Mission==7 || state==State.Paused || elapsed<7&&!networkActive);
+            int moduleY=showKeys?773:800;
+            if(!watching && playerTank.module)HudPanel(new Rect(440,moduleY-10,790,888-moduleY),Mint);
+            if(showKeys)Text(PilotControls.Key(0)+"/"+PilotControls.Key(1)+WardenText(" ход   "," drive   ")+PilotControls.Key(2)+"/"+PilotControls.Key(3)+WardenText(" поворот   "," turn   ")+PilotControls.Key(4)+WardenText(" огонь    "," fire    ")+PilotControls.Key(9)+WardenText(" меню"," menu"),447,851,785,30,smallStyle);
             // Small tactical radar: relative enemy positions, no hidden labels behind walls.
             HudPanel(new Rect(1374,99,200,200),Mint);Text("РАДАР",1385,105,170,25,smallStyle);
             for(int i=-2;i<=2;i++){
@@ -459,7 +467,10 @@ namespace TankiIntegration
                         string status=active>0?WardenText("Действует ","Active ")+active.ToString("0.0"):
                             cooldown>0?Mathf.CeilToInt(cooldown)+WardenText(" с"," s"):WardenText("ГОТОВ","READY");
                         Text(PilotControls.Key(slot+5)+"  "+GameLanguage.Tr(BattleModule.Names[id])+"  "+status,
-                            450+(slot%2)*390,773+(slot/2)*34,390,32,smallStyle);
+                            450+(slot%2)*390,moduleY+(slot/2)*34,390,30,smallStyle);
+                        float duration=1-Mathf.Clamp01(cooldown*module.Power(id)/Mathf.Max(.01f,BattleModule.Cooldowns[id]));
+                        Paint(new Rect(450+(slot%2)*390,moduleY+29+(slot/2)*34,365*duration,2),
+                            active>0?Amber:cooldown>0?new Color(.38f,.54f,.61f):Mint);
                     }
                 }
                 if(!PointerOverUI && !playerTank.dead && AdminProfileSync.InputFocused)
@@ -495,7 +506,7 @@ namespace TankiIntegration
             if(state==State.Briefing||state==State.Paused)Paint(new Rect(420,225,760,3),Amber);
             if(state==State.Briefing)
             {
-                Text("ОПЕРАЦИЯ "+MapName,466,262,680,55,titleStyle);
+                Text("ОПЕРАЦИЯ "+MapName,466,232,680,50,titleStyle);
                 BriefingOptions();
                 if(Mission==3&&AdminProfileSync.DeveloperAllowed)networkPractice=GUI.Toggle(new Rect(466,530,650,30),networkPractice,"Тренировка владельца: вход без второго игрока, без наград",smallStyle);
                 if(Button(Mission==3?"ПОДКЛЮЧИТЬСЯ":"НАЧАТЬ БОЙ",466,568,300,true)){if(Mission==3 || Mission!=4 && AdminProfileSync.Online)ConnectNetwork();else {state=State.Playing;Debug.Log("SANDBOX_STARTED");}}

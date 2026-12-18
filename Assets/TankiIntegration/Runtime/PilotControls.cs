@@ -87,7 +87,7 @@ namespace TankiIntegration
             Application.targetFrameRate=Target;
             camera.farClipPlane=Mathf.Clamp(values[15],130,440);
             QualitySettings.shadows=values[14]==0?ShadowQuality.Disable:values[14]==1?ShadowQuality.HardOnly:ShadowQuality.All;
-            QualitySettings.shadowDistance=values[14]==0?0:values[14]==1?35:65;
+            QualitySettings.shadowDistance=values[14]==0?0:values[14]==1?35:82;
             if(values[16]>0)QualitySettings.masterTextureLimit=Mathf.Max(QualitySettings.masterTextureLimit,1);
         }
     }

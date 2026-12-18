@@ -60,6 +60,7 @@ namespace TankiIntegration
             root.AddComponent<MeshFilter>().sharedMesh=lanes;
             var renderer=root.AddComponent<MeshRenderer>();
             renderer.sharedMaterial=paint;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            BuildHorizon(mill,pit,paint);
             if(pit)BuildCableway(paint);
             if(mill)InstallVents();
         }

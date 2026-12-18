@@ -1,11 +1,17 @@
 'use strict';
 const points=require('./control-points.cjs');
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function contractAt(now=Date.now()){
+ const day=Math.floor(now/86400000);
+ return {contract:day%2?'armor':'tempo',ends:(day+1)*86400000,bonus:45};
+}
 function install(room,sim,data,difficulty){
- room.started=true;room.wave=1;room.hold=0;room.difficulty=difficulty;room.limit=300;
+ room.started=true;room.wave=1;room.hold=0;room.difficulty=difficulty;room.limit=room.solo===8?90:room.solo===9?150:300;
+ // Keep the same daily contract through midnight and settlement retries.
+ if(room.solo===8||room.solo===9)room.contract=contractAt().contract;
  const human=[...room.players.values()].find(p=>!p.bot);human.team=0;room.objective={x:human.x,y:human.y,z:human.z};room.scores=[0,0];
  if(room.solo===6)points.install(room,data,sim);
- for(let i=0;i<(room.solo>=5?5:3);i++){
+ for(let i=0;i<(room.solo===5||room.solo===6?5:3);i++){
   const p={id:'bot-'+i+'-'+room.id,bot:true,hull:['Hunter','Viking','Titan'][i%3],gun:['Smoky','Twins','Railgun'][i%3],kills:0,deaths:0,lastInput:0,hp:0,ws:{readyState:3},moduleSlots:[],moduleLevels:[],botIndex:i};
   p.team=i<3?1:0;
   if(!sim.spawn(p,room))throw Error('No free solo spawn');room.players.set(p.id,p);tune(p,difficulty);
@@ -46,7 +52,7 @@ function steer(room,map,now,sim){
 }
 function finish(room,victory){room.finished=true;room.victory=victory;room.projectiles.length=0;}
 function advance(room,sim,dt){
- if(room.solo>=5){
+ if(room.solo===5||room.solo===6){
   if(room.solo===6){points.advance(room,sim,dt);if(room.finished)points.finalize(room);}
   if(room.finished||room.scores.some(s=>s>=(room.solo===5?10:100))){room.draw=Math.floor(room.scores[0])===Math.floor(room.scores[1]);finish(room,!room.draw&&room.scores[0]>room.scores[1]);}return;
  }
@@ -59,9 +65,25 @@ function advance(room,sim,dt){
   if(room.hold>=90){finish(room,true);return;}
  }
  if(!alive.length){
-  if(room.solo===0||room.solo===1&&room.wave>=3){finish(room,true);return;}
+  if(room.solo===0||room.solo===8||room.solo===9&&room.wave>=2||room.solo===1&&room.wave>=3){finish(room,true);return;}
   room.nextWave??=room.elapsed+5;
-  if(room.elapsed>=room.nextWave){room.wave++;for(const bot of bots){if(sim.spawn(bot,room))tune(bot,room.difficulty);}human.hp=Math.min(human.maxHP,human.hp+human.maxHP*.25);human.shield=human.maxShield;room.nextWave=null;}
+  if(room.elapsed>=room.nextWave){
+   for(const bot of bots){
+    if(!sim.spawn(bot,room)){
+     // Never count a missing reinforcement as a kill or a cleared wave.
+     for(const other of bots)other.hp=0;
+     room.nextWave=room.elapsed+1;
+     return;
+    }
+    tune(bot,room.difficulty);
+   }
+   room.wave++;
+   if(room.solo!==9){
+    human.hp=Math.min(human.maxHP,human.hp+human.maxHP*.25);
+    human.shield=human.maxShield;
+   }
+   room.nextWave=null;
+  }
  }
 }
-module.exports={install,steer,advance,tune};
+module.exports={contractAt,install,steer,advance,tune};

@@ -137,3 +137,16 @@ players[].protection is the remaining spawn protection in seconds at the
 snapshot tick. Zero or omitted means no protection indicator. Damage and
 knockback immunity are decided on the server. Reset interpolation history on
 death, respawn and warp. Never extrapolate past the last received position.
+
+Solo operations and daily objectives
+Join with solo=8 for Blitz (one wave, 90 seconds) or solo=9 for Raid
+(two waves, 150 seconds, no repair between waves). Both allow one life.
+Normal difficulty pays 190 or 285 crystals respectively for a server win
+with at least 30 seconds of activity. Training does not pay out.
+
+GET /operations/today returns {contract, ends, bonus}. The objective changes
+at midnight UTC. ends is the Unix timestamp in milliseconds. Use state.contract
+during a match because the server fixes the objective at room creation.
+Every qualifying win adds 45 crystals in reward.bonus. For "armor", finish
+with at least half of maximum HP. For "tempo", leave at least 20 seconds.
+Use reward.award for the final credit after the balance cap.

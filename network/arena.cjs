@@ -52,7 +52,7 @@ function attachArena(server,options={}){
      send(ws,roster(r));return;
     }
     const sim=maps.get(m.map)?.sim;
-    if(m.solo!==undefined&&(!Number.isInteger(m.solo)||![0,1,2,5,6,7].includes(m.solo)||!Number.isInteger(m.difficulty)||m.difficulty<0||m.difficulty>2||m.practice)){reject('Invalid solo operation');return;}
+    if(m.solo!==undefined&&(!Number.isInteger(m.solo)||![0,1,2,5,6,7,8,9].includes(m.solo)||!Number.isInteger(m.difficulty)||m.difficulty<0||m.difficulty>2||m.practice)){reject('Invalid solo operation');return;}
     if(m.protocol!==2||typeof m.room!=='string'||!/^[-A-Za-z0-9_]{1,24}$/.test(m.room)||!sim||!sim.hulls.has(m.hull)||!sim.weapons.has(m.gun)){reject('Invalid protocol, map or loadout');return;}
     if(ws.account&&(!ws.account.inventory.includes(m.hull)||!ws.account.inventory.includes(m.gun))){reject('Equipment is not owned');return;}
     const previous=ws.account&&[...rooms.values()].flatMap(r=>[...r.players.values()].filter(p=>p.accountId===ws.account.id).map(p=>({r,p})))[0];

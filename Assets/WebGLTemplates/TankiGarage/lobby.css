@@ -54,3 +54,17 @@ body:not(.sw-ready) .sw-lobby-launcher{top:calc(11% + 55px)}
 .terrain-card output strong{color:#ffbc85;font-size:14px}
 .sw-lobby .terrain-key{color:#94b5b3;font-size:13px;margin-bottom:5px}
 @media(max-width:700px){.terrain-card{grid-template-columns:1fr}.terrain-card aside{padding:13px}.sw-lobby .pilot-map button{width:36px;height:36px}}
+.sw-lobby .sw-match-card{display:grid;grid-template-columns:102px minmax(100px,1fr) minmax(150px,1.2fr) auto;gap:14px;align-items:center;margin:8px 0;padding:12px;background:#101f2d;border:1px solid #355263;border-radius:10px}
+.sw-match-card:focus-within{border-color:#75e7e8}
+.sw-room-art{display:block;object-fit:cover;border-radius:6px}
+.sw-lobby-selected .sw-room-art{float:left;margin:0 14px 8px 0}
+.sw-room-title,.sw-room-seats{display:grid;gap:4px;font-size:13px;min-width:0;overflow-wrap:anywhere}
+.sw-room-title strong{font-size:16px;color:#f5f9fc}
+.sw-room-title small,.sw-room-seats small{font-size:12px;color:#aed2df}
+.sw-room-seats meter{width:100%;height:8px;accent-color:#69ded4}
+@media(max-width:680px){
+ .sw-lobby .sw-match-card{grid-template-columns:84px minmax(0,1fr);gap:8px}
+ .sw-room-art{width:84px;height:56px}
+ .sw-room-seats{grid-column:1/-1}
+ .sw-lobby .sw-match-card button{grid-column:1/-1}
+}

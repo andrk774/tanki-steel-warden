@@ -41,7 +41,7 @@
  '<div class="wallet"><strong>'+icon('crystal')+'<span></span></strong><button class="coins">'+icon('box')+'<span></span><b>+</b></button>'+action('settings')+'</div></header>'+
  '<nav class="parts"><h2></h2>'+['hull','gun','paint','modules'].map(item).join('')+'</nav>'+
  '<aside><div class="map"><div class="zone"></div><div class="select-map"><small></small><strong></strong></div>'+action('previous','back')+action('next')+'</div>'+
- '<div class="battle-options">'+action('play')+'</div><div class="party-anchor"></div><div class="wd-modes"><button data-action="training"></button><button data-action="rooms"></button></div></aside>'+
+ '<div class="battle-options">'+action('play')+'</div><div class="party-anchor"></div><div class="wd-modes"><button data-action="training"></button><button class="wd-contract"></button><button data-action="rooms"></button></div></aside>'+
  '<section class="gauges">'+['armor','shield','speed'].map(stat).join('')+'</section>'+
  '<div class="orbit">'+icon('orbit')+'<span></span></div>'+
  '<footer><div class="locale"></div><div class="social"></div>'+action('help')+'<span class="version"></span><div class="signout"></div></footer>';
@@ -62,6 +62,7 @@
  let data,profile=window.wardenProfile;
  function hide(){
   if(hu.hidden)return;
+  if(operations.open)operations.close();
   resetDrawer();hu.hidden=true;document.body.classList.remove('sw-ready');
   for(const selector of Object.keys(panel)){const n=get(selector);if(n)document.body.append(n);}
   get('.social').replaceChildren();
@@ -121,6 +122,56 @@
   if(content!==undefined)node.textContent=content;return node;
  };
  const button=(cls,content,handler)=>{const b=element('button',cls,content);b.type='button';b.onclick=handler;return b;};
+ const operations=element('dialog','sw-operations');
+ operations.setAttribute('aria-labelledby','sw-op-heading');
+ document.body.append(operations);
+ let schedule;
+ operations.onclose=()=>clearTimeout(schedule);
+ get('.wd-contract').onclick=()=>{
+  const heading=element('header');
+  const title=element('h2','',t('Боевые задания','Combat missions'));title.id='sw-op-heading';
+  const close=button('op-close','×',()=>operations.close());
+  close.setAttribute('aria-label',t('Закрыть','Close'));
+  heading.append(title,close);
+  const cards=element('div','op-grid');
+  const task=element('section','op-task');
+  task.setAttribute('role','status');
+  for(const [id,label,seconds,reward,desc,part] of [
+   ['blitz',t('Блиц','Blitz'),90,190,t('Уничтожьте три танка за одну жизнь.','Destroy three tanks in one life.'),'Hunter'],
+   ['raid',t('Рейд','Raid'),150,285,t('Пройдите две волны без ремонта на перерыве.','Clear two waves without repairs between waves.'),'Titan']
+  ]){
+   const card=button('op-'+id,'',()=>{
+    operations.close();$('#unity-canvas').focus();
+    window.unityInstance.SendMessage('Game language','HangarAction',id);
+   });
+   const scene=element('span','op-scene');
+   scene.style.backgroundImage=get('.map').style.backgroundImage;
+   for(const model of [part,id==='raid'?'Smoky':'Twins']){
+    const img=element('img');img.src='media/parts/'+model+'.webp';img.alt='';scene.append(img);
+   }
+   const time=element('small','',seconds+t(' с',' s'));
+   scene.append(time);
+   card.append(scene,element('strong','',label),element('span','',desc),
+    element('b','',reward+t(' кристаллов',' crystals')),element('span','op-go',t('В бой  →','Deploy  →')));
+   cards.append(card);
+  }
+  operations.replaceChildren(heading,element('p','op-map',data.title+t('   /   Обычная сложность','   /   Normal difficulty')),cards,task,
+   element('p','op-terms',t('Для награды нужны победа на сервере и 30 секунд активности.','Rewards require a server victory and 30 seconds of activity.')));
+  operations.showModal();
+  async function refresh(){
+   try{
+    const response=await fetch('/operations/today',{cache:'no-store'});
+    if(!response.ok)throw Error();
+    const daily=await response.json();
+    if(!task.isConnected||!operations.open)return;
+    task.replaceChildren(element('b','',t('Задание дня','Daily mission')+'  +'+daily.bonus),
+     element('span','',daily.contract==='armor'?t('Сохраните не менее 50% брони.','Keep at least 50% armor.'):t('Закончите с запасом не менее 20 секунд.','Finish with at least 20 seconds left.')));
+    task.dataset.ready='';
+    schedule=setTimeout(refresh,Math.max(60000,Math.min(3600000,daily.ends-Date.now()+1000)));
+   }catch{task.textContent=t('Условие бонуса уточняется в бою.','See the bonus objective in battle.');}
+  }
+  refresh();
+ };
  const send=cmd=>window.unityInstance?.SendMessage('Game language','HangarAction','style:'+cmd);
  const tools=element('div','bay-tools'),drawer=element('section','design-drawer');
  const styleBtn=button('atelier','',()=>openWorkshop()),viewBtn=button('studio','',()=>inspect());
@@ -131,15 +182,27 @@
  const cameraBar=element('nav','sw-camera');
  cameraBar.hidden=true;document.body.append(cameraBar);
  const views=[['front','Спереди','Front'],['side','Сбоку','Side'],['rear','Сзади','Rear'],
-  ['top','Сверху','Top'],['closer','+','+'],['farther','−','−'],['reset','Сброс','Reset'],['exit','В ангар','Back']];
+  ['top','Сверху','Top'],['tracks','Ходовая','Tracks'],['gun','Орудие','Gun'],['rotate','Обзор 360°','Orbit 360°'],['closer','+','+'],['farther','−','−'],['reset','Сброс','Reset'],['exit','В ангар','Back']];
  for(const [key] of views){
   const b=button('camera-'+key,'',()=>{
    if(key==='exit'){exitView();return;}
-   send('camera:'+key);$('#unity-canvas').focus();
+   if(key==='rotate'){
+    const on=b.getAttribute('aria-pressed')!=='true';
+    b.setAttribute('aria-pressed',String(on));
+    send(on?'camera:rotate':'camera:stop');
+   }else{
+    if(key!=='closer'&&key!=='farther')orbit.setAttribute('aria-pressed','false');
+    send('camera:'+key);
+   }
+   $('#unity-canvas').focus();
   });
   cameraBar.append(b);
  }
+ const orbit=cameraBar.querySelector('.camera-rotate');
+ const clearOrbit=()=>orbit.setAttribute('aria-pressed','false');
+ clearOrbit();
  function labels(){
+  get('.wd-contract').textContent=t('Задания','Missions');
   cameraBar.setAttribute('aria-label',t('Камера ангара','Garage camera'));
   views.forEach(([key,ru,en],i)=>{
    const b=cameraBar.children[i];b.textContent=t(ru,en);
@@ -174,7 +237,7 @@
   if(hu.hidden||view)return;
   preview=!!paint;
   if(preview)send('reward:'+paint);
-  cameraBar.hidden=false;view=true;hu.classList.add('inspecting');send('inspect');$('#unity-canvas').focus();
+  clearOrbit();cameraBar.hidden=false;view=true;hu.classList.add('inspecting');send('inspect');$('#unity-canvas').focus();
  }
  function exitView(){
   if(!view)return;
@@ -183,7 +246,11 @@
  }
  window.previewWardrobeReward=inspect;
  let tap=0,down;
- window.addEventListener('pointerdown',e=>{down=view&&!cameraBar.contains(e.target)?[e.clientX,e.clientY]:null;},true);
+ window.addEventListener('pointerdown',e=>{
+  if(view&&!cameraBar.contains(e.target)&&orbit.getAttribute('aria-pressed')==='true'){
+   clearOrbit();send('camera:stop');
+  }
+  down=view&&!cameraBar.contains(e.target)?[e.clientX,e.clientY]:null;},true);
  window.addEventListener('pointerup',e=>{
   if(!view||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>8)return;
   const now=performance.now();if(tap&&now-tap<450){exitView();tap=0;}else tap=now;
@@ -198,7 +265,7 @@
    }
    e.stopImmediatePropagation();return;
   }
-  if(view&&e.key==='Home'){e.preventDefault();send('camera:reset');return;}
+  if(view&&e.key==='Home'){e.preventDefault();clearOrbit();send('camera:reset');return;}
   if(e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();if(view)exitView();else closeDrawer();}
   else if(drawer.contains(e.target))e.stopImmediatePropagation();
  },true);

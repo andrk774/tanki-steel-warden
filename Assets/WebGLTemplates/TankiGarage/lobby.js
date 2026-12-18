@@ -2,6 +2,13 @@
   'use strict';
   const text=(ru,en)=>document.documentElement.lang==='en'?en:ru;
   const maps={SandboxBattle:'Sandbox',FoundryBattle:()=>text('Литейная','Foundry'),QuarryBattle:()=>text('Карьер','Quarry')};
+  const sectors={SandboxBattle:3,FoundryBattle:1,QuarryBattle:2};
+  function roomArt(id){
+    const image=el('img',null,'sw-room-art');
+    image.alt='';image.width=102;image.height=62;
+    image.src='sector-'+(sectors[id]||3)+'.jpg';
+    return image;
+  }
   const mapName=id=>typeof maps[id]==='function'?maps[id]():maps[id]||id;
   const errors={login_required:['Войдите в аккаунт.','Sign in first.'],already_in_battle:['Сначала вернитесь из боя в ангар.','Return to the garage first.'],room_unavailable:['Комната заполнена или бой заканчивается. Обновите список.','The room is full or the battle is ending. Refresh the list.'],friend_required:['Приглашать можно только взаимных друзей.','Only mutual friends can be invited.'],friend_busy:['Друг уже в бою или выбрал другую комнату.','Your friend is in a battle or has selected another room.'],invitation_expired:['Приглашение истекло. Попросите друга отправить новое.','The invitation expired. Ask your friend to send another one.'],unknown_map:['Карта недоступна.','Map unavailable.'],server_busy:['Сервер занят. Повторите позже.','The server is busy. Try again later.'],server_unavailable:['Игровой сервер недоступен.','Game server unavailable.']};
   const css=document.createElement('link');css.rel='stylesheet';css.href='lobby.css';document.head.append(css);
@@ -125,7 +132,7 @@
     content.replaceChildren();content.dataset.snapshot=JSON.stringify(data);
     const selected=el('section',null,'sw-lobby-selected');content.append(selected);
     if(data.reservation){
-      const r=data.reservation;selected.append(el('h3',text('Ваша комната','Your room')),el('p',mapName(r.map)+' · '+r.room));
+      const r=data.reservation;selected.append(roomArt(r.map),el('h3',text('Ваша комната','Your room')),el('p',mapName(r.map)+' · '+r.room));
       const expiry=el('span',null,'sw-countdown');expiry.setAttribute('role','timer');selected.prepend(expiry);
       const enter=button(selected,text('Войти в бой','Enter battle'),()=>launch(r));enter.className='sw-enter';
       button(selected,text('Отменить выбор','Cancel selection'),()=>call({action:'leave'}));
@@ -135,7 +142,23 @@
     for(const i of data.invitations){const row=el('div',null,'sw-lobby-row');row.dataset.key='invite-'+i.id;row.append(el('span',i.from+' · '+mapName(i.map)));button(row,text('Принять','Accept'),()=>call({action:'accept',id:i.id}));button(row,text('Отклонить','Decline'),()=>call({action:'decline',id:i.id}));content.append(row);}
     content.append(el('h3',text('Доступные комнаты','Available rooms')));
     if(!data.rooms.length)content.append(el('p',text('Пока пусто. «Быстрый бой» создаст комнату.','No rooms yet. Quick match will create one.')));
-    for(const r of data.rooms){const row=el('div',null,'sw-lobby-row');row.dataset.key='room-'+r.name;row.append(el('span',mapName(r.map)+' · '+r.name),el('span',r.players+'/'+r.capacity+text(' игроков · свободно ',' players · available ')+r.available+(r.started?text(' · бой идёт',' · in progress'):text(' · ожидание',' · waiting'))));const b=button(row,text('Выбрать','Select'),()=>call({action:'join',room:r.name}),!r.available);b.dataset.unavailable=String(!r.available);content.append(row);}
+    for(const r of data.rooms){
+      const row=el('div',null,'sw-lobby-row sw-match-card');
+      row.dataset.key='room-'+r.name;
+      const title=el('div',null,'sw-room-title');
+      title.append(el('strong',mapName(r.map)),el('small',r.name));
+      const seats=el('div',null,'sw-room-seats');
+      const left=Math.max(0,Math.ceil(r.remaining||0));
+      const time=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+      const state=r.started?text('В бою','In battle')+' · '+time:text('Ожидание','Waiting');
+      const meter=el('meter');meter.max=r.capacity;meter.value=r.capacity-r.available;
+      meter.setAttribute('aria-label',text('Занято мест','Occupied seats'));
+      const reserved=r.reserved?text(' · бронь ',' · held ')+r.reserved:'';
+      seats.append(el('small',state),meter,el('span',r.players+'/'+r.capacity+reserved+text(' · свободно ',' · available ')+r.available));
+      row.append(roomArt(r.map),title,seats);
+      const b=button(row,text('Выбрать','Select'),()=>call({action:'join',room:r.name}),!r.available);
+      b.dataset.unavailable=String(!r.available);content.append(row);
+    }
     content.append(el('h3',text('Пригласить друга','Invite a friend')));
     if(!data.friends.length)content.append(el('p',text('Добавьте друга и подтвердите заявку в разделе «Друзья».','Add a friend and accept the request under Friends.')));
     for(const f of data.friends){const row=el('div',null,'sw-lobby-row');row.dataset.key='friend-'+f.id;row.append(el('span',f.name+(f.busy?text(' · в бою',' · in battle'):'')));const b=button(row,text('Пригласить','Invite'),()=>call({action:'invite',friendId:f.id,map:select.value}),f.busy);b.dataset.unavailable=String(f.busy);content.append(row);}

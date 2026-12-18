@@ -15,6 +15,10 @@ function createServer(options={}){
   if(publicOrigin&&req.url.split('?')[0].startsWith('/admin')){end(404);return;}
   if(await control.handle(req,res,server.arena))return;
   if(req.method!=='GET'&&req.method!=='HEAD'){res.setHeader('Allow','GET, HEAD');end(405);return;}
+  if(req.url==='/operations/today'){
+   res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+   res.end(JSON.stringify(require('./network/solo.cjs').contractAt()));return;
+  }
   let file;
   try{
    // Reject Windows alternate streams and backslashes before URL normalization.

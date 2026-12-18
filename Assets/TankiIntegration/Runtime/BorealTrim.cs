@@ -264,6 +264,16 @@ namespace TankiIntegration
                         Pod(new Vector3(sx,1.087f,length*.474f),new Vector3(.56f,.125f,.15f),Iron);
                         Face(new Vector3(sx,1.09f,length*.474f+.078f),.38f,.041f,Amber);
                     }
+                    // Recessed rear cooling pack, louvres and tow clevis on the chase-camera side.
+                    float bumper=-length*.501f;
+                    float pin=side*x*.74f;
+                    Pod(new Vector3(pin,.77f,bumper+.075f),new Vector3(.43f,.36f,.22f),Iron);
+                    for(int i=0;i<4;i++)
+                        Pod(new Vector3(pin,.65f+i*.073f,bumper-.05f),new Vector3(.38f,.025f,.087f),Edge,.04f,0,-18);
+                    float lug=side*x*.39f;
+                    foreach(int edge in Sides)
+                        Pod(new Vector3(lug+edge*.11f,.54f,bumper+.02f),new Vector3(.055f,.16f,.31f),Iron);
+                    Pod(new Vector3(lug,.54f,bumper-.11f),new Vector3(.32f,.075f,.08f),Edge);
                     float rear = -length*.46f;
                     Pod(new Vector3(sx,1.156f,rear),new Vector3(.77f,.34f,.38f),Iron,.08f,0,-16);
                     Face(new Vector3(sx,1.147f,rear-.207f),.56f,.165f,Grille,180);
@@ -303,6 +313,11 @@ namespace TankiIntegration
                 float rear = flagship ? -1.1f : main.localPosition.z-main.localScale.z*.5f;
                 foreach (int side in Sides)
                 {
+                    // Armoured cable channel and removable end caps, clear of the sliding gun.
+                    float railX=side*radius*.64f;
+                    Pod(new Vector3(railX,.53f,rear-.055f),new Vector3(.31f,.28f,.22f),Iron,.12f);
+                    for(int n=-1;n<=1;n++)
+                        Pod(new Vector3(railX+n*.085f,.53f,rear-.18f),new Vector3(.045f,.19f,.055f),Edge,.1f);
                     // Faceted shoulders with separate recessed access plates.
                     float x = side*radius;
                     float z = longCase ? -.24f : twin ? .02f : -.12f;

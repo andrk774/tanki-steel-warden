@@ -65,8 +65,10 @@ Shader "Steel Warden/Workshop Armor"
             half lens = saturate((detail.b-detail.r)*2.3)*saturate(detail.b*2);
             o.Albedo = saturate(color * _PaintColor.rgb);
             o.Emission = _LensColor.rgb * lens * _PaintColor.rgb;
-            o.Metallic = lerp(.28,.57,detail.a);
-            o.Smoothness = _Belt>.5 ? .19 : lerp(.39,.48,detail.a);
+            half film=saturate((.47-i.pos.y)*1.4)*saturate(_Dimensions.x+_Belt);
+            o.Albedo=lerp(o.Albedo,half3(.115,.083,.061),film*(.29+.28*grain.g));
+            o.Metallic = lerp(.28,.57,detail.a)*(1-.55*film);
+            o.Smoothness = _Belt>.5 ? .16 : saturate(lerp(.33,.45,detail.a)+.18*grain.r-.16*film);
             o.Alpha = 1;
         }
         ENDCG

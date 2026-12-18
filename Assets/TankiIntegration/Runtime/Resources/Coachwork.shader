@@ -91,7 +91,12 @@ Shader "Steel Warden/Coachwork"
             #endif
             o.Albedo = saturate(c * _PaintColor.rgb);
             o.Metallic = _Series>3.5 && _Series<4.5 && metal<.28 ? .065 : metal;
-            o.Smoothness = .19 + metal*.37 + .13*step(5.5,_Series);
+            float2 brushed=p.xz+p.y*float2(.62,.41);
+            half finish=tex2D(_Steel,brushed*float2(.86,5.6)).g;
+            half wear=saturate(metal)*smoothstep(.15,.55,finish);
+            o.Smoothness=saturate(.16+metal*.37+.13*step(5.5,_Series)+.23*wear);
+            o.Metallic=saturate(o.Metallic+.17*wear);
+            o.Occlusion=.88+.12*saturate(finish*2);
             BattleFinish(o);
             o.Alpha = 1;
         }

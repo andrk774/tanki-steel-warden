@@ -1,5 +1,5 @@
 'use strict';
-const soloBase={0:150,1:350,2:250,5:300,6:300};
+const soloBase={0:150,1:350,2:250,5:300,6:300,8:190,9:285};
 function hasOpponents(room,eligible){
   return new Set(eligible.map(p=>p.accountId)).size>=2&&(!room.teamBattle||new Set(eligible.map(p=>p.team)).size>=2);
 }
@@ -21,6 +21,11 @@ function quote(room,player,profile,eligible=[]){
   if(solo){
     if(!Object.hasOwn(soloBase,room.solo)||![0,1,2].includes(room.difficulty))return no('unavailable');
     result.base=Math.floor(soloBase[room.solo]*[.8,1,1.3][room.difficulty]);
+    if(room.solo===8||room.solo===9){
+      const armor=room.contract==='armor'&&player.maxHP>0&&player.hp>=player.maxHP*.5;
+      const tempo=room.contract==='tempo'&&room.elapsed<=room.limit-20;
+      if(armor||tempo)result.bonus=45;
+    }
   }else{
     if(!hasOpponents(room,eligible))return no('participants_required');
     const won=wonMatch(room,player,eligible);

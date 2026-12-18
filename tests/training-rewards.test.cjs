@@ -68,3 +68,34 @@ test('settled multiplayer reward reaches the profile once and matches the packet
   assert.equal((await f.request('/auth/me',undefined,accounts[1].cookie)).data.balance,60);
  }finally{for(const c of clients)await c.close();await f.close();}
 });
+
+for(const mode of [8,9])test('solo '+mode+' sends contract and settles the bonus once via WebSocket',async()=>{
+ const f=await fixture();let c;
+ try{
+  const a=await f.request('/auth/register',{username:'contract'+mode,password:'local-test-password'});
+  const name='contract-'+mode;
+  c=await client(f,a.cookie,{room:name,solo:mode,difficulty:1});
+  await c.wait(p=>p.type==='welcome');
+  const first=await c.wait(p=>p.type==='state'&&p.started);
+  assert(['tempo','armor'].includes(first.contract));
+  assert.equal(first.players.length,4);
+  const room=f.server.arena.rooms.get(name);
+  // Fast-forward only this private fixture. The public client never supplies the outcome.
+  const pilot=[...room.players.values()].find(p=>!p.bot);
+  pilot.activeSeconds=40;room.elapsed=40;
+  const clear=()=>{for(const bot of room.players.values())if(bot.bot)bot.hp=0;};
+  clear();
+  if(mode===9){
+   await c.wait(p=>p.type==='state'&&room.nextWave>0);
+   room.elapsed+=6;
+   await c.wait(p=>p.type==='state'&&p.wave===2);
+   clear();
+  }
+  const result=await c.wait(p=>p.type==='state'&&p.finished&&p.reward);
+  assert.equal(result.reward.bonus,45);
+  assert.equal(result.reward.award,(mode===8?190:285)+45);
+  await c.wait(p=>p.type==='state'&&p.tick>result.tick);
+  const profile=await f.request('/auth/me',undefined,a.cookie);
+  assert.equal(profile.data.balance,result.reward.award);
+ }finally{if(c)await c.close();await f.close();}
+});

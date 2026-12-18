@@ -117,6 +117,12 @@ Shader "Steel Warden/Boreal Coat"
             o.Metallic = lerp((_Series>3.5 && _Series<4.5) ? .057 : .22,.61,metal);
             o.Smoothness = saturate(.38 + iron.g * .61 - .22*scuff + .13*step(5.5,_Series));
             o.Smoothness = saturate(o.Smoothness+.10*metal-.24*grime+grain*.4-.085);
+            // Satin machining in exposed steel. Suppress subpixel grooves in chase view.
+            half brushing=(tex2D(_Steel,uv*float2(2,19)).r-.35)*fade;
+            half worn=saturate(scuff*1.5+metal*.45)*(1-dust);
+            o.Albedo=lerp(o.Albedo,half3(.34,.37,.39),worn*.23);
+            o.Smoothness=saturate(o.Smoothness+worn*(.08+.16*brushing)-dust*.14);
+            o.Metallic=saturate(o.Metallic+worn*.23-dust*.18);
             o.Occlusion = 1-.18*grime;
             BattleFinish(o);
             o.Alpha = 1;

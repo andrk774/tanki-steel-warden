@@ -49,6 +49,14 @@ namespace TankiIntegration
             if(!shell||loading||modal||equipmentRoot)return;
             if(action.StartsWith("style:"))SetStyle(action.Substring(6));
             switch(action){
+                case "blitz":
+                case "raid":
+                    PlayerPrefs.SetInt("Sandbox.Mission",action=="blitz"?8:9);
+                    PlayerPrefs.SetInt("Sandbox.Difficulty",1);
+                    BattleEntry.Room=null;
+                    BattleEntry.AutoStart=true;
+                    StartCoroutine(Launch());
+                    break;
                 case "training":StartTraining();break;
                 case "rooms":OpenLobby();break;
                 case "play":StartCoroutine(Launch());break;

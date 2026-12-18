@@ -168,7 +168,9 @@ namespace TankiIntegration
             agent.isStopped=!battle.Running || player;
             if(!battle.Running){drive=turnSpeed=0;shotRequested=false;return;}
             float dt=Time.deltaTime;
-            if(impactVelocity.sqrMagnitude>.001f){BattleMotion.Push(this,impactVelocity*Mathf.Min(dt,.05f));impactVelocity=Vector3.MoveTowards(impactVelocity,Vector3.zero,dt*6);}
+            if(impactVelocity.sqrMagnitude>.001f){float step=Mathf.Min(dt,impactVelocity.magnitude/6);
+                BattleMotion.Push(this,impactVelocity.normalized*(impactVelocity.magnitude-3*step)*step);
+                impactVelocity=Vector3.MoveTowards(impactVelocity,Vector3.zero,step*6);}
             if(player)
             {
                 bool focused=AdminProfileSync.InputFocused;

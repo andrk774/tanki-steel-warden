@@ -48,6 +48,17 @@ const unityFixture=`window.createUnityInstance=async()=>{
    await p.evaluate(()=>LibraryManager.library.WardenDeploy('QuarryBattle',-1));
    assert(await p.locator('#sw-deploy').isHidden());
    await save('hangar');
+   await p.locator('.wd-contract').click();
+   const ops=p.locator('.sw-operations');
+   await ops.locator('[data-ready]').waitFor();
+   await ops.locator('img').evaluateAll(images=>Promise.all(images.map(i=>i.decode())));
+   assert(await ops.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+   await save('operations',ops);
+   await ops.locator('.op-raid').click();
+   assert(await ops.isHidden());
+   assert.deepEqual(await p.evaluate(()=>cameraCommands.splice(0)),['raid']);
+   await p.locator('.wd-contract').click();await p.keyboard.press('Escape');
+   await ops.waitFor({state:'hidden'});
    await p.locator('#steel-hangar .identity').click();
    const profile=p.locator('.design-drawer.dossier');
    await profile.waitFor();
@@ -71,8 +82,12 @@ const unityFixture=`window.createUnityInstance=async()=>{
     fs.mkdirSync(process.env.SW_SCREENSHOT_DIR,{recursive:true});
     await bar.screenshot({path:path.join(process.env.SW_SCREENSHOT_DIR,'camera-'+p.viewportSize().width+'.png')});
    }
-   const presets=['front','side','rear','top','closer','farther','reset'];
-   for(const key of presets)await bar.locator('.camera-'+key).click();
+   const presets=['front','side','rear','top','tracks','gun','rotate','closer','farther','reset'];
+   for(const key of presets){
+    await bar.locator('.camera-'+key).click();
+    if(key==='rotate'||key==='closer')assert.equal(await bar.locator('.camera-rotate').getAttribute('aria-pressed'),'true');
+   }
+   assert.equal(await bar.locator('.camera-rotate').getAttribute('aria-pressed'),'false');
    await bar.locator('.camera-exit').click();
    assert(await bar.isHidden());
    assert.deepEqual(await p.evaluate(()=>cameraCommands),['style:inspect',...presets.map(k=>'style:camera:'+k),'style:exit']);
@@ -90,7 +105,7 @@ const unityFixture=`window.createUnityInstance=async()=>{
    await p.waitForFunction(()=>!document.querySelector('.sw-lobby-controls button').disabled);return p;
   }
   const host=await open(a,false),guest=await open(b,true);
-  console.log('PASS deployment, profile focus, inspection toolbar RU/EN, four angles, zoom, reset, exit and Escape; Unity receiver stubbed');
+  console.log('PASS deployment, profile focus, inspection toolbar RU/EN, six angles and orbit, zoom, reset, exit and Escape; Unity receiver stubbed');
   await host.getByText('Управление в бою',{exact:true}).focus();
   await host.keyboard.press('Enter');
   await host.locator('.sw-guide kbd').first().waitFor();
@@ -153,6 +168,11 @@ const unityFixture=`window.createUnityInstance=async()=>{
   await guest.getByRole('button',{name:'Refresh',exact:true}).click();await guest.getByRole('button',{name:'Accept',exact:true}).waitFor();
   await guest.getByRole('button',{name:'Accept',exact:true}).click();await guest.locator('.sw-lobby-selected h3').waitFor();
   for(const [p,width]of [[host,1280],[guest,390]]){
+   const card=p.locator('.sw-match-card').first();
+   await card.locator('img').evaluate(image=>image.decode());
+   assert.equal(await card.locator('img').getAttribute('src'),'sector-2.jpg');
+   assert.equal(await card.locator('meter').evaluate(m=>m.max),8);
+   if(process.env.SW_SCREENSHOT_DIR)await card.screenshot({path:path.join(process.env.SW_SCREENSHOT_DIR,'match-'+width+'.png')});
    assert.match(await p.locator('.sw-countdown').textContent(),/\d:\d{2}/);
    assert(await p.locator('.sw-lobby').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'dialog overflow '+width);
    if(process.env.SW_SCREENSHOT_DIR){fs.mkdirSync(process.env.SW_SCREENSHOT_DIR,{recursive:true});await p.screenshot({path:path.join(process.env.SW_SCREENSHOT_DIR,'lobby-'+width+'.png')});}
