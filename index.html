@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Steel Warden — танковый WebGL-прототип. Собери танк, освой пять операций и играй вместе с друзьями."><title>Steel Warden — Ангар</title>
+<link rel="stylesheet" href="loading.css">
+<link rel="stylesheet" href="interface.css">
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="0"></canvas>
+<div id="unity-loading-bar" hidden>
+  <div class="load-brand">
+    <small>ПЛАТФОРМА 01</small>
+    <h1>STEEL<br>WARDEN</h1>
+  </div>
+  <div class="load-info">
+    <div class="load-row">
+      <div id="status" role="status">Подготовка ангара…</div>
+      <span id="load-percent">0%</span>
+    </div>
+    <div id="load-meter" role="progressbar" aria-labelledby="status" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div id="progress"></div>
+    </div>
+    <div id="load-version"></div>
+  </div>
+</div>
+<div id="error" role="alert"></div>
+<script>
+const canvas=document.getElementById('unity-canvas');
+const compactDevice=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
+const config={dataUrl:'release-540e362e47a815aa/Build/WebGLStaging.data',frameworkUrl:'release-540e362e47a815aa/Build/WebGLStaging.framework.js',codeUrl:'release-540e362e47a815aa/Build/WebGLStaging.wasm',streamingAssetsUrl:'release-540e362e47a815aa/StreamingAssets',companyName:"LocalTankiProject",productName:"Tanki Unity",productVersion:"17",devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5)};
+if(compactDevice)config.devicePixelRatio=1;
+const loader=document.createElement('script');loader.src='release-540e362e47a815aa/Build/WebGLStaging.loader.js';
+</script><link rel="stylesheet" href="pilot.css"><script src="guest.js"></script><script src="pilot.js"></script><script src="briefing.js"></script><script src="startup.js?v=2"></script><script src="landing.js"></script></body></html>

@@ -1,0 +1,1552 @@
+const guestPilot={"rank": {"level": 1, "ru": "\u041a\u0443\u0440\u0441\u0430\u043d\u0442", "en": "Cadet", "xp": 0, "start": 0, "next": 100}, "assists": 0, "captures": 0, "trainingCompleted": true, "id": "guest-v17", "career": {"battles": 0, "wins": 0, "kills": 0, "deaths": 0}, "avatar": 1, "beta": false, "league": 0, "rating": 0, "name": "\u0413\u043e\u0441\u0442\u044c", "role": "player", "bannedUntil": 0, "mutedUntil": 0, "balance": 0, "tankcoins": 0, "premiumUntil": 0, "cosmetics": [], "containers": {"paint": 0}, "availablePaints": [], "paintOdds": [], "revision": 0, "inventory": ["Wasp", "Smoky", "Titan"], "upgrades": [], "loadout": {"hull": "Titan", "gun": "Smoky", "paint": ""}, "modules": {"levels": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "blueprints": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "slots": [0, 7, 3, 5, 15, 16]}, "lastSeen": "2026-12-22T04:43:04.776Z", "online": true};
+(()=>{const factories={"./arena.cjs":function(module,require){
+'use strict';
+const cup=require('./cup.cjs');
+const round=require('./round.cjs');
+const points=require('./control-points.cjs');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const {WebSocketServer,WebSocket}=require('ws');
+const {geometry}=require('./geometry.cjs');
+const {createSimulation,clamp,wrap}=require('./simulation.cjs');
+const {MAPS,advanceTeams,canWatch,participant,league}=require('./matchmaking.cjs');
+function roster(room){
+ return {type:'roster',players:[...room.players.values()].map(p=>({
+  id:p.id,name:p.name||p.id,hull:p.hull,gun:p.gun,kills:p.kills,assists:p.assists||0,captures:p.captures||0,deaths:p.deaths,
+  team:p.team,modules:p.moduleSlots||[],league:p.league||0,away:!!p.disconnectedUntil,avatar:p.avatar
+ }))};
+}
+const developer=require('./developer.cjs');
+const solo=require('./solo.cjs');
+const training=require('./training.cjs');
+function allowedHost(host,port){return typeof host==='string'&&['127.0.0.1:'+port,'localhost:'+port,'[::1]:'+port].includes(host.toLowerCase());}
+function attachArena(server,options={}){
+ const base=options.base||path.join(__dirname,'../Builds'),rules=options.rules||JSON.parse(fs.readFileSync(path.join(base,'arena-rules.json'),'utf8'));
+ const maps=new Map();for(const name of MAPS){const data=options.maps?.[name]||JSON.parse(fs.readFileSync(path.join(base,'arena-'+name+'.json'),'utf8')),map=geometry(data);maps.set(name,{data,map,sim:createSimulation(data,map,rules)});}
+ const cupMaps=new Map();
+ function contextFor(r){
+  if(!r.front)return maps.get(r.map);
+  if(!cupMaps.has(r.map))cupMaps.set(r.map,cup.arena(r.map,maps.get(r.map).data,rules));
+  return cupMaps.get(r.map);
+ }
+ const rooms=new Map(),wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
+ const lobby=require('./lobby.cjs').createLobby(rooms,maps);
+ const send=(ws,message)=>{if(ws.readyState!==WebSocket.OPEN)return;if(ws.bufferedAmount>262144){ws.terminate();return;}ws.send(JSON.stringify(message));};
+ server.on('upgrade',(req,socket,head)=>{
+  const port=server.address()?.port;
+  if((options.authenticate&&!options.authenticate(req))||req.url!=='/arena'||!(options.publicOrigin?req.headers.host===new URL(options.publicOrigin).host:allowedHost(req.headers.host,port))||(req.headers.origin&&req.headers.origin!==(options.publicOrigin||'http://'+req.headers.host))||wss.clients.size>=32){socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return;}
+  wss.handleUpgrade(req,socket,head,ws=>{ws.account=options.authenticate?.(req);ws.authValid=()=>!options.authenticate||!!options.authenticate(req);wss.emit('connection',ws);});
+ });
+ wss.on('connection',ws=>{
+  let observer=null;
+  let player=null,room=null,lastToken=performance.now(),tokens=60;ws.alive=true;ws.on('pong',()=>{ws.alive=true;});
+  const timeout=setTimeout(()=>{if(!player&&!observer)ws.terminate();},5000);
+  const reject=reason=>{ws.close(1008,reason);setTimeout(()=>{if(ws.readyState!==WebSocket.CLOSED)ws.terminate();},500);};
+  ws.on('message',(buffer,binary)=>{
+   if(ws.readyState!==WebSocket.OPEN)return;
+   if(!ws.authValid()){reject('Session expired');return;}
+   const now=performance.now();tokens=Math.min(60,tokens+(now-lastToken)*.04);lastToken=now;if(--tokens<0){reject('Rate limit');return;}
+   let m;try{if(binary)throw Error();m=JSON.parse(buffer.toString());if(!m||Array.isArray(m)||typeof m!=='object')throw Error();}catch{reject('Invalid JSON object');return;}
+   if(m.type==='ping'&&(player||observer)&&Number.isFinite(m.sent)){send(ws,{type:'pong',sent:m.sent});return;}
+   if(observer){reject('Read only');return;}
+   if(m.type==='join'&&!player){
+    if(m.revision!==undefined&&m.revision!==3){reject('Client update required');return;}
+    if(m.watch!==undefined){
+     const r=rooms.get(m.room),friend=r&&[...r.players.values()].find(p=>p.ws.account?.username===m.watch);
+     if(m.protocol!==2||!r||m.map!==r.map||!friend||participant(rooms,ws.account?.id)||!canWatch(ws.account,r,friend)){
+      reject('Spectator unavailable');return;
+     }
+     clearTimeout(timeout);observer={ws,friend};(r.observers??=new Set()).add(observer);
+     ws.once('close',()=>r.observers.delete(observer));
+     send(ws,{type:'welcome',revision:3,observer:true,id:friend.id,protocol:2,room:m.room,map:r.map});
+     send(ws,roster(r));return;
+    }
+    const sim=maps.get(m.map)?.sim;
+    if(m.solo!==undefined&&(!Number.isInteger(m.solo)||![0,1,2,5,6,7,8,9].includes(m.solo)||!Number.isInteger(m.difficulty)||m.difficulty<0||m.difficulty>2||m.practice)){reject('Invalid solo operation');return;}
+    if(m.protocol!==2||typeof m.room!=='string'||!/^[-A-Za-z0-9_]{1,24}$/.test(m.room)||!sim||!sim.hulls.has(m.hull)||!sim.weapons.has(m.gun)){reject('Invalid protocol, map or loadout');return;}
+    if(ws.account&&(!ws.account.inventory.includes(m.hull)||!ws.account.inventory.includes(m.gun))){reject('Equipment is not owned');return;}
+    const previous=ws.account&&[...rooms.values()].flatMap(r=>[...r.players.values()].filter(p=>p.accountId===ws.account.id).map(p=>({r,p})))[0];
+    if(previous){
+     const {r,p}=previous;
+     if(r===rooms.get(m.room)&&r.map===m.map&&p.disconnectedUntil>now&&p.ws.readyState!==WebSocket.OPEN){
+      room=r;player=p;player.ws=ws;player.disconnectedUntil=0;player.lastInput=now;clearTimeout(timeout);
+      send(ws,{type:'welcome',revision:3,protocol:2,id:p.id,room:m.room,map:r.map,practice:!!r.practice,resumed:true,developer:developer.permitted(ws.account,r)});return;
+     }
+     reject('Account already in battle');return;
+    }
+    let candidate=rooms.get(m.room);
+    const seat=candidate?.seats?.get(ws.account?.id);
+    if((candidate?.front||m.room.startsWith('cup-'))&&(!candidate?.front||!ws.account||!(candidate.reservations?.get(ws.account.id)>Date.now()))){reject('Cup reservation required');return;}
+    if((candidate?.teamBattle&&!candidate.front||m.room.startsWith('mm-'))&&(!seat||seat.until<=Date.now()||m.solo!==undefined)){
+     reject('Reservation required');return;
+    }
+    if(candidate&&(candidate.solo!==undefined||m.solo!==undefined)){reject('Private solo operation');return;}
+    const practice=m.practice===true;
+    if(practice&&ws.account?.role!=='owner'){reject('Owner required for practice');return;}
+    if(candidate&&!!candidate.practice!==practice){reject('Room type mismatch');return;}
+    lobby.cleanup();candidate=rooms.get(m.room);
+    if(candidate&&(!lobby.canJoin(candidate,ws.account?.id)||candidate.finished||candidate.map!==m.map)){send(ws,{type:'error',message:'Room full, finished or uses another map.'});reject('Room unavailable');return;}
+    room=candidate||{id:crypto.randomUUID(),practice,solo:m.solo,map:m.map,players:new Map(),elapsed:0,started:false,finished:false,shots:[],projectiles:[]};
+    const level=part=>Math.max(0,Math.min(3,ws.account?.upgrades?.find(u=>u.part===part)?.level||0));
+    player={id:crypto.randomBytes(8).toString('hex'),accountId:ws.account?.id,activeSeconds:0,hull:m.hull,gun:m.gun,hullLevel:level(m.hull),gunLevel:level(m.gun),ws,kills:0,assists:0,captures:0,startXP:ws.account?.xp||0,matchXP:0,deaths:0,lastInput:now,hp:0,moduleSlots:ws.account?.modules?.slots.slice(),moduleLevels:ws.account?.modules?.levels.slice()};
+    if(!(room.front?cup.join(room,player,contextFor(room)):sim.spawn(player,room))){player=null;reject('No free spawn');return;}
+    player.name=ws.account?.name;player.league=league(ws.account);player.avatar=ws.account?.avatar;
+    if(seat){player.team=seat.team;room.seats.delete(player.accountId);player.protectedUntil=room.elapsed+2;}
+    room.players.set(player.id,player);
+    lobby.consume(room,ws.account?.id);
+    if(room.front)cup.fill(room,contextFor(room).sim);
+    if(room.mode==='points'&&!room.points)points.install(room,maps.get(m.map).data,sim);
+    if(room.solo===7)training.install(room,player);
+    else if(room.solo!==undefined){try{solo.install(room,sim,maps.get(m.map).data,m.difficulty);}catch{room=null;player=null;reject('Solo map unavailable');return;}}
+    rooms.set(m.room,room);clearTimeout(timeout);send(ws,{type:'welcome',revision:3,protocol:2,id:player.id,room:m.room,map:m.map,practice:!!room.practice,developer:developer.permitted(ws.account,room)});return;
+   }
+   if(m.type==='rematch'&&player){if(room.front)return;round.vote(room,player,maps.get(room.map));return;}
+   if(m.type==='signal'&&player){
+    if(room.teamBattle&&room.started&&!room.finished&&room.points?.[m.point]&&Number.isInteger(m.point)
+       &&now>=(player.nextSignal||0)&&['defend','attack','help'].includes(m.kind)){
+     player.nextSignal=now+3000;
+     for(const ally of room.players.values())if(ally.team===player.team&&!ally.disconnectedUntil)
+      send(ally.ws,{type:'signal',point:m.point,kind:m.kind,name:player.name});
+    }
+    return;
+   }
+   if(m.type==='developer'&&player){const result=developer.command(ws.account,room,player,m,maps.get(room.map).map,now);send(ws,{type:'developer-result',...result});return;}
+   if(m.type==='repeat-step'&&player&&room.solo===7){training.repeat(room,player,m.step);return;}
+   if(m.type==='module'&&player&&Number.isInteger(m.slot)&&m.slot>=0&&m.slot<4){const id=player.moduleSlots?.[m.slot];
+    if(contextFor(room).sim.activate(room,player,m.slot))player.moduleActivations=(player.moduleActivations||0)+1;
+    else{
+     const left=Math.ceil((player.moduleReady?.[id]||0)-room.elapsed);
+     const reason=room.finished?'Матч завершён':!room.started?'Дождитесь старта':player.hp<=0?'Дождитесь возрождения':
+      left>0?'Перезарядка · '+left+' с':'Лимит устройств';
+     send(ws,{type:'notice',message:reason});
+    }
+    return;}
+   if(m.type==='input'&&player&&[m.drive,m.turn,m.aim,m.pitch].every(v=>Number.isFinite(v)&&Math.abs(v)<10000)&&typeof m.fire==='boolean'){
+    player.drive=clamp(m.drive,-1,1);player.turn=clamp(m.turn,-1,1);player.desiredAim=wrap(m.aim);player.pitch=clamp(m.pitch,-.6,.6);player.fire=m.fire;player.lastInput=now;return;
+   }
+   reject('Invalid message');
+  });
+  ws.on('close',code=>{clearTimeout(timeout);if(room&&player&&player.ws===ws){
+   player.drive=player.turn=player.speed=0;player.fire=false;
+   if(code!==1000&&code!==1008&&ws.authValid())player.disconnectedUntil=performance.now()+30000;
+   else room.players.delete(player.id);
+   if(!room.players.size&&!room.seats?.size&&!room.reservations?.size){
+    for(const o of room.observers||[])o.ws.close(1000,'Match ended');
+    for(const [name,r]of rooms)if(r===room)rooms.delete(name);
+   }
+  }});ws.on('error',()=>{});
+ });
+ // Bound catch-up work under overload. Time follows the monotonic server clock,
+ // never client timestamps; a stalled process cannot produce an unbounded burst.
+ let previous=performance.now(),accumulator=0,ticks=0,maxTickMs=0;
+ const timer=setInterval(()=>{
+  const start=performance.now(),now=start;accumulator+=Math.min(.25,(now-previous)/1000);previous=now;
+  lobby.cleanup();
+  while(accumulator>=.05){accumulator-=.05;ticks++;for(const room of rooms.values()){
+   for(const p of room.players.values()){
+    if(p.bot)continue;
+    if(p.disconnectedUntil){if(now>=p.disconnectedUntil||!p.ws.authValid())room.players.delete(p.id);continue;}
+    if(!p.ws.authValid())p.ws.terminate();
+   }
+   if(room.seats)for(const [id,seat] of room.seats)if(seat.until<=Date.now())room.seats.delete(id);
+   if(![...room.players.values()].some(p=>!p.bot)){
+    if(room.seats?.size||room.reservations?.size)continue;
+    for(const o of room.observers||[])o.ws.close(1000,'Match ended');
+    for(const [name,r]of rooms)if(r===room)rooms.delete(name);continue;}
+   const context=contextFor(room);
+   if(room.front&&!room.finished){
+    if(room.players.size<20)cup.fill(room,context.sim);
+    cup.steer(room,context,now);
+   }
+   if(room.solo!==undefined&&room.solo!==7&&!room.finished)solo.steer(room,context.map,now,context.sim);
+   context.sim.tick(room,.05,now);
+   if(room.mode==='points'){
+    points.advance(room,context.sim,.05);
+    if(room.finished&&!room.rewardSettled)points.finalize(room);
+   }
+   if(room.front)cup.advance(room,context,.05);else advanceTeams(room);
+   if(room.solo===7)training.advance(room,[...room.players.values()].find(p=>!p.bot),context.map);
+   else if(room.solo!==undefined)solo.advance(room,context.sim,.05);
+   if(room.solo!==7)require('./supply-drops.cjs').tick(room,context.data,context.map,(...args)=>{
+    try{return options.collectDrop?.(...args);}catch{console.error('Drop deferred');return false;}
+   });
+   if(room.started&&!room.finished)for(const p of room.players.values())if(!p.bot&&!p.disconnectedUntil&&p.hp>0&&now-p.lastInput<500&&(p.onObjective||Math.abs(p.drive)>.1||Math.abs(p.turn)>.1||p.fire))p.activeSeconds+=.05;
+   if(room.finished){
+    round.finish(room);
+    if(!room.retryAt||now>=room.retryAt){
+     try{options.settle?.(room);}catch{room.retryAt=now+3000;console.error('Settlement deferred');}
+    }
+   }
+  }}
+  for(const room of rooms.values()){
+   const table=room.lastRosterSize!==room.players.size||!room.nextRoster||room.nextRoster<=now;
+   const board=table?roster(room):null;
+   if(table){room.nextRoster=now+1000;room.lastRosterSize=room.players.size;}
+   for(const p of room.players.values()){
+    if(p.bot||p.disconnectedUntil)continue;
+    const packet=contextFor(room).sim.packet(room,p);
+    if(room.front)packet.cup=cup.packet(room,p);
+    packet.tick=ticks;packet.match=room.id;
+    packet.activeSeconds=Math.floor(p.activeSeconds||0);
+    packet.requiredSeconds=room.practice||room.closed||room.solo===7?0:room.solo===undefined?60:30;
+    if(room.finished){
+     packet.captureLog=room.captureLog;
+     packet.rematch=!room.front&&round.canRepeat(room);
+     packet.votes=[...room.players.values()].filter(t=>t.repeat).length;
+     packet.voted=!!p.repeat;
+    }
+    // Pace large CTF snapshots to the receiving game's input frames.
+    // A slow renderer still receives fresh state twice per second.
+    if(!room.front || p.ws.bufferedAmount<65536){
+     if(!room.front || p.sentInput!==p.lastInput || !p.sentAt || now-p.sentAt>=500){
+      send(p.ws,packet);
+      if(room.front){p.sentInput=p.lastInput;p.sentAt=now;}
+     }
+     if(board)send(p.ws,board);
+    }
+    for(const o of room.observers||[])if(o.friend===p){
+     if(!o.ws.authValid()||!canWatch(o.ws.account,room,p)&&!room.finished){o.ws.close(1000,'Viewing ended');continue;}
+     send(o.ws,packet);if(board)send(o.ws,board);
+     if(room.finished)o.ws.close(1000,'Match ended');
+    }
+   }
+   for(const o of room.observers||[])if(!room.players.has(o.friend.id)||o.friend.disconnectedUntil)o.ws.close(1000,'Friend left');
+   room.shots.length=0;
+  }
+  maxTickMs=Math.max(maxTickMs,performance.now()-start);
+ },50);
+ const heartbeat=setInterval(()=>{for(const ws of wss.clients){if(!ws.alive){ws.terminate();continue;}ws.alive=false;ws.ping();}},10000);
+ server.on('close',()=>{clearInterval(timer);clearInterval(heartbeat);for(const ws of wss.clients)ws.terminate();wss.close();});
+ return {rooms,maps,rules,wss,lobby,stats:()=>({ticks,maxTickMs,connections:wss.clients.size,rooms:rooms.size})};
+}
+module.exports={attachArena,geometry,allowedHost};
+
+},
+"./cup.cjs":function(module,require){
+'use strict';
+const {geometry}=require('./geometry.cjs');
+const {createSimulation,wrap}=require('./simulation.cjs');
+const {award}=require('./progression.cjs');
+const sectors={
+ NeonBattle:{title:'Квартал 07',cover:[[12,0,2,9],[0,18,8,2],[27,29,6,2]]},
+ QuarryBattle:{title:'Бархан',cover:[[24,6,2,8],[12,28,7,2],[6,39,2,5]]},
+ HeliosBattle:{title:'Луна · Селена',cover:[[22,0,2,7],[6,18,5,2],[12,28,2,6]]}
+};
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),pos=p=>({x:p.x,y:p.y,z:p.z});
+function faces(list,{p,size}){
+ const v=Array.from({length:8},(_,i)=>['x','y','z'].map((axis,k)=>p[axis]+(i&(1<<k)?.5:-.5)*size[axis]));
+ for(const [a,b,c,d] of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])
+  list.push(...v[a],...v[b],...v[c],...v[a],...v[c],...v[d]);
+}
+function across(a,b,wall){
+ let start=0,end=1;
+ for(const k of ['x','z']){
+  const d=b[k]-a[k],r=wall.size[k]*.5+1.85,t=wall.p[k]-a[k];
+  if(Math.abs(d)<1e-7){if(Math.abs(t)>r)return false;continue;}
+  const x=(t-r)/d,y=(t+r)/d;
+  start=Math.max(start,Math.min(x,y));end=Math.min(end,Math.max(x,y));
+ }
+ return end>=start;
+}
+function arena(name,data,rules){
+ const base=geometry(data),walls=[],triangles=data.walls.slice();
+ for(const [x,z,w,d] of sectors[name].cover)for(const sign of [-1,1]){
+  const y=base.floor(x*sign,z*sign,0);
+  if(y==null)continue;
+  const item={p:{x:x*sign,y:y+1.5,z:z*sign},size:{x:w,y:3,z:d}};
+  if(data.spawns.some(p=>across(p,p,item)))continue;
+  walls.push(item);faces(triangles,item);
+ }
+ const map=geometry({...data,walls:triangles}),move=map.move;
+ map.move=(p,x,z,slide=true)=>{
+  const q=move(p,x,z,slide);
+  if(!walls.some(w=>across(p,q,w)))return q;
+  if(slide)for(const [a,b] of [[x,0],[0,z]]){
+   const next=move(p,a,b,false);if(dist(next,p)>.001&&!walls.some(w=>across(p,next,w)))return next;
+  }
+  return pos(p);
+ };
+ const [bx,bz]=name==='NeonBattle'?[-9,12]:name==='QuarryBattle'?[0,18]:[18,3];
+ const bases=[-1,1].map(sign=>({x:sign*bx,z:sign*bz,y:map.floor(sign*bx,sign*bz,0)??0}));
+ // Derive mirrored, traversable starts on both sides of the large quarry.
+ if(name==='QuarryBattle'){
+  const spawns=[];
+  for(let x=32;x<=64;x+=12)for(let z=-48;z<=48;z+=12){
+   const pair=[-1,1].map(side=>({x:x*side,z:z*side,y:map.floor(x*side,z*side,0)}));
+   if(pair.every(p=>p.y!=null&&!walls.some(w=>across(p,p,w))&&
+       [[2,0],[-2,0],[0,2],[0,-2]].every(([a,b])=>map.floor(p.x+a,p.z+b,p.y)!=null)))spawns.push(...pair);
+  }
+  if(spawns.length>=24)data={...data,spawns};
+ }
+ return {data,map,walls,bases,sim:createSimulation(data,map,rules),path:routes(map,walls)};
+}
+// Build one waypoint graph per sector. Reverse breadth-first fields are shared across bots.
+function routes(map,walls){
+ const nodes=[],lookup=new Map(),cache=new Map();
+ for(let x=-60;x<=60;x+=4)for(let z=-56;z<=56;z+=4){
+  const y=map.floor(x,z,0),p={x,y,z,edges:[],i:nodes.length};
+  if(y==null||walls.some(w=>across(p,p,w)))continue;
+  nodes.push(p);lookup.set(x+','+z,p);
+ }
+ function reaches(a,b){
+  const n=Math.ceil(dist(a,b)/1.8)||1;
+  let q=a;
+  for(let i=0;i<n;i++)q=map.move(q,(b.x-a.x)/n,(b.z-a.z)/n,false);
+  return dist(q,b)<.25&&Math.abs(q.y-b.y)<.7;
+ }
+ for(const a of nodes)for(const [x,z] of [[4,0],[0,4],[4,4],[4,-4]]){
+  const b=lookup.get((a.x+x)+','+(a.z+z));
+  if(b&&reaches(a,b)&&reaches(b,a)){a.edges.push(b);b.edges.push(a);}
+ }
+ function closest(p){
+  let at=null,min=Infinity;
+  for(const n of nodes){const d=(p.x-n.x)**2+(p.z-n.z)**2+(p.y-n.y)**2;if(n.edges.length&&d<min){min=d;at=n;}}
+  return at;
+ }
+ return (a,b)=>{
+  const src=closest(a),dest=closest(b);if(!src||!dest)return null;
+  let next=cache.get(dest.i);
+  if(!next){
+   next=[];next[dest.i]=dest;
+   const queue=[dest];
+   for(let j=0;j<queue.length;j++)for(const n of queue[j].edges)if(!next[n.i]){next[n.i]=queue[j];queue.push(n);}
+   if(cache.size>=48)cache.clear();cache.set(dest.i,next);
+  }
+  let goal=next[src.i];if(!goal)return null;
+  if(dist(a,b)<11&&reaches(a,b))return b;
+  for(let j=0;j<2&&goal!==dest&&reaches(a,next[goal.i]);j++)goal=next[goal.i];
+  return goal;
+ };
+}
+function setup(r,ctx){
+ r.flags=ctx.bases.map(home=>({home,pos:home,bearer:'',reset:0}));
+ r.walls=ctx.walls;r.nextDrop=15;r.roundSeason=season();r.week=week();r.dropNo=0;
+}
+function fill(r,sim){
+ if(r.finished)return;
+ for(let team=0;team<2;team++){
+  const group=[...r.players.values()].filter(p=>p.team===team);
+  for(let n=group.length;n<10;n++){
+   const k=++r.serial;
+   const bot={id:'cpu'+k,name:'Бот '+k,bot:true,team,hull:['Hunter','Viking','Titan'][k%3],gun:['Smoky','Twins','Railgun'][k%3],kills:0,deaths:0,captures:0,assists:0,lastInput:0,hp:0,ws:{readyState:3},moduleSlots:[],moduleLevels:[],botIndex:k,botDamage:.34};
+   if(!sim.spawn(bot,r))break;
+   r.players.set(bot.id,bot);
+  }
+ }
+}
+function join(r,p,ctx){
+ if(!r.flags)setup(r,ctx);
+ const all=[...r.players.values()],humans=all.filter(t=>!t.bot);
+ p.team=humans.filter(t=>!t.team).length<=humans.length/2?0:1;
+ const side=all.filter(t=>t.team===p.team);
+ const bot=side.filter(t=>t.bot).sort((a,b)=>Number(r.flags.some(f=>f.bearer===a.id))-Number(r.flags.some(f=>f.bearer===b.id)))[0];
+ if(side.length>=10&&!bot)return false;
+ if(bot)r.players.delete(bot.id);
+ if(!ctx.sim.spawn(p,r)){if(bot)r.players.set(bot.id,bot);return false;}
+ p.protectedUntil=r.elapsed+2;
+ return true;
+}
+function steer(r,ctx,now){
+ const players=[...r.players.values()];
+ for(const bot of players){
+  if(!bot.bot||bot.hp<=0)continue;
+  bot.lastInput=now;
+  if((bot.nextThink||0)>r.elapsed)continue;
+  bot.nextThink=r.elapsed+.19;
+  const own=r.flags[bot.team],foe=r.flags[1-bot.team];
+  const enemies=players.filter(t=>t.team!==bot.team&&t.hp>0&&!(t.moduleEnds?.[1]>r.elapsed))
+    .sort((a,b)=>dist(bot,a)-dist(bot,b));
+  const seen=enemies.slice(0,4).find(t=>ctx.sim.visiblePoint(bot,{...t,y:t.y+1.2}));
+  const carrying=foe.bearer===bot.id;
+  const defend=bot.botIndex%7===0;
+  const rescue=!!(own.bearer||own.reset)&&bot.botIndex%3===0||defend&&!!own.bearer;
+  const screen=!!foe.bearer&&!carrying;
+  const flank=ctx.data.spawns[(bot.botIndex*7)%ctx.data.spawns.length];
+  let goal=carrying?own.home:rescue?own.pos:defend?own.home:screen?
+    (seen||flank):foe.pos;
+  if(!carrying&&!rescue&&r.gold&&dist(bot,r.gold.p)<15)goal=r.gold.p;
+  if(!carrying&&!rescue&&seen&&bot.hp<bot.maxHP*.36&&bot.botIndex%2){
+   const safe=ctx.data.spawns.filter(s=>dist(bot,s)<30&&!ctx.sim.visiblePoint(seen,{...s,y:s.y+1}));
+   safe.sort((a,b)=>dist(a,bot)-dist(b,bot));goal=safe[0]||goal;
+  }
+  // Divide attackers between indirect and direct routes instead of packing them in one lane.
+  if(!screen&&!defend&&!rescue&&!carrying&&goal===foe.pos&&bot.botIndex%3===1&&dist(bot,own.home)<22){
+   const z=bot.team===0?-4:4,x=bot.botIndex%2?20:-20;
+   const y=ctx.map.floor(x,z,0);
+   if(y!=null)goal={x,y,z};
+  }
+  let step=ctx.path(bot,goal)||goal;
+  if(carrying && dist(bot,goal)<6)step=goal;
+  let dx=step.x-bot.x,dz=step.z-bot.z;
+  for(const t of players)if(t!==bot&&t.hp>0&&dist(t,bot)<6){
+   const yieldWay=foe.bearer===t.id?3:.35;
+   dx+=(bot.x-t.x)*yieldWay;dz+=(bot.z-t.z)*yieldWay;
+  }
+  const desired=Math.atan2(dx,dz),err=wrap(desired-bot.yaw);
+  bot.turn=Math.max(-1,Math.min(1,err*2));bot.drive=dist(bot,goal)>2&&Math.abs(err)<1.18?1:0;
+  if(!bot.sample||r.elapsed-bot.sample.time>1.4){
+   if(bot.sample&&bot.drive&&dist(bot,bot.sample)<.65)bot.back=r.elapsed+.8;
+   bot.sample={...pos(bot),time:r.elapsed};
+  }
+  if(bot.back>r.elapsed){bot.drive=-1;bot.turn=bot.botIndex%2?1:-1;}
+  bot.desiredAim=seen?Math.atan2(seen.x-bot.x,seen.z-bot.z):desired;
+  bot.pitch=seen?Math.atan2(seen.y+1.2-ctx.sim.muzzleHeight(bot),Math.max(1,dist(seen,bot)-3)):0;
+  bot.fire=!!seen&&dist(bot,seen)<85&&Math.abs(wrap(bot.aim-bot.desiredAim))<.18;
+ }
+}
+function reset(f){f.pos=f.home;f.bearer='';f.reset=0;}
+function advance(r,ctx,dt){
+ if(!r.started||r.finished)return;
+ const live=[...r.players.values()].filter(t=>t.hp>0&&!t.disconnectedUntil&&!t.jump);
+ const near=(t,p)=>dist(t,p)<3.8&&Math.abs(t.y-p.y)<2&&ctx.sim.visiblePoint(t,{...p,y:p.y+1.2});
+ for(const p of live){p.onObjective=false;p.carrier=false;}
+ for(const [i,f] of r.flags.entries()){
+  if(f.bearer){
+   const p=r.players.get(f.bearer);
+   if(!live.includes(p)){f.bearer='';f.reset=8;continue;}
+   f.pos=pos(p);p.onObjective=true;p.carrier=true;
+   if(p.moduleEnds)p.moduleEnds[1]=0;
+  }else{
+   if(f.reset>0){
+    f.reset-=dt;
+    if(f.reset<=0||live.some(t=>t.team===i&&near(t,f.pos))){reset(f);continue;}
+   }
+   const thief=live.find(t=>t.team!==i&&near(t,f.pos));
+   if(thief){f.bearer=thief.id;f.reset=0;f.pos=pos(thief);thief.onObjective=true;
+    // A fresh theft gives the carrier a short escape window. Throttle repeated pickups by the same player.
+    if(thief.relayAt==null||r.elapsed-thief.relayAt>24){
+     thief.relayAt=r.elapsed;thief.protectedUntil=Math.max(thief.protectedUntil||0,r.elapsed+3);
+     thief.shield=Math.min(thief.maxShield,thief.shield+45);
+    }}
+  }
+ }
+ for(const f of r.flags)if(f.bearer){
+  const p=r.players.get(f.bearer),home=r.flags[p.team];
+  if(!home.bearer&&!home.reset&&near(p,home.home)){
+   p.carrier=false;
+   r.scores[p.team]++;p.captures=(p.captures||0)+1;
+   award(r,p,25,'pointXP');reset(f);
+   if(r.scores[p.team]>=3){r.finished=true;r.early=true;r.projectiles.length=0;return;}
+  }
+ }
+ if(r.elapsed>=r.nextDrop){
+  const p=ctx.data.spawns.filter(s=>r.flags.every(f=>dist(s,f.home)>22)).sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z));
+  if(p.length)r.gold={p:p[(r.dropNo*3)%p.length],high:20,kind:1+r.dropNo%3};
+  r.nextDrop+=40;r.dropNo++;
+ }
+ if(r.gold){
+  r.gold.high=Math.max(0,r.gold.high-4*dt);
+  const pick=!r.gold.high&&live.find(t=>near(t,r.gold.p));
+  if(pick){pick.wing=r.gold.kind;pick.wingUntil=r.elapsed+14;r.gold=null;}
+ }
+ for(const p of r.players.values()){
+  if(p.hp<=0||p.wingUntil<=r.elapsed){p.wing=0;continue;}
+  if(p.wing===1)p.hp=Math.min(p.maxHP,p.hp+dt*9);
+  if(p.wing===3)p.shield=Math.min(p.maxShield,p.shield+dt*15);
+ }
+}
+function packet(r,p){
+ return {title:sectors[r.map].title,flags:r.flags,walls:r.walls,gold:r.gold||null,
+  drone:p?.wing||0,boost:p?.wing?Math.max(0,p.wingUntil-r.elapsed):0,weather:.5-.5*Math.cos(r.elapsed*.093)};
+}
+function season(now=Date.now()){return new Date(now).toISOString().slice(0,7);}
+function week(now=Date.now()){return new Date(now-((new Date(now).getUTCDay()+6)%7)*86400000).toISOString().slice(0,10);}
+function record(p,t,r){
+ const month=r.roundSeason||season(),round=r.week||week();
+ if(!p.flagLeague||p.flagLeague.month!==month)p.flagLeague={month,rating:1000,played:0};
+ const league=p.flagLeague,won=r.scores[t.team]>r.scores[1-t.team];
+ league.played++;league.rating=Math.max(0,league.rating+(r.draw?0:won?20:-12));
+ if(!p.flagCup||p.flagCup.round!==round)p.flagCup={round,best:{}};
+ const best=p.flagCup.best;
+ best[r.map]=Math.max(best[r.map]||0,(won?30:r.draw?10:0)+15*(t.captures||0)+Math.min(10,t.kills));
+}
+function board(players){
+ const month=season(),round=week();
+ const rank=players.filter(p=>p.flagLeague?.month===month).map(p=>({name:p.name,value:p.flagLeague.rating})).sort((a,b)=>b.value-a.value).slice(0,5);
+ const cup=players.filter(p=>p.flagCup?.round===round).map(p=>({name:p.name,value:Object.values(p.flagCup.best).reduce((a,b)=>a+b,0),maps:Object.keys(p.flagCup.best).length})).sort((a,b)=>b.value-a.value).slice(0,5);
+ return {month,round,rank,cup};
+}
+module.exports={sectors,arena,setup,fill,join,steer,advance,packet,record,board,week};
+
+},
+"./geometry.cjs":function(module,require){
+'use strict';
+const V={add:(a,b)=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z}),sub:(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}),mul:(a,s)=>({x:a.x*s,y:a.y*s,z:a.z*s}),dot:(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z,cross:(a,b)=>({x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x})};
+V.length=a=>Math.hypot(a.x,a.y,a.z);V.unit=a=>V.mul(a,1/(V.length(a)||1));
+const up={x:0,y:1,z:0};
+function sphere(o,d,c,r){const q=V.sub(o,c),b=V.dot(q,d),cc=V.dot(q,q)-r*r;if(cc<=0)return 0;const h=b*b-cc;if(h<0)return Infinity;const t=-b-Math.sqrt(h);return t>=0?t:Infinity;}
+function capsule(o,d,a,b,r){
+ const ba=V.sub(b,a),oa=V.sub(o,a),bb=V.dot(ba,ba);if(bb<1e-9)return sphere(o,d,a,r);
+ const bd=V.dot(ba,d),bo=V.dot(ba,oa),A=bb-bd*bd,B=bb*V.dot(d,oa)-bo*bd,C=bb*V.dot(oa,oa)-bo*bo-r*r*bb,h=B*B-A*C;
+ const axis=V.add(a,V.mul(ba,Math.max(0,Math.min(1,bo/bb))));if(V.length(V.sub(o,axis))<=r)return 0;
+ let t=Infinity;if(h>=0&&Math.abs(A)>1e-9){const n=(-B-Math.sqrt(h))/A,y=bo+n*bd;if(n>=0&&y>0&&y<bb)t=n;}
+ return Math.min(t,sphere(o,d,a,r),sphere(o,d,b,r));
+}
+function geometry(data){
+ const index=new Map(),navIndex=new Map(),boundaries=new Map(),edgeIndex=new Map();
+ function addIndex(map,item,a,b,c=a,r=0){for(let x=Math.floor((Math.min(a.x,b.x,c.x)-r)/16);x<=Math.floor((Math.max(a.x,b.x,c.x)+r)/16);x++)for(let z=Math.floor((Math.min(a.z,b.z,c.z)-r)/16);z<=Math.floor((Math.max(a.z,b.z,c.z)+r)/16);z++){const k=x+','+z;if(!map.has(k))map.set(k,[]);map.get(k).push(item);}}
+ const point=(t,i)=>({x:t[i],y:t[i+1],z:t[i+2]});
+ function triangles(values,target){const all=[];for(let i=0;i<values.length;i+=9){const t={a:point(values,i),b:point(values,i+3),c:point(values,i+6)};t.n=V.unit(V.cross(V.sub(t.b,t.a),V.sub(t.c,t.a)));all.push(t);addIndex(target,t,t.a,t.b,t.c);}return all;}
+ triangles(data.walls||[],index);const nav=triangles(data.nav,navIndex);
+ const key=p=>[p.x,p.y,p.z].map(v=>Math.round(v*10000)).join(',');
+ for(const t of nav)for(const [a,b] of [[t.a,t.b],[t.b,t.c],[t.c,t.a]]){const k=[key(a),key(b)].sort().join('|');if(boundaries.has(k))boundaries.delete(k);else boundaries.set(k,{a,b});}
+ for(const edge of boundaries.values())addIndex(edgeIndex,edge,edge.a,edge.b);
+ for(const s of data.spheres||[])addIndex(index,{sphere:s},s.center,s.center,s.center,s.radius);
+ for(const s of data.capsules||[])addIndex(index,{capsule:s},s.a,s.b,s.a,s.radius);
+ function candidates(map,a,b,r=0){const result=new Set();for(let x=Math.floor((Math.min(a.x,b.x)-r)/16);x<=Math.floor((Math.max(a.x,b.x)+r)/16);x++)for(let z=Math.floor((Math.min(a.z,b.z)-r)/16);z<=Math.floor((Math.max(a.z,b.z)+r)/16);z++)for(const t of map.get(x+','+z)||[])result.add(t);return result;}
+ function sample(x,z,y){let best=null,delta=Infinity;for(const t of navIndex.get(Math.floor(x/16)+','+Math.floor(z/16))||[]){const {a,b,c}=t,den=(b.z-c.z)*(a.x-c.x)+(c.x-b.x)*(a.z-c.z);if(Math.abs(den)<1e-9)continue;const u=((b.z-c.z)*(x-c.x)+(c.x-b.x)*(z-c.z))/den,v=((c.z-a.z)*(x-c.x)+(a.x-c.x)*(z-c.z))/den,w=1-u-v;if(Math.min(u,v,w)<-1e-5)continue;const h=u*a.y+v*b.y+w*c.y;if(Math.abs(h-y)<delta){delta=Math.abs(h-y);best={height:h,normal:t.n.y<0?V.mul(t.n,-1):t.n};}}return best;}
+ function inside(p,t){const a=V.sub(t.b,t.a),b=V.sub(t.c,t.a),v=V.sub(p,t.a),aa=V.dot(a,a),ab=V.dot(a,b),bb=V.dot(b,b),va=V.dot(v,a),vb=V.dot(v,b),den=aa*bb-ab*ab;if(den<1e-12)return false;const u=(bb*va-ab*vb)/den,w=(aa*vb-ab*va)/den;return u>=-1e-6&&w>=-1e-6&&u+w<=1.000001;}
+ function cast(o,d,range,r=0){let distance=range,normal=null;for(const t of candidates(index,o,V.add(o,V.mul(d,range)),r)){
+  let hit=Infinity,n=up;
+  if(t.sphere){hit=sphere(o,d,t.sphere.center,t.sphere.radius+r);n=V.unit(V.sub(V.add(o,V.mul(d,hit)),t.sphere.center));}
+  else if(t.capsule){const s=t.capsule;hit=capsule(o,d,s.a,s.b,s.radius+r);const p=V.add(o,V.mul(d,hit)),ba=V.sub(s.b,s.a);n=V.unit(V.sub(p,V.add(s.a,V.mul(ba,Math.max(0,Math.min(1,V.dot(V.sub(p,s.a),ba)/V.dot(ba,ba)))))));}
+  else {
+   n=t.n;const denom=V.dot(n,d),height=V.dot(n,V.sub(o,t.a));
+   if(r>0&&Math.abs(height)<=r&&inside(V.sub(o,V.mul(n,height)),t))hit=0;
+   if(Math.abs(denom)>1e-9)for(const side of r>0?[-r,r]:[0]){const at=(side-height)/denom;if(at>=0&&inside(V.sub(V.add(o,V.mul(d,at)),V.mul(n,side)),t))hit=Math.min(hit,at);}
+   if(r>0)hit=Math.min(hit,capsule(o,d,t.a,t.b,r),capsule(o,d,t.b,t.c,r),capsule(o,d,t.c,t.a,r));
+  }
+  if(hit>=0&&hit<distance){distance=hit;normal=V.dot(n,d)>0?V.mul(n,-1):n;}
+ }return {distance,normal};}
+ function navHit(p,dx,dz){let fraction=1,edge=null;const end={x:p.x+dx,y:p.y,z:p.z+dz};for(const e of candidates(edgeIndex,p,end)){const ex=e.b.x-e.a.x,ez=e.b.z-e.a.z,den=dx*ez-dz*ex;if(Math.abs(den)<1e-10)continue;const ax=e.a.x-p.x,az=e.a.z-p.z,t=(ax*ez-az*ex)/den,u=(ax*dz-az*dx)/den;if(t>=0&&t<=fraction&&u>=0&&u<=1&&Math.abs(e.a.y+(e.b.y-e.a.y)*u-p.y)<.85){fraction=t;edge=e;}}return {fraction,edge};}
+ function move(p,dx,dz,slide=true){
+  const hit=navHit(p,dx,dz),len=Math.hypot(dx,dz);let f=hit.edge?Math.max(0,hit.fraction-.04/(len||1)):1;
+  let x=p.x+dx*f,z=p.z+dz*f,h=sample(x,z,p.y);
+  if(!h||Math.abs(h.height-p.y)>.8){let lo=0,hi=f;for(let i=0;i<12;i++){const m=(lo+hi)/2,q=sample(p.x+dx*m,p.z+dz*m,p.y);if(q&&Math.abs(q.height-p.y)<=.8)lo=m;else hi=m;}f=Math.max(0,lo-.04/(len||1));x=p.x+dx*f;z=p.z+dz*f;h=sample(x,z,p.y);}
+  const result={x,y:h?h.height:p.y,z};
+  if(hit.edge&&slide){const tangent=V.unit({x:hit.edge.b.x-hit.edge.a.x,y:0,z:hit.edge.b.z-hit.edge.a.z}),dot=(dx*tangent.x+dz*tangent.z)*(1-f);return move(result,tangent.x*dot,tangent.z*dot,false);}
+  return result;
+ }
+ function support(p,yaw){const points=[],normals=[];for(const x of [-1.05,1.05])for(const z of [-1.55,1.55]){const pos={x:p.x+x*Math.cos(yaw)+z*Math.sin(yaw),y:p.y+2,z:p.z-x*Math.sin(yaw)+z*Math.cos(yaw)},hit=cast(pos,{x:0,y:-1,z:0},4.5);let y=pos.y-hit.distance,n=hit.normal;if(!n){const f=sample(pos.x,pos.z,p.y);if(f){y=f.height;n=f.normal;}}if(n&&n.y>=.65&&Math.abs(y-p.y)<=1.4){points.push({...pos,y});normals.push(n);}}
+  let sum={x:0,y:0,z:0};if(points.length>=3)for(let a=0;a<points.length-2;a++)for(let b=a+1;b<points.length-1;b++)for(let c=b+1;c<points.length;c++){let n=V.cross(V.sub(points[b],points[a]),V.sub(points[c],points[a]));if(n.y<0)n=V.mul(n,-1);sum=V.add(sum,n);}
+  if(V.length(sum)<1e-5||V.unit(sum).y<.65)sum=normals.reduce(V.add,{x:0,y:0,z:0});return V.length(sum)>1e-5?V.unit(sum):up;
+ }
+ return {floor:(x,z,y)=>sample(x,z,y)?.height??null,sample,cast,wallDistance:(o,d,r)=>cast(o,d,r).distance,move,support};
+}
+module.exports={geometry,V,sphere,capsule};
+
+},
+"./simulation.cjs":function(module,require){
+'use strict';
+// Authoritative, fixed-step simulation. All tunable equipment values are exported
+// from BattleRules by Unity; clients send controls, never health or hit results.
+const {V,capsule}=require('./geometry.cjs');
+const {weaponBase}=require('./equipment-series.cjs');
+const progression=require('./progression.cjs');
+const points=require('./control-points.cjs');
+const modules=require('./combat-modules.cjs');
+const developer=require('./developer.cjs');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const approach=(a,b,s)=>a+clamp(b-a,-s,s),rad=Math.PI/180;
+// Object bits 0..11 correspond to Checkpoints, 12..19 to ZoneProps.
+const scenery=Array.from({length:12},(_,i)=>[(i<6?-1:1)*(i%3?43:48),-35+(i%6)*14,i%3?.86:2.65])
+ .concat([[-32,-12,1.6],[32,12,1.6],[-16,38,2],[16,-38,2],[-36,12,2.4],[36,-12,2.4],[-16,-48,4],[16,48,4]]);
+function zone(room){return room.map==='ChernobylBattle'||room.map==='PripyatBattle';}
+// Segment/box intersection. The shot can graze a corner or pass above the prop.
+function breakPath(room,a,b,reach){
+ if(!zone(room)||room.warming||!a||!b)return;
+ const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
+ for(let i=0;i<scenery.length;i++){
+  if(room.rubble&(1<<i))continue;
+  const [x,z,h]=scenery[i];
+  const rx=(i>=18?4:i>=16?2.4:i>=12?1.05:i%3?.41:1.3)+reach;
+  const rz=(i>=18?.9:i>=16?.32:i>=12?2.2:1.3)+reach;
+  let lo=0,hi=1;
+  function interval(origin,d,min,max){
+   if(Math.abs(d)<1e-8)return origin>=min&&origin<=max;
+   const u=(min-origin)/d,v=(max-origin)/d;
+   lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v));
+   return hi>=lo;
+  }
+  if(!interval(a.x,dx,x-rx,x+rx)||!interval(a.z,dz,z-rz,z+rz)||!interval(a.y,dy,-reach-.2,h+reach))continue;
+  // Leave the span open below the walkway, except at its two pillars.
+  if(i>=18 && reach<3){
+   const maxY=Math.max(a.y+dy*lo,a.y+dy*hi);
+   const edge=Math.max(Math.abs(a.x+dx*lo-x),Math.abs(a.x+dx*hi-x));
+   if(maxY<3-reach && edge<3.38-reach)continue;
+  }
+  room.rubble=(room.rubble||0)|(1<<i);
+ }
+}
+function contact(a,b){
+ if(Math.abs(a.y-b.y)>2.1)return null;
+ const ar={x:Math.cos(a.yaw),y:0,z:-Math.sin(a.yaw)},af={x:Math.sin(a.yaw),y:0,z:Math.cos(a.yaw)},br={x:Math.cos(b.yaw),y:0,z:-Math.sin(b.yaw)},bf={x:Math.sin(b.yaw),y:0,z:Math.cos(b.yaw)},d=V.sub(a,b);
+ let depth=Infinity,result=null;
+ for(const axis of [ar,af,br,bf]){const overlap=1.6*(Math.abs(V.dot(ar,axis))+Math.abs(V.dot(br,axis)))+2.3*(Math.abs(V.dot(af,axis))+Math.abs(V.dot(bf,axis)))-Math.abs(V.dot(d,axis));if(overlap<=0)return null;if(overlap<depth){depth=overlap;result=V.mul(axis,V.dot(d,axis)>=0?overlap:-overlap);}}
+ return result;
+}
+// Unity's tank collider is an upright 3.2 x 2.2 x 4.6 box. Swept spheres use
+// face planes plus rounded edges, not an expanded box with false corner hits.
+function tankHit(o,d,p,r=0){const q=V.sub(o,{x:p.x,y:p.y+1.1,z:p.z}),c=Math.cos(p.yaw),s=Math.sin(p.yaw),origin=[q.x*c-q.z*s,q.y,q.x*s+q.z*c],dir=[d.x*c-d.z*s,d.y,d.x*s+d.z*c],half=[1.6+r,1.1+r,2.3+r];let lo=0,hi=Infinity;
+ for(let i=0;i<3;i++){if(Math.abs(dir[i])<1e-9){if(Math.abs(origin[i])>half[i])return Infinity;continue;}let a=(-half[i]-origin[i])/dir[i],b=(half[i]-origin[i])/dir[i];if(a>b)[a,b]=[b,a];lo=Math.max(lo,a);hi=Math.min(hi,b);if(lo>hi)return Infinity;}if(r===0)return lo;
+ const h=[1.6,1.1,2.3],point=a=>({x:a[0],y:a[1],z:a[2]});let nearest=Infinity;
+ if(Math.hypot(...origin.map((v,i)=>Math.max(0,Math.abs(v)-h[i])))<=r)return 0;
+ for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){if(Math.abs(dir[axis])<1e-9)continue;const t=(sign*(h[axis]+r)-origin[axis])/dir[axis];if(t>=0&&origin.every((v,i)=>i===axis||Math.abs(v+dir[i]*t)<=h[i]+1e-9))nearest=Math.min(nearest,t);}
+ for(let axis=0;axis<3;axis++)for(const u of [-1,1])for(const v of [-1,1]){const a=[0,0,0],b=[0,0,0];a[axis]=-h[axis];b[axis]=h[axis];a[(axis+1)%3]=b[(axis+1)%3]=u*h[(axis+1)%3];a[(axis+2)%3]=b[(axis+2)%3]=v*h[(axis+2)%3];nearest=Math.min(nearest,capsule(point(origin),point(dir),point(a),point(b),r));}
+ return nearest;
+}
+function createSimulation(data,map,rules){
+ const hulls=new Map(rules.hulls.map(h=>[h.name,h])),weapons=new Map(rules.weapons.map(w=>[w.name,w])),layouts=new Map(rules.layouts.map(l=>[l.hull+'|'+l.gun,l]));let boltId=0;
+ const abilities=modules.createModules(map,damage);
+ function spawn(p,room){
+
+  const live=[...room.players.values()].filter(o=>o!==p&&o.hp>0),choices=data.spawns.filter(s=>live.every(o=>Math.hypot(s.x-o.x,s.z-o.z)>8));if(!choices.length)return false;
+  const dist=s=>Math.min(1e6,...live.map(o=>Math.hypot(s.x-o.x,s.z-o.z)));// Prefer cover from nearby enemies, but keep a fallback on crowded maps.
+  const risk=s=>live.filter(o=>(!room.teamBattle&&room.solo===undefined||o.team!==p.team)
+   &&Math.hypot(o.x-s.x,o.z-s.z)<32&&visiblePoint(o,{...s,y:s.y+1})).length;
+  if(room.front){
+   const home=room.flags[p.team].home;
+   const score=s=>Math.hypot(s.x-home.x,s.z-home.z)+risk(s)*24;
+   choices.sort((a,b)=>score(a)-score(b));
+  }else choices.sort((a,b)=>risk(a)-risk(b)||dist(b)-dist(a));
+  p.jump=null;p.warp=(p.warp||0)+1;
+  p.moduleEnds=Array(17).fill(0);p.empUntil=p.slowUntil=0;
+  p.lastEnemy=null;p.stuckSample=null;p.reverseUntil=0;const h=hulls.get(p.hull);
+  p.contributions?.clear();
+  Object.assign(p,choices[0],{carrier:false,engineUntil:0,trackUntil:0,glance:0,droneUntil:0,yaw:0,aim:0,desiredAim:0,pitch:0,hp:h.hp*(1+.08*(p.hullLevel||0)),maxHP:h.hp*(1+.08*(p.hullLevel||0)),shield:h.shield,maxShield:h.shield,maxSpeed:h.speed*(1+.02*(p.hullLevel||0)),mass:h.mass,speed:0,turnSpeed:0,drive:0,turn:0,fire:false,cooldown:1,reloadDuration:1,charge:0,charging:false,respawn:0,lastHit:-20,impact:{x:0,y:0,z:0},normal:{x:0,y:1,z:0},barrel:0});return true;
+ }
+ function trace(room,o,d,range,owner,r=0){let distance=map.cast(o,d,range,r).distance,victim=null;for(const p of room.players.values()){if(p===owner||p.hp<=0)continue;const hit=tankHit(o,d,p,r);if(hit<distance){distance=hit;victim=p;}}return {distance,victim,point:V.add(o,V.mul(d,distance)),impact:distance<range};}
+ function damage(room,p,owner,amount,dir){if(room.warming||room.finished||p.hp<=0||modules.active(p,2,room.elapsed)||(room.solo!==undefined||room.teamBattle)&&p.team===owner.team||p.protectedUntil>room.elapsed)return;if(zone(room)&&p.shield<=0&&amount>0){
+   const along=dir.x*Math.sin(p.yaw)+dir.z*Math.cos(p.yaw);
+   if(Math.abs(along)<.16 && weaponBase(owner.gun)==='Smoky'){
+    amount*=.68;p.glance=(p.glance||0)+1;
+   }
+   if(along>.65)p.engineUntil=room.elapsed+3;
+   else if(Math.abs(along)<.65)p.trackUntil=room.elapsed+2.4;
+  }
+  amount*=modules.reduction(p,room.elapsed);p.lastHit=room.elapsed;p.incomingYaw=Math.atan2(-dir.x,-dir.z);const before=p.hp,absorbed=Math.min(p.shield,amount);p.shield-=absorbed;p.hp=Math.max(0,p.hp-amount+absorbed);progression.track(room,p,owner,before-p.hp);const strength=weaponBase(owner.gun)==='Railgun'?2.5:weaponBase(owner.gun)==='Smoky'?1.4:.15;p.impact=V.add(p.impact,V.mul(V.unit({x:dir.x,y:0,z:dir.z}),strength/p.mass));if(V.length(p.impact)>3)p.impact=V.mul(V.unit(p.impact),3);if(p.hp===0){breakPath(room,p,p,4.4);p.charge=0;p.charging=false;p.deaths++;p.respawn=room.solo>=5?5:3;p.fire=false;p.speed=0;owner.kills++;if(room.solo===5||room.teamBattle&&room.mode!=='points'&&room.mode!=='ctf')room.scores[owner.team]++;}}
+ function rotate(v,angle){return {x:v.x*Math.cos(angle)+v.z*Math.sin(angle),y:v.y,z:-v.x*Math.sin(angle)+v.z*Math.cos(angle)};}
+ function muzzle(p){const layout=layouts.get(p.hull+'|'+p.gun),pivot=V.add(p,rotate(layout.pivot,p.yaw));let offset=rotate(layout.muzzle,p.aim);const side=weaponBase(p.gun)==='Twins'?(p.barrel%2===0?-1:1):0;
+  if(side)offset=V.add(offset,rotate({x:side*.22,y:0,z:0},p.aim));
+  return {pivot,origin:V.add(pivot,offset),side};}
+ // Preview and launch must test the same barrel, including the plasma envelope.
+ function clearance(m){
+  const delta=V.sub(m.origin,m.pivot),length=V.length(delta),direction=V.unit(delta);
+  const hit=map.cast(m.pivot,direction,length,m.side?rules.projectileRadius:0);
+  return hit.distance<length?V.add(m.pivot,V.mul(direction,hit.distance)):null;
+ }
+ function fire(room,p){
+  p.shotsFired=(p.shotsFired||0)+1;
+  if(p.moduleEnds)p.moduleEnds[1]=0;
+  const w=weapons.get(p.gun),d={x:Math.sin(p.aim)*Math.cos(p.pitch),y:Math.sin(p.pitch),z:Math.cos(p.aim)*Math.cos(p.pitch)},m=muzzle(p),block=clearance(m);
+  if(m.side)p.barrel++;
+  p.reloadDuration=p.cooldown=Math.max(.1,w.reload*modules.reload(p,room.elapsed)-(weaponBase(p.gun)==='Railgun'?rules.railCharge:0));p.charge=0;p.charging=false;
+  if(block){room.shots.push({id:p.id,gun:p.gun,side:m.side,a:m.pivot,b:block,impact:true});return;}
+  if(weaponBase(p.gun)==='Twins'){
+   if(room.projectiles.length<64)room.projectiles.push({id:String(++boltId),owner:p,position:m.origin,direction:d,remaining:w.range,damage:w.damage*(1+.06*(p.gunLevel||0))*modules.damageScale(p,room.elapsed)*(p.botDamage||1)});
+   room.shots.push({id:p.id,gun:p.gun,side:m.side,a:m.origin,b:m.origin,impact:false,launch:true});return;
+  }
+  const hit=trace(room,m.origin,d,w.range,p);
+  if(weaponBase(p.gun)==='Firebird'){
+   for(const target of room.players.values()){
+    if(target===p||target.hp<=0)continue;const delta=V.sub({x:target.x,y:target.y+1.4,z:target.z},m.origin),distance=V.length(delta),direction=V.unit(delta);if(distance>w.range||V.dot(direction,d)<Math.cos(12*rad))continue;
+    if(trace(room,m.origin,direction,distance+.01,p).victim===target)damage(room,target,p,w.damage*(1+.06*(p.gunLevel||0))*modules.damageScale(p,room.elapsed)*(p.botDamage||1)*(1-.55*clamp(distance/w.range,0,1)),direction);
+   }
+  }else if(hit.victim)damage(room,hit.victim,p,w.damage*(1+.06*(p.gunLevel||0))*modules.damageScale(p,room.elapsed)*(p.botDamage||1),d);
+  room.shots.push({id:p.id,gun:p.gun,a:m.origin,b:hit.point,impact:hit.impact});
+ }
+ function visiblePoint(tank,point){
+  const from={x:tank.x,y:tank.y+1,z:tank.z},delta=V.sub(point,tank),distance=V.length(delta);
+  return distance<.01||map.cast(from,V.unit(delta),distance).distance>=distance-.01;
+ }
+ function warmup(room,dt){
+  const all=[...room.players.values()],live=all.filter(p=>!p.disconnectedUntil);
+  const ready=room.teamBattle?!room.seats?.size&&live.some(p=>p.team===0)&&live.some(p=>p.team===1):live.length>=2;
+  room.warming=true;
+  if(!ready){room.countdown=null;return;}
+  room.countdown=(room.countdown??10)-dt;
+  if(room.countdown>1e-7)return;
+  room.countdown=0;room.warming=false;room.started=true;room.elapsed=0;
+  room.projectiles.length=room.shots.length=0;room.devices=[];
+  if(room.scores)room.scores.fill(0);
+  for(const p of all)p.hp=0;
+  for(const p of all){
+   Object.assign(p,{kills:0,assists:0,captures:0,deaths:0,matchXP:0,activeSeconds:0,moduleReady:[],protectedUntil:room.teamBattle?2:0});
+   if(spawn(p,room))p.cooldown=0;else p.respawn=.05;
+  }
+ }
+ function tick(room,dt,now){
+  if(room.finished)return;
+  if(!room.started){
+   if(room.practice)room.started=true;
+   else if(room.solo===undefined){warmup(room,dt);if(room.started)return;}
+   else return;
+  }
+  if(room.started)room.elapsed+=dt;
+  if(room.elapsed>=(room.limit||180)){room.finished=true;room.projectiles.length=0;return;}
+  const players=[...room.players.values()];
+  for(const p of players){
+   if(p.hp<=0){if(room.solo!==undefined&&room.solo!==5&&room.solo!==6&&room.solo!==7)continue;p.respawn-=dt;if(p.respawn<=0&&spawn(p,room)){if(room.solo>=5||room.teamBattle){p.protectedUntil=room.elapsed+2;if(p.bot&&!room.front)require('./solo.cjs').tune(p,room.difficulty);}}continue;}
+   if(developer.step(p,map,dt))continue;
+   if(now-p.lastInput>500){p.drive=p.turn=0;p.fire=false;}
+   p.aim=wrap(p.aim+clamp(wrap(p.desiredAim-p.aim),-rules.turretSpeed*rad*dt,rules.turretSpeed*rad*dt));
+   const normal=map.support(p,p.yaw);p.normal=V.unit(V.add(V.mul(p.normal,Math.exp(-8*dt)),V.mul(normal,1-Math.exp(-8*dt))));
+   const grip=clamp(p.normal.y,.65,1),slope=Math.sin(p.yaw)*p.normal.x+Math.cos(p.yaw)*p.normal.z,slopeFactor=clamp(1+slope*Math.sign(p.drive)*.65,.65,1.12),turnLoad=1-.14*clamp(Math.abs(p.turnSpeed)*Math.sqrt(p.mass)/rules.turnSlow,0,1)**2,
+         target=p.drive*(p.carrier?1.2:1)*(p.wing===2?1.28:1)*(p.engineUntil>room.elapsed?.68:1)*p.maxSpeed*turnLoad*(p.drive<0?rules.reverse:1)*slopeFactor*(modules.active(p,5,room.elapsed)?1+.4*modules.power(p,5):1)*(p.slowUntil>room.elapsed?.4:1);
+   const braking=p.drive!==0&&Math.sign(p.drive)!==Math.sign(p.speed)&&Math.abs(p.speed)>.1;
+   // Same combined traction and grade response as BattleTank.
+   const lateral=clamp(Math.abs(p.turnSpeed*p.speed)*rad/9.81,0,1);
+   const traction=grip*Math.sqrt(1-.36*lateral*lateral);
+   const rate=braking?rules.braking:p.drive===0?rules.coasting:rules.acceleration;
+   const grade=clamp(slope*Math.sign(p.speed),-.35,.35);
+   const resistance=braking||p.drive===0?1-grade*.8:1;
+   p.speed=approach(p.speed,braking?0:target,dt*rate*resistance*traction/Math.sqrt(p.mass));
+   const steer=(p.trackUntil>room.elapsed?.55:1)*(rules.turnSlow+(rules.turnFast-rules.turnSlow)*clamp(Math.abs(p.speed)/p.maxSpeed,0,1))/Math.sqrt(p.mass);
+   p.turnSpeed=approach(p.turnSpeed,p.turn*steer,dt*(p.turn===0?rules.turnBraking:rules.turnAcceleration)*grip/Math.sqrt(p.mass));p.yaw=wrap(p.yaw+p.turnSpeed*rad*dt);
+   if(V.length(p.impact)>.001){
+    const speed=V.length(p.impact),step=Math.min(dt,speed/6),travel=step*(1-3*step/speed);
+    Object.assign(p,map.move(p,p.impact.x*travel,p.impact.z*travel));p.impact=V.mul(V.unit(p.impact),Math.max(0,V.length(p.impact)-6*dt));}
+   const next=map.move(p,Math.sin(p.yaw)*p.speed*dt,Math.cos(p.yaw)*p.speed*dt);
+   if(players.some(o=>o!==p&&o.hp>0&&Math.hypot(next.x-o.x,next.z-o.z)<Math.hypot(p.x-o.x,p.z-o.z)&&contact({...next,yaw:p.yaw},o)))p.speed=0;
+   else{if(Math.hypot(next.x-p.x,next.z-p.z)<.0001)p.speed=0;Object.assign(p,next);}
+   if(room.elapsed-p.lastHit>rules.shieldDelay)p.shield=Math.min(p.maxShield,p.shield+p.maxShield*rules.shieldRate*dt);
+   p.cooldown-=dt;
+   if(!p.fire||p.empUntil>room.elapsed){p.charge=0;p.charging=false;}
+   if(p.fire&&!(p.empUntil>room.elapsed)&&p.cooldown<=0&&Math.abs(wrap(p.desiredAim-p.aim))<=12*rad){
+    if(weaponBase(p.gun)==='Railgun'){if(!p.charging){p.charging=true;p.charge=0;}else p.charge+=dt;if(p.charge+1e-8<rules.railCharge)continue;}
+    fire(room,p);
+   }
+  }
+  if(zone(room)&&!room.warming){
+   for(const p of players)if(p.hp>0&&!p.jump)breakPath(room,p,p,1.48);
+   for(const s of room.shots)if(!s.launch)breakPath(room,s.a,s.b,.08);
+  }
+  abilities.tick(room,dt);
+  for(let a=0;a<players.length;a++)for(let b=a+1;b<players.length;b++){const p=players[a],q=players[b];if(p.hp<=0||q.hp<=0||p.jump||q.jump)continue;const delta=contact(p,q);if(!delta)continue;const step=V.mul(delta,Math.min(1,dt*6)),weight=q.mass/(p.mass+q.mass);Object.assign(p,map.move(p,step.x*weight,step.z*weight));Object.assign(q,map.move(q,-step.x*(1-weight),-step.z*(1-weight)));}
+  for(let i=room.projectiles.length-1;i>=0;i--){const bolt=room.projectiles[i],distance=Math.min(bolt.remaining,rules.projectileSpeed*dt),hit=trace(room,bolt.position,bolt.direction,distance,bolt.owner,rules.projectileRadius);breakPath(room,bolt.position,hit.point,.22);if(hit.impact){if(hit.victim)damage(room,hit.victim,bolt.owner,bolt.damage??weapons.get('Twins').damage,bolt.direction);room.shots.push({id:bolt.owner.id,gun:'Twins',a:bolt.position,b:hit.point,impact:true,impactOnly:true});room.projectiles.splice(i,1);}else{bolt.position=hit.point;bolt.remaining-=distance;if(bolt.remaining<=0)room.projectiles.splice(i,1);}}
+ }
+ function packet(room,viewer){
+  const preview=viewer&&viewer.hp>0&&!viewer.bot?muzzle(viewer):null;
+  return {rubble:room.rubble||0,obstructed:!!(preview&&clearance(preview)),nextSide:preview?.side||0,
+   incomingYaw:viewer?.incomingYaw||0,drill:!!room.drill,coverStage:room.training?.firingPosition?2:room.training?.cover?1:0,warming:!!room.warming,countdown:Math.max(0,Math.ceil((room.countdown||0)-1e-7)),progress:progression.packet(room,viewer),trainingStep:room.training?.step??-1,reward:room.rewardResults?.get(viewer?.id),type:'state',protocol:2,teamBattle:!!room.teamBattle,closed:!!room.closed,mercy:room.mercyAt?Math.max(0,Math.ceil(room.mercyAt-room.elapsed)):0,drops:require('./supply-drops.cjs').packet(room),lastDrop:viewer?.lastDrop,map:room.map,started:room.started,finished:room.finished,remaining:Math.max(0,(room.limit||180)-room.elapsed),solo:room.solo!==undefined,contract:room.contract,victory:!!room.victory,award:viewer?.award||room.award||0,wave:room.wave||1,hold:room.hold||0,objective:room.objective,points:room.points,scores:room.scores,draw:!!room.draw,devices:(room.devices||[]).map(d=>({id:d.id,kind:d.kind,x:d.x,y:d.y,z:d.z})),players:[...room.players.values()].filter(p=>!viewer||p===viewer||!modules.active(p,1,room.elapsed)||modules.active(viewer,9,room.elapsed)).map(p=>({...Object.fromEntries(['id','name','hull','gun','team','x','y','z','yaw','aim','pitch','hp','maxHP','shield','maxShield','maxSpeed','speed','kills','assists','captures','deaths','respawn','charge','warp'].map(k=>[k,p[k]])),bearing:p.incomingYaw||0,engine:p.engineUntil>room.elapsed,track:p.trackUntil>room.elapsed,glance:p.glance||0,droneSeconds:p.hp>0&&p.droneUntil>room.elapsed?p.droneUntil-room.elapsed:undefined,protection:p.hp>0?Math.max(0,(p.protectedUntil||0)-room.elapsed):0,reloadProgress:p===viewer?clamp(1-p.cooldown/(p.reloadDuration||1),0,1):undefined,moduleSlots:p===viewer?p.moduleSlots:undefined,moduleCooldowns:p===viewer?p.moduleSlots?.slice(0,4).map(id=>Math.max(0,(p.moduleReady?.[id]||0)-room.elapsed)):undefined,moduleActive:p===viewer?p.moduleSlots?.slice(0,4).map(id=>Math.max(0,(p.moduleEnds?.[id]||0)-room.elapsed)):undefined})),shots:room.shots,projectiles:room.projectiles.map(b=>({id:b.id,position:b.position}))};}
+ return {captureSites:name=>points.captureSites(map,name),visiblePoint,spawn,tick,packet,trace,damage,hulls,weapons,muzzleHeight:p=>{const l=layouts.get(p.hull+'|'+p.gun);return p.y+l.pivot.y+l.muzzle.y;},activate:abilities.activate};
+}
+module.exports={createSimulation,contact,tankHit,wrap,clamp};
+
+},
+"./equipment-series.cjs":function(module,require){
+'use strict';
+const hulls=['H01','H02','H03','H04','H05','H06'],guns=['T01','T02','T03','T04','T05','T06'];
+const weaponBase=id=>({T01:'Smoky',T02:'Twins',T03:'Railgun',T04:'Firebird',T05:'M65 Vulcan',T06:'Twins'}[id]||id);
+module.exports={hulls,guns,weaponBase};
+
+},
+"./progression.cjs":function(module,require){
+'use strict';
+// Career XP never replaces the matchmaking rating or equipment levels.
+const titles = [
+ ['Курсант','Cadet'],['Рядовой','Private'],['Ефрейтор','Corporal'],
+ ['Сержант','Sergeant'],['Старшина','Sergeant Major'],['Прапорщик','Ensign'],
+ ['Лейтенант','Lieutenant'],['Капитан','Captain'],['Майор','Major'],
+ ['Подполковник','Lt. Colonel'],['Полковник','Colonel'],['Комбриг','Brigadier'],
+ ['Генерал','General'],['Маршал','Marshal'],['Командор','Commander'],
+ ['Авангард','Vanguard'],['Хранитель','Guardian'],['Ветеран','Veteran'],
+ ['Чемпион','Champion'],['Стальной страж','Steel Warden']
+];
+function threshold(index){return 100*index+25*index*(index-1)/2;}
+function rank(xp=0){
+ const total=Number.isSafeInteger(xp)&&xp>0?xp:0;
+ let index=0;
+ while(index+1<titles.length && total>=threshold(index+1))index++;
+ const [ru,en]=titles[index];
+ return {level:index+1,ru,en,xp:total,start:threshold(index),next:index+1<titles.length?threshold(index+1):0};
+}
+function award(room,p,amount,category){
+ if(!room.started||room.finished||room.closed||room.practice||room.solo===7||p.bot||!p.accountId)return;
+ p[category]=(p[category]||0)+amount;
+ p.matchXP=(p.matchXP||0)+amount;
+}
+function track(room,victim,attacker,lost){
+ if(!(lost>0)||attacker===victim)return;
+ const ledger=victim.contributions??=new Map();
+ ledger.set(attacker.id,(ledger.get(attacker.id)||0)+lost);
+ if(victim.hp>0)return;
+ award(room,attacker,10,'killXP');
+ for(const [id,hp] of ledger){
+  const p=room.players.get(id);
+  if(!p||p===attacker)continue;
+  p.assists=(p.assists||0)+1;
+  award(room,p,Math.min(7,Math.ceil(7*hp/victim.maxHP)),'assistXP');
+ }
+ ledger.clear();
+}
+function settle(p,result){
+ const earned=result.matchXP||0;
+ result.startXP=p.xp||0;
+ p.xp=result.startXP+earned;
+ result.xpAward=earned;
+ p.assists=(p.assists||0)+(result.assists||0);
+ p.captures=(p.captures||0)+(result.captures||0);
+}
+function packet(room,p){
+ if(!p?.accountId||p.bot)return;
+ const awarded=p.xpAward||0, earned=p.matchXP||0;
+ return {...rank((p.startXP||0)+(room.finished?awarded:earned)),earned,awarded,captures:p.captures||0,
+  killXP:p.killXP||0,assistXP:p.assistXP||0,pointXP:p.pointXP||0};
+}
+module.exports={rank,award,track,settle,packet};
+
+},
+"./control-points.cjs":function(module,require){
+'use strict';
+const {award}=require('./progression.cjs');
+const radius=8, goal=100;
+const {destination}=require('./developer.cjs');
+// World metres, ordered west to east. The same anchors are used in offline BattleTeams.
+const layouts={
+ SandboxBattle:[[-24,10],[0,0],[30,-8]],
+ FoundryBattle:[[-30,12],[0,0],[30,12]],
+ PolarBattle:[[-32,0],[0,0],[32,0]],
+ RuinsBattle:[[-32,-3],[0,0],[32,3]],
+ ForestBattle:[[-32,3],[0,0],[32,-3]],
+ VolcanoBattle:[[-32,0],[0,0],[32,0]],
+ PortBattle:[[-32,-1],[0,0],[32,1]],
+ HeliosBattle:[[-32,-2],[0,0],[32,2]],
+ LockBattle:[[-32,2],[0,0],[32,-2]],
+ PripyatBattle:[[-32,-1],[0,0],[32,1]],
+ ChernobylBattle:[[-32,1],[0,0],[32,-1]],
+ NeonBattle:[[-32,3],[0,0],[32,-3]],
+ QuarryBattle:[[-24,-18],[0,0],[24,14]]
+};
+const sites=new WeakMap();
+function captureSites(map,name){
+ if(!sites.has(map))sites.set(map,new Map());
+ const cache=sites.get(map);
+ if(cache.has(name))return cache.get(name);
+ // Validate the complete tank footprint, including side clearance, on the actual arena mesh.
+ const empty={players:new Map()},tank={yaw:0};
+ const offsets=[];
+ for(let x=-8;x<=8;x+=2)for(let z=-8;z<=8;z+=2)offsets.push({x,z,d:x*x+z*z});
+ offsets.sort((a,b)=>a.d-b.d);
+ const selected=(layouts[name]||layouts.SandboxBattle).map(([cx,cz])=>{
+  for(const d of offsets){
+   const x=cx+d.x,z=cz+d.z,y=map.floor(x,z,3);
+   if(y===null)continue;
+   const p=destination(map,empty,tank,{x,y,z});
+   if(p)return p;
+  }
+ });
+ cache.set(name,selected);return selected;
+}
+function install(room,data,sim){
+ const preferred=sim?.captureSites?.(room.map);
+ room.points=[];
+ for(const [x,z] of layouts[room.map]||layouts.SandboxBattle){
+  const distance=p=>Math.hypot(p.x-x,p.z-z);
+  const gap=p=>Math.min(...room.points.map(q=>Math.hypot(p.x-q.p.x,p.z-q.p.z)));
+  const candidates=data.spawns.filter(p=>gap(p)>=2*radius);
+  const desired=preferred?.[room.points.length];
+  const site=desired&&gap(desired)>=2*radius?desired:candidates.length?candidates.sort((a,b)=>distance(a)-distance(b))[0]:
+   data.spawns.slice().sort((a,b)=>gap(b)-gap(a))[0];
+  room.points.push({p:{x:site.x,y:site.y,z:site.z},control:0,owner:-1,lastOwner:-1,blue:0,red:0});
+ }
+}
+function advance(room,sim,dt){
+ if(!room.started||room.finished)return;
+ const tanks=[...room.players.values()];
+ for(const tank of tanks)tank.onObjective=false;
+ for(const point of room.points){
+  const inside=tanks.filter(t=>t.hp>0&&!t.disconnectedUntil&&
+    Math.hypot(t.x-point.p.x,t.y-point.p.y,t.z-point.p.z)<radius&&sim.visiblePoint(t,point.p));
+  point.blue=inside.filter(t=>t.team===0).length;
+  point.red=inside.length-point.blue;
+  for(const t of inside){
+   if(t.moduleEnds)t.moduleEnds[1]=0;
+   if(point.owner!==t.team||point.blue&&point.red)t.onObjective=true;
+  }
+  const advantage=Math.max(-2,Math.min(2,point.blue-point.red));
+  // Unfinished neutral captures lose progress after six uninterrupted empty seconds.
+  const abandoned=!inside.length&&point.owner===-1&&point.control!==0;
+  const before=point.vacant||0;
+  point.vacant=abandoned?before+dt:0;
+  const decay=Math.min(dt,Math.max(0,point.vacant-6))/12;
+  const next=abandoned?Math.sign(point.control)*Math.max(0,Math.abs(point.control)-decay)
+                       :point.control+advantage*dt/8;
+  point.control=Math.abs(next)<1e-7?0:Math.abs(next)>=1-1e-7?Math.sign(next):next;
+  if(point.owner===0&&point.control<=0||point.owner===1&&point.control>=0)point.owner=-1;
+  if(Math.abs(point.control)===1){
+   point.owner=point.control>0?0:1;
+   if(point.owner!==point.lastOwner){
+    for(const t of inside)if(t.team===point.owner){
+     t.captures=(t.captures||0)+1;
+     award(room,t,point.lastOwner===-1?5:10,'pointXP');
+    }
+    (room.captureLog??=[]).push({at:Math.round(room.elapsed*10)/10,point:room.points.indexOf(point),owner:point.owner,blue:point.blue,red:point.red});
+    if(room.captureLog.length>24)room.captureLog.shift();
+    point.lastOwner=point.owner;
+   }
+  }
+  if(point.owner!==-1&&!(point.blue&&point.red)){
+   room.scores[point.owner]=Math.min(goal,Math.round((room.scores[point.owner]+dt)*1e6)/1e6);
+  }
+ }
+ if(room.scores.some(score=>score>=goal)){
+  room.early=true;room.finished=true;room.projectiles.length=0;
+ }
+}
+function finalize(room){
+ room.scores=room.scores.map(Math.floor);
+ room.draw=room.scores[0]===room.scores[1];
+}
+module.exports={install,advance,finalize,captureSites};
+
+},
+"./developer.cjs":function(module,require){
+'use strict';
+// Movement abilities are available to every authenticated participant.
+function permitted(account,room){return !!account&&!(account.bannedUntil>Date.now())&&!!room&&!room.finished;}
+function destination(map,room,p,target){
+ if(!target||!['x','y','z'].every(k=>Number.isFinite(target[k])&&Math.abs(target[k])<=10000))return null;
+ const floor=map.sample(target.x,target.z,target.y);
+ if(!floor||Math.abs(floor.height-target.y)>2||floor.normal.y<.65)return null;
+ const point={x:target.x,y:floor.height,z:target.z};
+ if([...room.players.values()].some(q=>q!==p&&q.hp>0&&Math.abs(q.y-point.y)<3&&Math.hypot(q.x-point.x,q.z-point.z)<6))return null;
+ // Check all footprint samples for ledges and wall/ceiling occupancy.
+ for(const x of [-1.6,0,1.6])for(const z of [-2.3,0,2.3]){
+  const dx=x*Math.cos(p.yaw)+z*Math.sin(p.yaw),dz=-x*Math.sin(p.yaw)+z*Math.cos(p.yaw);
+  const h=map.floor(point.x+dx,point.z+dz,point.y);
+  if(h===null||Math.abs(h-point.y)>.8)return null;
+  const length=Math.hypot(dx,dz);
+  if(length&&map.cast({x:point.x,y:point.y+1.1,z:point.z},{x:dx/length,y:0,z:dz/length},length+.35,.25).distance<length+.35)return null;
+  if(map.cast({x:point.x+dx,y:point.y+.3,z:point.z+dz},{x:0,y:1,z:0},2.2,.2).distance<2.2)return null;
+ }
+ return point;
+}
+function command(account,room,p,m,map,now){
+ if(!permitted(account,room)||!room.started)return {ok:false,message:'Дождитесь начала боя.'};
+ if(p.hp<=0||p.jump||now<(p.devNext||0))return {ok:false,message:'Дождитесь приземления или перезарядки команды.'};
+ if(m.action==='jump'){p.jump={ground:p.y,velocity:8};p.speed=p.turnSpeed=p.drive=p.turn=0;p.fire=false;}
+ else if(m.action==='teleport'){
+  const next=destination(map,room,p,m.point);if(!next)return {ok:false,message:'Точка занята или находится вне проезжей поверхности.'};
+  Object.assign(p,next,{speed:0,turnSpeed:0,drive:0,turn:0,fire:false,charge:0,charging:false,impact:{x:0,y:0,z:0}});
+  p.warp=(p.warp||0)+1;
+ }else return {ok:false,message:'Неизвестная команда.'};
+ p.devNext=now+1500;return {ok:true,message:m.action==='jump'?'Прыжок':'Телепорт выполнен'};
+}
+function step(p,map,dt){
+ const jump=p.jump;if(!jump)return false;
+ jump.velocity-=18*dt;let dy=jump.velocity*dt;
+ if(dy>0){for(const x of [-1.6,0,1.6])for(const z of [-2.3,0,2.3]){
+  const hit=map.cast({x:p.x+x,y:p.y+2.2,z:p.z+z},{x:0,y:1,z:0},dy+.1,.08);
+  if(hit.distance<dy+.1){dy=Math.max(0,hit.distance-.1);jump.velocity=0;}
+ }}
+ p.y+=dy;p.speed=p.turnSpeed=0;p.fire=false;
+ if(p.y<=jump.ground){p.y=jump.ground;p.jump=null;}
+ return true;
+}
+module.exports={permitted,destination,command,step};
+
+},
+"./combat-modules.cjs":function(module,require){
+const cooldown=[18,24,30,35,28,22,28,25,16,20,30,32,35,24,28,0,0];
+const duration=[15,7,4,1,1,6,8,8,25,10,4,7,15,6,25,0,0];
+const active=(p,id,now)=>(p.moduleEnds?.[id]||0)>now;
+const power=(p,id)=>1+.1*((p.moduleLevels?.[id]||1)-1);
+const damageScale=(p,now)=>active(p,7,now)?1+.3*power(p,7):1;
+const reduction=(p,now)=>(p.moduleSlots?.[5]===16?1-.05*power(p,16):1)*(active(p,6,now)?1-.4*power(p,6):1)*(active(p,11,now)?.65:1);
+const reload=(p,now)=>(p.moduleSlots?.[4]===15?1-.05*power(p,15):1)*(active(p,13,now)?.5:1);
+function createModules(map,damage){
+ let serial=0;
+ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+ const clear=(a,b)=>{const o={x:a.x,y:a.y+1,z:a.z},v={x:b.x-a.x,y:b.y-a.y,z:b.z-a.z},d=Math.hypot(v.x,v.y,v.z);return d<.01||map.cast(o,{x:v.x/d,y:v.y/d,z:v.z/d},d).distance>=d-.1;};
+ function activate(room,p,slot){
+  if(!room.started||room.finished||p.hp<=0||!Number.isInteger(slot)||slot<0||slot>3||!p.moduleSlots)return false;
+  const id=p.moduleSlots[slot],now=room.elapsed,k=power(p,id);p.moduleReady??=Array(17).fill(0);p.moduleEnds??=Array(17).fill(0);
+  if(!Number.isInteger(id)||id<0||id>=15||p.moduleReady[id]>now)return false;
+  if([0,8,12,14].includes(id)){
+   room.devices??=[];if(room.devices.length>=64||room.devices.filter(d=>d.owner===p.id).length>=8)return false;
+   const position=map.move(p,-Math.sin(p.yaw)*3,-Math.cos(p.yaw)*3);room.devices.push({id:String(++serial),kind:id,owner:p.id,...position,expires:now+duration[id]*k,next:0,power:k});
+  }else if(id===3)p.hp=Math.min(p.maxHP,p.hp+p.maxHP*.35*k);
+  else if(id===4)p.shield=Math.min(p.maxShield,p.shield+p.maxShield*.6*k);
+  else if(id===10){for(const target of room.players.values())if(target!==p&&(!room.teamBattle&&room.solo===undefined||target.team!==p.team)&&target.hp>0&&distance(p,target)<18&&clear(p,target))target.empUntil=now+4*k;}
+  if(id===13)p.cooldown=0;
+  p.moduleReady[id]=now+cooldown[id]/k;p.moduleEnds[id]=now+duration[id]*k;return true;
+ }
+ function tick(room,dt){
+  const now=room.elapsed;room.devices??=[];
+  for(let i=room.devices.length-1;i>=0;i--){const device=room.devices[i],owner=room.players.get(device.owner);if(!owner||device.expires<=now){room.devices.splice(i,1);continue;}
+   let target=null,best=device.kind===12?30:device.kind===0?100:4;
+   for(const p of room.players.values()){if(p===owner||(room.teamBattle||room.solo!==undefined)&&p.team===owner.team||p.hp<=0||active(p,1,now))continue;const d=distance(device,p);if(d<best&&clear(device,p)){best=d;target=p;}}
+   if(!target)continue;
+   if(device.kind===0&&best>3.5){const dx=target.x-device.x,dz=target.z-device.z;Object.assign(device,map.move(device,dx/best*11*dt,dz/best*11*dt));continue;}
+   if(device.kind===12){if(now<device.next)continue;device.next=now+1;damage(room,target,owner,18*device.power,{x:target.x-device.x,y:0,z:target.z-device.z});room.shots.push({id:owner.id,gun:'Smoky',a:{x:device.x,y:device.y+1,z:device.z},b:{x:target.x,y:target.y+1,z:target.z},impact:true,device:true});continue;}
+   for(const p of room.players.values())if(p!==owner&&(!room.teamBattle&&room.solo===undefined||p.team!==owner.team)&&p.hp>0&&distance(device,p)<7&&clear(device,p)){
+    if(device.kind===14)p.slowUntil=now+5*device.power;
+    else damage(room,p,owner,100*device.power*(1-.7*distance(device,p)/7),{x:p.x-device.x,y:0,z:p.z-device.z});
+   }
+   room.shots.push({id:owner.id,gun:'Smoky',a:device,b:device,impact:true,impactOnly:true});room.devices.splice(i,1);
+  }
+ }
+ return {activate,tick};
+}
+module.exports={createModules,active,power,damageScale,reduction,reload};
+
+},
+"./solo.cjs":function(module,require){
+'use strict';
+const points=require('./control-points.cjs');
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function contractAt(now=Date.now()){
+ const day=Math.floor(now/86400000);
+ return {contract:day%2?'armor':'tempo',ends:(day+1)*86400000,bonus:45};
+}
+function install(room,sim,data,difficulty){
+ room.started=true;room.wave=1;room.hold=0;room.difficulty=difficulty;room.limit=room.solo===8?90:room.solo===9?150:300;
+ // Keep the same daily contract through midnight and settlement retries.
+ if(room.solo===8||room.solo===9)room.contract=contractAt().contract;
+ const human=[...room.players.values()].find(p=>!p.bot);human.team=0;room.objective={x:human.x,y:human.y,z:human.z};room.scores=[0,0];
+ if(room.solo===6)points.install(room,data,sim);
+ for(let i=0;i<(room.solo===5||room.solo===6?5:3);i++){
+  const p={id:'bot-'+i+'-'+room.id,bot:true,hull:['Hunter','Viking','Titan'][i%3],gun:['Smoky','Twins','Railgun'][i%3],kills:0,deaths:0,lastInput:0,hp:0,ws:{readyState:3},moduleSlots:[],moduleLevels:[],botIndex:i};
+  p.team=i<3?1:0;
+  if(!sim.spawn(p,room))throw Error('No free solo spawn');room.players.set(p.id,p);tune(p,difficulty);
+ }
+}
+function tune(p,difficulty){p.hp=p.maxHP=(140+p.botIndex*25)*[.8,1,1.2][difficulty];p.shield=p.maxShield=0;p.maxSpeed=5.5;p.botDamage=[.65,.85,1][difficulty];}
+function steer(room,map,now,sim){
+ const human=[...room.players.values()].find(p=>!p.bot);if(!human)return;
+ for(const bot of room.players.values())if(bot.bot&&bot.hp>0){
+  const enemies=[...room.players.values()].filter(p=>p.team!==bot.team&&p.hp>0&&!(p.moduleEnds?.[1]>room.elapsed));
+  const detected=enemies.sort((a,b)=>Math.hypot(a.x-bot.x,a.z-bot.z)-Math.hypot(b.x-bot.x,b.z-bot.z))[0];
+  if(detected)bot.lastEnemy={x:detected.x,y:detected.y,z:detected.z,until:now+3000};
+  const target=detected||(bot.lastEnemy?.until>now?bot.lastEnemy:null);
+  if(!target){bot.drive=bot.turn=0;bot.fire=false;continue;}
+  const dx=target.x-bot.x,dz=target.z-bot.z,d=Math.hypot(dx,dz)||1;
+  bot.lastInput=now;bot.desiredAim=Math.atan2(dx,dz);bot.pitch=Math.atan2(target.y+1.1-(sim?sim.muzzleHeight(bot):bot.y+2.4),Math.max(1,d-3));
+  const visible=map.cast({x:bot.x,y:bot.y+1.2,z:bot.z},{x:dx/d,y:(target.y-bot.y)/d,z:dz/d},d).distance>=d-3;
+  bot.fire=enemies.length>0&&target.hp>0&&target.team!==bot.team&&visible&&d<95&&Math.abs(wrap(bot.aim-bot.desiredAim))<.15;
+  const goal=room.solo===6?room.points[bot.botIndex%3].p:target;
+  if((room.solo===6?Math.hypot(goal.x-bot.x,goal.y-bot.y,goal.z-bot.z)<6&&sim.visiblePoint(bot,goal):visible&&d<24)){bot.drive=0;bot.turn=0;continue;}
+  if(!bot.stuckSample||now-bot.stuckSample.time>1400){
+   const old=bot.stuckSample;
+   if(old&&bot.drive>0&&Math.hypot(old.x-bot.x,old.z-bot.z)<.75)bot.reverseUntil=now+850;
+   bot.stuckSample={time:now,x:bot.x,z:bot.z};
+  }
+  if(bot.reverseUntil>now){bot.drive=-1;bot.turn=bot.botIndex%2?-1:1;continue;}
+  // Local obstacle avoidance: compare traversable headings toward the target.
+  const desired=Math.atan2(goal.x-bot.x,goal.z-bot.z);let best=-Infinity,heading=desired;
+  for(const offset of [0,.55,-.55,1.1,-1.1,1.8,-1.8,Math.PI]){
+   const angle=desired+offset,n=map.move(bot,Math.sin(angle)*5,Math.cos(angle)*5),travel=Math.hypot(n.x-bot.x,n.z-bot.z);
+   const crowd=[...room.players.values()].filter(q=>q!==bot&&q.hp>0&&q.team===bot.team)
+    .reduce((cost,q)=>cost+Math.max(0,9-Math.hypot(q.x-n.x,q.z-n.z)),0);
+   const score=-2*crowd-Math.hypot(goal.x-n.x,goal.z-n.z)+(travel<2?-20:0)+.1*travel;
+   if(score>best){best=score;heading=angle;}
+  }
+  const error=wrap(heading-bot.yaw);bot.turn=Math.max(-1,Math.min(1,error*2));bot.drive=Math.abs(error)<1.1?1:0;
+ }
+}
+function finish(room,victory){room.finished=true;room.victory=victory;room.projectiles.length=0;}
+function advance(room,sim,dt){
+ if(room.solo===5||room.solo===6){
+  if(room.solo===6){points.advance(room,sim,dt);if(room.finished)points.finalize(room);}
+  if(room.finished||room.scores.some(s=>s>=(room.solo===5?10:100))){room.draw=Math.floor(room.scores[0])===Math.floor(room.scores[1]);finish(room,!room.draw&&room.scores[0]>room.scores[1]);}return;
+ }
+ if(room.finished)return;const human=[...room.players.values()].find(p=>!p.bot);if(!human)return;
+ if(human.hp<=0){finish(room,false);return;}
+ const bots=[...room.players.values()].filter(p=>p.bot),alive=bots.filter(p=>p.hp>0);
+ if(room.solo===2){
+  const near=p=>Math.hypot(p.x-room.objective.x,p.z-room.objective.z)<18;
+  if(near(human)&&!alive.some(near))room.hold+=dt;
+  if(room.hold>=90){finish(room,true);return;}
+ }
+ if(!alive.length){
+  if(room.solo===0||room.solo===8||room.solo===9&&room.wave>=2||room.solo===1&&room.wave>=3){finish(room,true);return;}
+  room.nextWave??=room.elapsed+5;
+  if(room.elapsed>=room.nextWave){
+   for(const bot of bots){
+    if(!sim.spawn(bot,room)){
+     // Never count a missing reinforcement as a kill or a cleared wave.
+     for(const other of bots)other.hp=0;
+     room.nextWave=room.elapsed+1;
+     return;
+    }
+    tune(bot,room.difficulty);
+   }
+   room.wave++;
+   if(room.solo!==9){
+    human.hp=Math.min(human.maxHP,human.hp+human.maxHP*.25);
+    human.shield=human.maxShield;
+   }
+   room.nextWave=null;
+  }
+ }
+}
+module.exports={contractAt,install,steer,advance,tune};
+
+},
+"./supply-drops.cjs":function(module,require){
+'use strict';
+const crypto=require('node:crypto');
+// A recovery drone is match-only. It never changes the account or the normal reward sequence.
+function droneTick(room,map){
+ const now=room.elapsed;
+ for(const p of room.players.values()){
+  if(!p.droneUntil)continue;
+  if(p.hp<=0){p.droneUntil=0;continue;}
+  while(p.nextPulse<=now+1e-7 && p.nextPulse<=p.droneUntil+1e-7){
+   p.shield=Math.min(p.maxShield,p.shield+.1*p.maxShield);
+   p.nextPulse+=2;
+  }
+  if(now>=p.droneUntil)p.droneUntil=0;
+ }
+ room.nextDrone??=6;
+ if(now<room.nextDrone||room.drops.length>=6||room.drops.some(d=>Math.hypot(d.x,d.z)<5))return;
+ const floor=map.sample(0,0,0);
+ if(!floor||map.cast({x:0,y:floor.height+1,z:0},{x:0,y:1,z:0},18,.6).distance<18)return;
+ room.drops.push({id:crypto.randomUUID(),kind:3,x:0,y:floor.height,z:0,land:now+5,expires:now+35,amount:12});
+ room.nextDrone=now+45;
+}
+// No per-player collection quota. Bound only the unclaimed objects on the map.
+function tick(room,data,map,reward){
+ if(!room.started||room.finished||room.practice||room.closed)return;
+ room.drops??=[];room.nextDrop??=10;room.dropSequence??=0;
+ room.drops=room.drops.filter(d=>room.elapsed<d.expires);
+ const droneMap=room.map==='HeliosBattle'||room.map==='LockBattle';
+ if(droneMap)droneTick(room,map);
+ if(room.elapsed>=room.nextDrop&&room.drops.length<6){
+  room.nextDrop=room.elapsed+12;
+  for(let attempt=0;attempt<30;attempt++){
+   const n=Math.floor(data.nav.length/9),i=crypto.randomInt(n)*9;
+   const x=(data.nav[i]+data.nav[i+3]+data.nav[i+6])/3,z=(data.nav[i+2]+data.nav[i+5]+data.nav[i+8])/3,y=(data.nav[i+1]+data.nav[i+4]+data.nav[i+7])/3;
+   if(!Number.isFinite(y)||!map.sample(x,z,y))continue;
+   const origin={x,y:y+1,z};
+   if(map.cast(origin,{x:0,y:1,z:0},18,.6).distance<18)continue;
+   if(droneMap&&Math.hypot(x,z)<5)continue;
+   if(room.drops.some(d=>Math.hypot(d.x-x,d.z-z)<5))continue;
+   const kind=room.dropSequence++%3;
+   room.drops.push({id:crypto.randomUUID(),kind,x,y,z,land:room.elapsed+5,expires:room.elapsed+65,module:crypto.randomInt(17),amount:kind===0?25:kind===2?3:1});break;
+  }
+ }
+ for(const d of [...room.drops]){
+  if(room.elapsed<d.land)continue;
+  for(const p of room.players.values()){
+   if(p.bot||p.disconnectedUntil||!p.accountId||p.hp<=0||p.ws?.readyState!==1)continue;
+   const dx=d.x-p.x,dz=d.z-p.z,dy=d.y-p.y,len=Math.hypot(dx,dz);
+   if(len>3||Math.abs(dy)>1.8)continue;
+   if(len>.01&&map.cast({x:p.x,y:p.y+1,z:p.z},{x:dx/len,y:dy/len,z:dz/len},len).distance<len-.1)continue;
+   if(d.kind===1){
+    const slots=p.moduleSlots?.slice(0,4);if(!slots?.length)continue;
+    d.module=slots.reduce((best,id)=>(p.moduleReady?.[id]||0)>(p.moduleReady?.[best]||0)?id:best,slots[0]);
+   }
+   if(d.kind===3){
+    if(!droneMap||p.droneUntil>room.elapsed||!(p.maxShield>0))continue;
+    p.droneUntil=room.elapsed+d.amount;p.nextPulse=room.elapsed+2;
+   }else if(!reward?.(room,p,d))continue;
+   if(d.kind===1){p.moduleReady??=Array(17).fill(0);p.moduleReady[d.module]=room.elapsed;}
+   p.lastDrop={id:d.id,kind:d.kind,module:d.module,amount:d.amount};
+   room.drops.splice(room.drops.indexOf(d),1);break;
+  }
+ }
+}
+function packet(room){return (room.drops||[]).map(d=>({id:d.id,kind:d.kind,module:d.module,amount:d.amount,x:d.x,y:d.y+Math.max(0,d.land-room.elapsed)*3,z:d.z,falling:room.elapsed<d.land}));}
+module.exports={tick,packet};
+
+},
+"./round.cjs":function(module,require){
+'use strict';
+const {randomUUID}=require('node:crypto');
+const points=require('./control-points.cjs');
+function canRepeat(room){
+ return room.finished&&room.rewardSettled&&!room.practice&&room.solo===undefined&&room.players.size>=2&&
+  room.players.size===room.finalSize&&[...room.players.values()].every(p=>!p.bot&&!p.disconnectedUntil&&p.ws.readyState===1);
+}
+function vote(room,p,context){
+ if(!canRepeat(room))return;
+ p.repeat=true;
+ if(![...room.players.values()].every(t=>t.repeat))return;
+ // Keep socket and player references stable. Build the entire next round before switching.
+ const next={id:randomUUID(),map:room.map,mode:room.mode,climate:room.climate,league:room.league,closed:room.closed,
+  teamBattle:room.teamBattle,players:new Map(),observers:room.observers,seats:new Map(),reservations:new Map(),
+  elapsed:0,scores:[0,0],started:false,finished:false,shots:[],projectiles:[]};
+ for(const prev of room.players.values()){
+  const tank={};
+  for(const k of ['id','accountId','ws','name','avatar','league','hull','gun','hullLevel','gunLevel','team','moduleSlots','moduleLevels','lastInput'])tank[k]=prev[k];
+  Object.assign(tank,{activeSeconds:0,matchXP:0,startXP:prev.ws.account?.xp||0,kills:0,assists:0,deaths:0,captures:0,warp:prev.warp});
+  if(!context.sim.spawn(tank,next))return;
+  next.players.set(tank.id,tank);
+ }
+ if(next.mode==='points')points.install(next,context.data,context.sim);
+ for(const tank of room.players.values()){
+  const fresh=next.players.get(tank.id);
+  for(const k of Object.keys(tank))delete tank[k];
+  next.players.set(fresh.id,Object.assign(tank,fresh));
+ }
+ for(const k of Object.keys(room))delete room[k];
+ Object.assign(room,next);
+}
+function finish(room){
+ if(room.finalSize!==undefined)return;
+ room.finalSize=room.players.size;
+ if(room.solo!==undefined)return;
+ if(room.teamBattle)room.draw=room.scores[0]===room.scores[1];
+ else{
+  const best=Math.max(...[...room.players.values()].map(p=>p.kills));
+  room.draw=[...room.players.values()].filter(p=>p.kills===best).length>1;
+ }
+}
+module.exports={vote,canRepeat,finish};
+
+},
+"./matchmaking.cjs":function(module,require){
+'use strict';
+const {randomUUID,randomBytes}=require('node:crypto');
+const MAPS=['SandboxBattle','FoundryBattle','QuarryBattle','PolarBattle','RuinsBattle','ForestBattle','VolcanoBattle','PortBattle','NeonBattle','HeliosBattle','LockBattle','PripyatBattle','ChernobylBattle'];
+const capacity=4, reserveMs=45000, expandMs=8000;
+function league(p){return Math.min(3,Math.floor((p?.rating||0)/100));}
+function participant(rooms,id){
+ for(const [name,room] of rooms)for(const player of room.players.values())
+  if(id&&player.accountId===id)return {name,room,player};
+}
+function canWatch(p,r,player){
+ return !!(p && !r.closed && !r.practice && r.solo===undefined && !r.finished &&
+  player && !player.disconnectedUntil && p.friends?.includes(player.accountId) &&
+  player.ws.account?.friends?.includes(p.id));
+}
+function watchEntry(p,friend,rooms){
+ const game=friend&&participant(rooms,friend.id);
+ if(!game||!canWatch(p,game.room,game.player))return null;
+ const {room,player,name}=game;
+ return {map:room.map,room:name,watch:friend.username,climate:room.climate||'day',hull:player.hull,gun:player.gun};
+}
+function advanceTeams(room){
+ if(!room.teamBattle||room.mode==='points'||!room.started||room.finished)return;
+ const gap=Math.abs(room.scores[0]-room.scores[1]);
+ if(gap<10){delete room.mercyAt;return;}
+ room.mercyAt??=room.elapsed+30;
+ if(room.elapsed+1e-6>=room.mercyAt){room.finished=true;room.early=true;room.projectiles.length=0;}
+}
+function counts(room){
+ const n=[0,0];
+ for(const p of room.players.values())n[p.team]++;
+ for(const s of room.seats.values())n[s.team]++;
+ return n;
+}
+function createLobby(db,clock=Date.now){
+ const groups=new Map(),invitations=new Map(),queue=new Map(),seen=new Map();
+ const groupOf=p=>groups.get(p.id);
+ const squad=p=>groupOf(p)?.members||[p];
+ const idOf=p=>groupOf(p)?.id;
+ function cancel(p){for(const m of squad(p))queue.delete(m.id);}
+ function leave(p){
+  const g=groupOf(p);cancel(p);
+  if(!g)return;
+  groups.delete(p.id);g.members=g.members.filter(q=>q!==p);
+  if(g.members.length===1)groups.delete(g.members[0].id);
+  for(const [id,i] of invitations)if(i.group===g)invitations.delete(id);
+ }
+ function pending(rooms,p){
+  for(const [name,r] of rooms)if(!r.finished&&r.seats?.has(p.id))
+   return {room:name,map:r.map,climate:r.climate,closed:r.closed,mode:r.mode};
+ }
+ function busy(rooms,p){return participant(rooms,p.id)||pending(rooms,p);}
+ function createRoom(rooms,q,closed){
+  const r={id:randomUUID(),teamBattle:true,closed,mode:q.mode,map:q.map,climate:q.climate,league:q.league,
+   players:new Map(),seats:new Map(),scores:[0,0],elapsed:0,started:false,finished:false,shots:[],projectiles:[]};
+  rooms.set('mm-'+randomBytes(9).toString('hex'),r);
+  return r;
+ }
+ function seat(room,q,side){
+  queue.delete(q.leader.id);
+  q.members.forEach((p,index)=>room.seats.set(p.id,{team:side==null?index%2:side,until:clock()+reserveMs}));
+ }
+ function pump(rooms){
+  const now=clock();
+  for(const [id,i] of invitations)if(i.until<=now)invitations.delete(id);
+  for(const [id,q] of queue)if(q.members.some(m=>now-(seen.get(m.id)??-Infinity)>30000||m.bannedUntil>now||busy(rooms,m)))queue.delete(id);
+  const waiting=[...queue.values()].sort((a,b)=>b.members.length-a.members.length||a.since-b.since);
+  for(const q of waiting){
+   if(!queue.has(q.leader.id))continue;
+   const wider=now-q.since>=expandMs;
+   const compatible=r=>r.mode===q.mode&&r.map===q.map&&r.climate===q.climate&&(r.league===q.league||wider);
+   // Account for clients still loading and for the reconnect grace period.
+   let best=null;
+   for(const r of rooms.values()){
+    if(!r.teamBattle||r.finished||r.closed||r.elapsed>=140||r.mercyAt||!compatible(r))continue;
+    const n=counts(r),team=n[0]<=n[1]?0:1;
+    if(n[team]+q.members.length>capacity||n[team]+q.members.length>n[1-team]+1)continue;
+    if(!best||best.delta<Math.abs(n[0]-n[1]))best={r,team,delta:Math.abs(n[0]-n[1])};
+   }
+   if(best){seat(best.r,q,best.team);continue;}
+   const candidates=waiting.filter(x=>x!==q&&queue.has(x.leader.id)&&compatible(x))
+    .sort((a,b)=>Math.abs(a.league-q.league)-Math.abs(b.league-q.league));
+   // Allow a party to collect single opponents during its first search window.
+   // Once the window expires an incomplete party must not block solo matches.
+   if(q.members.length===1 && !wider && waiting.some(group=>
+    queue.has(group.leader.id) && group.members.length>1 && compatible(group) &&
+    now-group.since<expandMs && group.since<=q.since))continue;
+   const pair=candidates.find(x=>x.members.length===q.members.length);
+   const opposite=pair?[pair]:wider?candidates.filter(x=>x.members.length===1).slice(0,q.members.length):[];
+   if(opposite.reduce((sum,x)=>sum+x.members.length,0)!==q.members.length)continue;
+   const r=createRoom(rooms,q,false);
+   seat(r,q,0);for(const x of opposite)seat(r,x,1);
+  }
+ }
+ function handle(p,m,rooms){
+  const now=clock();seen.set(p.id,now);pump(rooms);
+  const g=groupOf(p),leader=g?.members[0]||p;
+  const friend=()=>db.players.find(x=>x.username===String(m.username||'').toLowerCase()&&x.username&&p.friends?.includes(x.id)&&x.friends?.includes(p.id));
+  const requireLeader=()=>{if(p!==leader)throw Error('Доступно только командиру отряда');};
+  const idle=()=>{if(queue.has(leader.id)||squad(p).some(x=>busy(rooms,x)))throw Error('Сначала завершите бой или поиск');};
+  switch(m.action||'list'){
+   case 'list':break;
+   case 'watch':{
+    if(busy(rooms,p)||queue.has(leader.id))throw Error('Вы уже в бою или в очереди');
+    const entry=watchEntry(p,friend(),rooms);if(!entry)throw Error('Этот бой недоступен для просмотра');
+    return {entry};
+   }
+   case 'invite':{
+    requireLeader();idle();const other=friend();
+    if(!other||other.quietUntil>now||other.bannedUntil>now||groupOf(other)||busy(rooms,other)||queue.has(other.id))throw Error('Друг недоступен');
+    if(g?.members.length>=capacity)throw Error('В отряде уже четыре игрока');
+    const group=g||{id:randomUUID(),members:[p]};groups.set(p.id,group);
+    invitations.set(other.id,{group,until:now+120000});break;
+   }
+   case 'decline':invitations.delete(p.id);break;
+   case 'accept':{
+    const group=invitations.get(p.id)?.group,owner=group?.members[0];
+    idle();
+    if(g||!owner||groupOf(owner)!==group||group.members.length>=capacity||queue.has(owner.id)||
+        !p.friends?.includes(owner.id)||!owner.friends?.includes(p.id)||group.members.some(x=>busy(rooms,x)))
+     throw Error('Приглашение недоступно');
+    group.members.push(p);groups.set(p.id,group);invitations.delete(p.id);break;
+   }
+   case 'leave':leave(p);break;
+   case 'cancel':cancel(p);break;
+   case 'queue':case 'private':{
+    requireLeader();idle();
+    const members=squad(p).slice();
+    if(members.some(x=>now-(seen.get(x.id)??-Infinity)>30000||x.bannedUntil>now))throw Error('Не все участники в ангаре');
+    if(!MAPS.includes(m.map)||!['day','night','winter'].includes(m.climate)||m.climate==='winter'&&m.map!=='QuarryBattle')throw Error('Выберите доступную карту');
+    if(m.mode!==undefined&&!['points','kills'].includes(m.mode))throw Error('Выберите режим боя');
+    const q={members,leader:p,mode:m.mode||'kills',map:m.map,climate:m.climate,since:now,league:Math.max(...members.map(league))};
+    if(m.action==='private'){
+     if(members.length<2)throw Error('Для закрытого боя нужны хотя бы двое');
+     seat(createRoom(rooms,q,true),q,null);
+    }else{queue.set(p.id,q);pump(rooms);}
+    break;
+   }
+   default:throw Error('Неизвестное действие');
+  }
+  const party=squad(p),q=queue.get(party[0].id);
+  return {members:party.map(x=>({name:x.name,online:now-(seen.get(x.id)??-Infinity)<=30000,league:league(x),self:x===p})),
+   leader:party[0]===p,group:!!groupOf(p),invite:invitations.get(p.id)?.group.members[0].name,
+   queued:q?{mode:q.mode,map:q.map,climate:q.climate,seconds:Math.floor((now-q.since)/1000)}:null,entry:pending(rooms,p)};
+ }
+ return {handle,idOf,pump,leave,squadIds:p=>squad(p).map(member=>member.id)};
+}
+module.exports={createLobby,advanceTeams,participant,league,canWatch,watchEntry,MAPS};
+
+},
+"./training.cjs":function(module,require){
+'use strict';
+const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function checkpoint(room,p,step){
+  room.training={step,x:p.x,z:p.z,aim:p.aim,shots:p.shotsFired||0,modules:p.moduleActivations||0};
+}
+function install(room,p){room.started=true;room.limit=600;room.difficulty=0;p.team=0;checkpoint(room,p,0);}
+function advance(room,p,map){
+  if(room.finished||!p||!room.training)return;
+  const t=room.training;
+  if(t.step===4&&!t.cover){
+    t.shots=p.shotsFired||0;
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      if(map.wallDistance({x:p.x,y:p.y+1,z:p.z},{x:Math.sin(a),y:0,z:Math.cos(a)},5)<5){
+        t.cover={x:p.x,z:p.z};break;
+      }
+    }
+    return;
+  }
+  if(t.step===4&&(p.shotsFired||0)>t.shots&&!t.firingPosition){
+    t.shots=p.shotsFired;
+    if(Math.hypot(p.x-t.cover.x,p.z-t.cover.z)>=3)t.firingPosition={x:p.x,z:p.z};
+  }
+  const done=t.step===0?Math.hypot(p.x-t.x,p.z-t.z)>=8:
+    t.step===1?Math.abs(angle(p.aim-t.aim))>=Math.PI/4:
+    t.step===2?(p.shotsFired||0)>t.shots:
+    t.step===3?(p.moduleActivations||0)>t.modules:
+    t.step===4&&t.firingPosition&&Math.hypot(p.x-t.firingPosition.x,p.z-t.firingPosition.z)>=8;
+  if(!done)return;
+  if(room.drill){room.drill=false;checkpoint(room,p,room.returnStep);return;}
+  checkpoint(room,p,t.step+1);
+  if(room.training.step===4){room.finished=true;room.victory=true;room.projectiles.length=0;}
+}
+module.exports={install,advance};
+
+// A drill cannot advance the mandatory training checkpoints.
+function repeat(room,p,step){
+ if(step===-1&&room.drill&&!room.finished){
+   room.drill=false;checkpoint(room,p,room.returnStep);return;
+ }
+ if(room.finished||room.drill||!Number.isInteger(step)||step<0||step>4||step>room.training.step&&step!==4)return;
+ room.returnStep=room.training.step;
+ room.drill=true;
+ checkpoint(room,p,step);
+ if(step===3)p.moduleReady=Array(17).fill(0);
+}
+module.exports.repeat=repeat;
+
+},
+"./lobby.cjs":function(module,require){
+'use strict';
+const crypto=require('node:crypto');
+const cup=require("./cup.cjs");
+const capacity=r=>r.front?20:CAPACITY;
+const CAPACITY=8,LEASE_MS=120000;
+function createLobby(rooms,maps,{clock=Date.now}={}){
+ const invitations=new Map();
+ const humanPlayers=room=>[...room.players.values()].filter(p=>!p.bot);
+ const activeRoom=id=>[...rooms.entries()].find(([,r])=>humanPlayers(r).some(p=>p.accountId===id));
+ const reservation=id=>[...rooms.entries()].find(([,r])=>r.reservations?.has(id));
+ function cleanup(){
+  const now=clock();
+  for(const [name,room]of rooms){
+   for(const [id,expires]of room.reservations||[])if(expires<=now||room.finished)room.reservations.delete(id);
+   if(!room.players.size&&!room.reservations?.size&&!room.seats?.size)rooms.delete(name);
+  }
+  for(const [id,i] of invitations){
+   const room=rooms.get(i.room);
+   if(i.expires<=now||!room||!listed(room)||!room.reservations?.has(i.to))invitations.delete(id);
+  }
+ }
+ const listed=r=>(r.front||!r.teamBattle)&&!r.closed&&r.solo===undefined&&!r.practice&&!r.finished&&(!r.started||r.elapsed<150);
+ function occupancy(room,except){
+  const humans=humanPlayers(room);
+  return humans.length+[...(room.reservations||[])].filter(([id])=>id!==except&&!humans.some(p=>p.accountId===id)).length;
+ }
+ function canJoin(room,id){return occupancy(room,id)<capacity(room);}
+ function release(id){
+  for(const room of rooms.values())room.reservations?.delete(id);
+  for(const [key,i]of invitations)if(i.to===id)invitations.delete(key);
+ }
+ function reserve(name,p){
+  const room=rooms.get(name);if(!room||!listed(room)||!canJoin(room,p.id))throw Error('room_unavailable');
+  const active=activeRoom(p.id);if(active)throw Error('already_in_battle');
+  release(p.id);room.reservations??=new Map();const expires=clock()+LEASE_MS;room.reservations.set(p.id,expires);
+  return {room:name,map:room.map,expires};
+ }
+ function quick(p,map,front=false){
+  if(!maps.has(map))throw Error('unknown_map');
+  if(activeRoom(p.id))throw Error('already_in_battle');
+  const own=reservation(p.id);if(own&&!!own[1].front===front&&own[1].map===map&&listed(own[1]))return reserve(own[0],p);
+  const candidates=[...rooms].filter(([,r])=>!!r.front===front&&r.map===map&&listed(r)&&canJoin(r,p.id));
+  candidates.sort((a,b)=>Number(a[1].started)-Number(b[1].started)||occupancy(b[1])-occupancy(a[1]));
+  if(candidates.length)return reserve(candidates[0][0],p);
+  if(rooms.size>=64)throw Error('server_busy');
+  const name=(front?'cup-':'sw-')+crypto.randomBytes(5).toString('hex');
+  rooms.set(name,{...(front?{front:true,teamBattle:true,mode:"ctf",serial:0,scores:[0,0],seats:new Map()}:{}),id:crypto.randomUUID(),map,players:new Map(),reservations:new Map(),elapsed:0,started:false,finished:false,shots:[],projectiles:[]});
+  return reserve(name,p);
+ }
+ const mutual=(p,q)=>q&&q.id!==p.id&&!(q.bannedUntil>clock())&&(p.friends||[]).includes(q.id)&&(q.friends||[]).includes(p.id);
+ function snapshot(p,accounts,group){
+  const own=reservation(p.id);
+  const assigned=[...rooms.values()].find(r=>r.closed&&!r.finished&&
+    (r.seats?.get(p.id)?.until>clock()||humanPlayers(r).some(member=>member.accountId===p.id)));
+  return {
+   groupSize:group.length,
+   online:[...rooms.values()].filter(listed).reduce((n,r)=>n+humanPlayers(r).filter(m=>!m.disconnectedUntil).length,0),
+   privateMatch:assigned?{map:assigned.map,mode:assigned.mode}:null,
+   rooms:[...rooms].filter(([,r])=>listed(r)).slice(0,64).map(([name,r])=>({name,map:r.map,players:humanPlayers(r).filter(m=>!m.disconnectedUntil).length,
+    free:Math.max(0,capacity(r)-occupancy(r)),
+    needed:group.filter(id=>!r.reservations?.has(id)&&!humanPlayers(r).some(m=>m.accountId===id)).length,
+    reserved:occupancy(r)-humanPlayers(r).length,capacity:capacity(r),front:!!r.front,available:Math.max(0,capacity(r)-occupancy(r,p.id)),started:!!r.started,remaining:Math.max(0,180-r.elapsed)})),
+   invitations:[...invitations].filter(([,i])=>i.to===p.id&&mutual(p,accounts.find(q=>q.id===i.from))).map(([id,i])=>({id,from:accounts.find(q=>q.id===i.from).name,room:i.room,map:rooms.get(i.room).map,expires:i.expires})),
+   friends:accounts.filter(q=>mutual(p,q)).map(q=>({id:q.id,name:q.name,busy:!!activeRoom(q.id)})),
+   reservation:own?{room:own[0],map:own[1].map,expires:own[1].reservations.get(p.id)}:null,
+  };
+ }
+ function handle(p,m,accounts,group=[p.id]){
+  cleanup();let joined;
+  switch(m.action||'list'){
+   case 'list':break;
+   case 'cup':if(!Object.hasOwn(cup.sectors,m.map))throw Error('unknown_map');joined=quick(p,m.map,true);break;
+   case 'quick':joined=quick(p,m.map);break;
+   case 'join':joined=reserve(m.room,p);break;
+   case 'leave':release(p.id);break;
+   case 'invite':{
+    const friend=accounts.find(q=>q.id===m.friendId);if(!mutual(p,friend))throw Error('friend_required');
+    if(friend.quietUntil>clock()||activeRoom(friend.id))throw Error('friend_busy');
+    let own=activeRoom(p.id)||reservation(p.id);
+    if(!own){joined=quick(p,m.map);own=[joined.room,rooms.get(joined.room)];}
+    else if(!activeRoom(p.id))joined=reserve(own[0],p);
+    const [name,room]=own;if(!listed(room)||!canJoin(room,friend.id))throw Error('room_unavailable');
+    if(invitations.size>=2000)throw Error('server_busy');
+    // Do not silently replace an invitation or selection that the recipient already holds.
+    const previous=reservation(friend.id);if(previous&&previous[0]!==name)throw Error('friend_busy');
+    // A manual choice belongs to the guest, even if they decline the invite.
+    const pending=[...invitations.values()].find(i=>i.to===friend.id&&i.room===name);
+    if(pending&&pending.from!==p.id)throw Error('friend_busy');
+    const heldByInvite=!previous||pending?.heldByInvite===true;
+    const lease=heldByInvite?reserve(name,friend):{expires:room.reservations.get(friend.id)};
+    for(const [id,i]of invitations)if(i.from===p.id&&i.to===friend.id)invitations.delete(id);
+    invitations.set(crypto.randomUUID(),{from:p.id,to:friend.id,room:name,heldByInvite,expires:lease.expires});break;
+   }
+   case 'accept':{
+    const invite=invitations.get(m.id);
+    if(!invite||invite.to!==p.id||!mutual(p,accounts.find(q=>q.id===invite.from)))throw Error('invitation_expired');
+    joined=reserve(invite.room,p);invitations.delete(m.id);break;
+   }
+   case 'decline':{
+    const invite=invitations.get(m.id);if(!invite||invite.to!==p.id)throw Error('invitation_expired');
+    if(invite.heldByInvite)rooms.get(invite.room)?.reservations?.delete(p.id);
+    invitations.delete(m.id);break;
+   }
+   default:throw Error('unknown_action');
+  }
+  return {...snapshot(p,accounts,group),joined,serverTime:clock()};
+ }
+ return {handle,cleanup,canJoin,consume(room,id){room.reservations?.delete(id);for(const [key,i]of invitations)if(i.to===id)invitations.delete(key);}};
+}
+module.exports={createLobby,CAPACITY,LEASE_MS};
+
+}};
+class Bus {
+ constructor(){this.h={};this.clients=new Set()}
+ on(k,f){(this.h[k]??=[]).push(f)}
+ emit(k,...args){for(const f of this.h[k]||[])f(...args)}
+}
+const modules={'node:fs':{},'node:path':{},ws:{WebSocketServer:Bus,WebSocket:{OPEN:1}},'node:crypto':{
+ randomUUID:()=>crypto.randomUUID(),randomInt:n=>Math.floor(Math.random()*n),
+ randomBytes:n=>({toString:()=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,'0')).join('')})}};
+function require(key){
+ if(!modules[key]){const m={exports:{}};modules[key]=m.exports;factories[key](m,require);modules[key]=m.exports}
+ return modules[key]
+}
+const __dirname='',native=window.fetch.bind(window);
+let loading;
+function arena(){
+ return loading??=native('maps.json').then(r=>r.json()).then(maps=>require('./arena.cjs').attachArena(new Bus(),{base:'/',maps,rules:maps.rules}))
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-play]'))arena()});
+const respond=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
+window.fetch=async (input,opts={})=>{
+ const path=new URL(input.url||input,location.href).pathname;
+ if(path==='/auth/me'||path==='/player/sync')return respond(guestPilot);
+ if(path==='/operations/today')return respond(require('./solo.cjs').contractAt());
+ if(path==='/player/lobby'){
+  const sim=await arena();
+  try{return respond(sim.lobby.handle(guestPilot,JSON.parse(opts.body||'{}'),[guestPilot]))}
+  catch(e){console.warn(e);return respond({error:e.message},400)}
+ }
+ if(/^\/(player|auth|operations)\//.test(path))return respond({error:'Отключено в гостевой версии'},403);
+ return native(input,opts)
+};
+const Native=window.WebSocket;
+window.WebSocket=class GuestSocket{
+ static OPEN=1;
+ constructor(url,...args){
+  if(new URL(url).pathname!='/arena')return new Native(url,...args);
+  this.readyState=0;this.bufferedAmount=0;
+  arena().then(({wss})=>{
+   if(this.readyState!==0)return;
+   const peer=this.peer=new Bus();
+   Object.assign(peer,{account:guestPilot,authValid:()=>true,readyState:1,bufferedAmount:0,
+    send:data=>queueMicrotask(()=>{if(this.readyState===1)this.onmessage?.({data})}),
+    terminate:()=>this.close(1000),close:(code,reason)=>this.close(code,reason),ping:()=>peer.emit('pong')});
+   this.readyState=1;wss.emit('connection',peer);this.onopen?.({});
+  })
+ }
+ send(data){if(this.readyState===1)this.peer.emit('message',data,false)}
+ close(code=1000,reason=''){if(this.readyState===3)return;this.readyState=3;if(this.peer){this.peer.readyState=3;this.peer.emit('close',1000)}queueMicrotask(()=>this.onclose?.({code,reason}))}
+}
+
+})();

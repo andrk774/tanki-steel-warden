@@ -1,0 +1,241 @@
+#steel-hangar{
+ --loaded:1;--accent:#ffb64a;--aqua:#65e4ff;--edge:#95d6ff34;--pad:clamp(16px,3vw,64px);
+ position:fixed;inset:0;pointer-events:none;z-index:80;color:#f5f9ff;
+ font:500 clamp(13px,1.04vw,18px)/1.25 "Segoe UI",Arial,sans-serif;
+ background:linear-gradient(90deg,#020813ba,transparent 31%,transparent 68%,#020913b5),
+ linear-gradient(#030913eb,transparent 23%,transparent 65%,#020814ce 93%,#020711)
+}
+#steel-hangar[hidden],body.sw-ready #tankcoin-wallet{display:none!important}
+#steel-hangar *{box-sizing:border-box}
+#steel-hangar button{position:relative;color:inherit;background:none;border:0;font:inherit;cursor:pointer;pointer-events:auto;transition:background .16s,color .16s,filter .16s,transform .16s}
+#steel-hangar button:focus-visible{outline:2px solid var(--aqua);outline-offset:3px}
+#steel-hangar button:hover{color:var(--aqua)}
+#steel-hangar button:active{transform:translateY(1px)}
+#steel-hangar svg{width:1.48em;height:1.48em;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none;pointer-events:none}
+#steel-hangar small,#steel-hangar h2,#steel-hangar footer{font-size:.8em;letter-spacing:.105em;text-transform:uppercase;font-weight:650;color:#aec4d4}
+#steel-hangar header,#steel-hangar footer{position:absolute;left:0;right:0;display:flex;align-items:center;padding-inline:var(--pad);background:linear-gradient(100deg,#0b1825ed,#07111ed9 52%,#0b1723ed);box-shadow:0 0 35px #03070c55}
+#steel-hangar header{top:0;height:clamp(60px,10vh,104px);border-bottom:1px solid var(--edge);justify-content:space-between}
+#steel-hangar .identity,#steel-hangar .wordmark,#steel-hangar .wallet,#steel-hangar .wallet>*{display:flex;align-items:center;gap:.68em;padding:0}
+#steel-hangar .identity{line-height:1.4;text-align:left}
+.identity img{height:clamp(39px,6.45vh,72px);aspect-ratio:1;border-radius:7px;border:1px solid #fdc77caa;background:#182e3c}
+.identity strong,.parts strong,.select-map strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:15vw;font-size:1.15em;font-weight:700}
+#steel-hangar .identity small{letter-spacing:.065em;color:#e9b871;font-size:.73em}
+.identity i{display:block;height:3px;margin-top:4px;min-width:9vw;background:linear-gradient(to right,var(--accent) var(--progress),#b1c9dc36 var(--progress))}
+#steel-hangar .wordmark{position:absolute;left:50%;transform:translateX(-50%) skew(-9deg);font:1000 clamp(18px,2.02vw,41px)/1 Arial,sans-serif;letter-spacing:-.045em;gap:.2em}
+#steel-hangar .wordmark svg{width:1.6em;margin-right:.18em;color:var(--accent);transform:skew(9deg)}
+#steel-hangar .wordmark em{font-style:normal;color:var(--accent)}
+#steel-hangar .wallet{gap:1.55em}
+#steel-hangar .wallet>*{gap:.5em;font-weight:720;font-variant-numeric:tabular-nums}
+#steel-hangar .wallet strong svg{color:var(--aqua)}
+#steel-hangar .wallet .coins{color:#ffd18a}
+.wallet b{background:#ffb33825;border-radius:4px;width:1.4em;line-height:1.4em}
+#steel-hangar .wallet button:last-child{padding-left:1.3em;border-left:1px solid var(--edge)}
+#steel-hangar .parts,#steel-hangar aside{position:absolute;top:46%;transform:translateY(-50%);display:grid;gap:clamp(5px,1vh,14px)}
+#steel-hangar .parts{left:var(--pad);width:clamp(184px,18.5vw,360px)}
+#steel-hangar h2{color:white;letter-spacing:.15em;display:flex;gap:.9em;align-items:center;margin:0 0 .65em}
+#steel-hangar h2:before{content:"";background:var(--accent);width:1.5em;height:3px;transform:skew(-30deg)}
+#steel-hangar .parts button{display:flex;align-items:center;text-align:left;gap:1em;height:clamp(52px,8.8vh,96px);padding:0 1em;background:linear-gradient(100deg,#102134f5,#0b1b2acc);border:1px solid var(--edge);border-radius:6px}
+#steel-hangar .parts button:hover{transform:translateX(5px);border-color:#6cdcf7a8;background:#16364aeb}
+#steel-hangar .parts button>div{min-width:0;flex:1}
+#steel-hangar .parts strong{margin-top:.16em;font-weight:700;letter-spacing:.015em;text-transform:uppercase;font-size:1.04em;max-width:100%}
+#steel-hangar .parts button>svg:first-child{color:#81d9f0;width:1.9em;height:1.9em}
+#steel-hangar .parts button>svg:last-child{width:1em;color:#91acbe}
+#steel-hangar aside{right:var(--pad);width:clamp(205px,21vw,395px)}
+#steel-hangar .map{position:relative;display:flex;align-items:flex-end;gap:.35em;padding:1.05em;height:clamp(125px,22vh,260px);background-size:cover;background-position:center 41%;border-radius:8px;overflow:hidden;border:1px solid #c0deff52;box-shadow:0 6px 30px #02081350}
+.map:before{position:absolute;content:"";inset:0;background:linear-gradient(#00112010 10%,#07152344 40%,#071421f5 95%)}
+#steel-hangar .zone{position:absolute;top:.9em;left:1em;background:#02101fbd;border-radius:4px;color:#eee;padding:.45em .7em;font-size:.78em;font-weight:700}
+#steel-hangar .select-map{position:relative;flex:1;min-width:0}
+#steel-hangar .select-map small{color:var(--aqua)}
+#steel-hangar .select-map strong{font-size:1.35em;max-width:100%;margin-top:.15em}
+#steel-hangar .map button{padding:.42em;background:#7ccfff17;border-radius:4px;border:1px solid #d6eeff52;display:flex}
+#steel-hangar .map svg{width:1.25em;height:1.25em}
+#steel-hangar .map button:hover{background:#2f536b}
+#steel-hangar [data-action=play],#steel-hangar .sw-launch{position:static;display:flex;align-items:center;justify-content:center;gap:.72em;width:100%;text-transform:uppercase;font-weight:850;letter-spacing:.07em;border-radius:6px}
+#steel-hangar [data-action=play]{height:clamp(54px,9.4vh,105px);background:linear-gradient(120deg,#ffcf72,#ffa62d);box-shadow:inset 0 1px 1px #ffefae,0 4px 24px #ffa43329;color:#21190e;font-size:1.62em;flex-direction:row-reverse}
+#steel-hangar [data-action=play] svg{width:1em;stroke-width:3}
+#steel-hangar .sw-launch{background:#102a3bec;color:#b2eeff;border:1px solid #6adfff70;height:clamp(39px,6.2vh,68px);font-size:.9em}
+#steel-hangar .sw-launch:before{content:"+";font-size:1.5em}
+#steel-hangar [data-action=play]:hover,#steel-hangar .sw-launch:hover{filter:brightness(1.17)}
+.gauges,.orbit{display:flex;position:absolute;left:50%;transform:translateX(-50%);align-items:center}
+.gauges{bottom:13vh;gap:1.6em;padding:.85em 1.6em;background:#06111ed9;border:1px solid var(--edge);backdrop-filter:blur(6px);border-radius:8px}
+.spec{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:.75em}
+.spec+.spec{border-left:1px solid #84a2b553;padding-left:1.6em}
+#steel-hangar .spec svg{grid-row:span 2;color:var(--aqua);width:1.7em;height:1.7em}
+.spec b{white-space:nowrap;font-size:1.15em;font-variant-numeric:tabular-nums}
+.orbit{bottom:calc(13vh + 6.8em);gap:.65em;font-size:.81em;color:#ecf7ff;letter-spacing:.025em;text-shadow:0 1px 4px black}
+#steel-hangar footer{bottom:0;height:clamp(46px,7.8vh,80px);border-top:1px solid var(--edge);gap:2.2em;color:#d4e4ef;font-size:.84em;letter-spacing:.025em}
+#steel-hangar .social,#steel-hangar .social>div,#steel-hangar footer>[data-action=help]{display:flex;gap:.65em;align-items:center}
+#steel-hangar .social{gap:2.2em}
+#steel-hangar footer .social button,#steel-hangar footer .auth-account,#steel-hangar footer .auth-language{position:static!important;background:none!important;border:none!important;padding:0!important;font:inherit!important;box-shadow:none;white-space:nowrap;letter-spacing:inherit}
+#steel-hangar footer button{font-weight:650;text-transform:uppercase}
+#steel-hangar footer .auth-language button{padding:.5em .62em;border-radius:3px;font-size:inherit}
+#steel-hangar .auth-language button[aria-pressed=true]{background:#173448;color:#96e6ff}
+#steel-hangar .auth-account span{display:none}
+#steel-hangar .auth-account button{color:#f1bc75;padding:0;margin:0}
+#steel-hangar .social svg,#steel-hangar footer>button svg{color:#8fb3c8}
+#steel-hangar .version{margin-left:auto;color:#849baa;text-transform:lowercase}
+body.sw-ready dialog::backdrop{background:#0309119e;backdrop-filter:blur(7px)}
+body.in-game dialog:not(.sw-gallery){border:1px solid #4f7184!important;border-top:3px solid #fbbb5e!important;background:linear-gradient(125deg,#132738f7,#091725fa)!important;color:#eef6fd!important;box-shadow:0 12px 90px #000b!important}
+body.in-game dialog button{border:1px solid #425e71;background:#20394a;color:#e3f5fc;font-weight:600}
+body.in-game dialog button:hover:enabled{border-color:#70e1ff;filter:brightness(1.15)}
+body.in-game dialog .sw-go,body.in-game .server-chat-panel [type=submit],body.in-game .sw-friends [type=submit]{background:#ffc362;color:#182127;border-color:transparent}
+body.in-game dialog select{color:#dcf6ff}
+body.in-game dialog h2{letter-spacing:-.025em}
+body.in-game .sw-lobby,.sw-friends{border-radius:9px!important}
+body.in-game .sw-lobby header{padding-bottom:3px}
+body.in-game .sw-lobby .match-actions{display:flex}
+body.in-game .sw-lobby .match-actions button{flex:1}
+body.in-game .sw-lobby .pilots>div{background:#1d394dd9}
+body.in-game .sw-lobby .sw-event progress{accent-color:#ffc262}
+body.in-game .sw-board{border-top-color:#ffc262}
+#auth-overlay .auth-story h1{font-weight:950;letter-spacing:-.065em;font-style:italic;line-height:.91}
+#auth-overlay .auth-story h1::first-line{color:#ffbf5e}
+@media(max-width:1000px){#steel-hangar{font-size:12px;--pad:2vw}#steel-hangar .wallet{gap:.8em}#steel-hangar .parts{width:21vw}#steel-hangar .parts button{gap:.65em;padding:0 .65em}#steel-hangar aside{width:24vw}#steel-hangar .social,#steel-hangar footer{gap:1.3em}#steel-hangar footer .auth-account button{font-size:10px}.gauges{gap:1em;padding:.8em 1em}.spec+.spec{padding-left:1em}}
+@media(max-width:800px),(max-height:540px){
+ #steel-hangar{font-size:11px}#steel-hangar header{height:53px}#steel-hangar .wordmark{font-size:15px}
+ #steel-hangar .wallet{gap:.5em}#steel-hangar .wallet button:last-child{padding-left:.6em}
+ #steel-hangar .parts button{height:10vh}#steel-hangar .parts button>svg:first-child{width:1.5em;height:1.5em}
+ #steel-hangar .map{height:21vh;padding:.65em}#steel-hangar .zone,#steel-hangar .orbit,#steel-hangar .version{display:none}
+ #steel-hangar [data-action=play]{height:11vh;font-size:1.36em}#steel-hangar footer{height:39px;justify-content:space-between}
+ #steel-hangar .social{gap:1em}#steel-hangar .map button{padding:.25em}
+ #steel-hangar .gauges{bottom:13vh;padding:.5em 1em}#steel-hangar .spec svg{display:none}
+}
+@media(max-width:660px){
+ #steel-hangar .wordmark{display:none}#steel-hangar .identity strong{max-width:25vw}
+ #steel-hangar aside{width:28vw}#steel-hangar .parts{width:26vw}
+ #steel-hangar .parts button>svg:last-child,#steel-hangar footer .social svg,#steel-hangar footer>[data-action=help] span{display:none}
+ #steel-hangar footer,#steel-hangar .social{gap:.7em}
+}
+@media(orientation:portrait) and (max-width:780px){
+ #steel-hangar .parts{top:10%;left:3%;right:3%;width:auto;grid-template-columns:repeat(4,minmax(0,1fr));transform:none;gap:4px}
+ #steel-hangar .parts h2,#steel-hangar .parts svg,#steel-hangar footer>[data-action=help]{display:none}
+ #steel-hangar .parts button{height:55px;text-align:center;padding:3px;font-size:10px}
+ #steel-hangar aside{bottom:10%;left:3%;right:3%;width:auto;transform:none;top:auto;grid-template-columns:1.2fr 1fr}
+ #steel-hangar .map{grid-row:span 2;height:auto}#steel-hangar [data-action=play]{height:51px}
+ #steel-hangar .gauges{bottom:calc(10% + 123px)}#steel-hangar footer{min-height:64px;flex-wrap:wrap;justify-content:center;column-gap:2em}
+ #steel-hangar .spec{display:flex;flex-direction:column}#steel-hangar .wallet{font-size:10px}
+}
+/* Workshop and player dossier */
+#steel-hangar .bay-tools{display:grid;grid-template-columns:1.55fr 1fr;gap:6px}
+#steel-hangar .parts .bay-tools button{padding:0 .32em;justify-content:center;min-height:30px;height:5.8vh;font-size:.92em;font-weight:600;color:#d5ebfd;border-color:#7992a6a1}
+#steel-hangar .parts .bay-tools .atelier{background:linear-gradient(120deg,#15354a,#0b2435);color:#81eeff;border-color:#5fb2c483}
+#steel-hangar.designing>:not(.design-drawer){visibility:hidden}
+#steel-hangar.designing{background:linear-gradient(90deg,transparent 52%,#040d189c)}
+#steel-hangar.inspecting{display:none!important}
+#steel-hangar .design-drawer{
+ position:absolute;pointer-events:auto;right:2.4vw;top:50%;transform:translateY(-50%);width:clamp(324px,27vw,448px);
+ max-width:96vw;max-height:95vh;overflow:auto;scrollbar-width:thin;scrollbar-color:#50829c #0d2230;
+ background:linear-gradient(152deg,#173043f5,#081725f5 53%,#0b1b2bfa);
+ border:1px solid #5186a580;box-shadow:0 14px 60px #0007,inset 0 2px #8ddff4;
+ padding:1.36em;border-radius:10px;font-size:clamp(12px,.99vw,16px);color:#edf8ff;
+}
+#steel-hangar .design-drawer[hidden]{display:none}
+.drawer-title,.wd-person,.wd-badges>div{display:flex;align-items:center;gap:1em}
+.drawer-title{justify-content:space-between;margin-bottom:1.1em}
+#steel-hangar .drawer-title small{color:#84d7ef;font-size:.76em}
+.drawer-title h3{letter-spacing:-.025em;line-height:1.15;margin:.17em 0 0;font-size:1.84em}
+#steel-hangar .design-drawer button,#steel-hangar .wd-control select,#steel-hangar .wd-control input{
+ color:#eef8ff;border:1px solid #4863798c;background:#1a3144;font:600 1em/1.2 "Segoe UI",Arial,sans-serif;
+ padding:.66em .58em;min-width:0;border-radius:5px;cursor:pointer;min-height:34px;
+}
+#steel-hangar .design-drawer button:hover,#steel-hangar .design-drawer :focus-visible{border-color:#8acbe2;color:#c3f5ff;outline:none}
+#steel-hangar .design-drawer .close-design{font-size:1.65em;line-height:1;padding:0;width:1.55em;color:#bfd7ed;border:0;background:#99c5db13}
+.design-tabs,.design-finish,.wd-bay,.wd-marks,.wd-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.52em}
+.wd-geometry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.52em;margin:1em 0}
+#steel-hangar .wd-bay button:disabled{opacity:.4;cursor:default}
+#steel-hangar .design-tabs button[aria-pressed=true]{background:#22495f;color:#97f5ff;border-color:#5ec4e3}
+.design-finish{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:.95em}
+#steel-hangar .design-finish .wd-swatch{overflow:hidden;background:#091721;font-size:.92em;padding:.3em .3em .55em}
+#steel-hangar .wd-swatch::before{content:"";display:block;margin-bottom:.5em;height:2.8em;border-radius:3px;
+ background:linear-gradient(165deg,#ffffff59,transparent 38%,#0003 65%,#0009),linear-gradient(123deg,transparent 55%,var(--band) 56% 67%,transparent 68%),var(--enamel);
+ box-shadow:inset 0 1px #ffffff61,inset 0 -2px #0309138c}
+#steel-hangar .design-finish .wd-swatch[aria-pressed=true]{border-color:var(--band);color:var(--band);background:#1c3140}
+#steel-hangar .wd-control{font-size:.89em;display:block;color:#a9c1d2;min-width:0;align-self:end}
+#steel-hangar .wd-control :is(select,input){display:block;width:100%;margin:.35em 0 0;font-size:1.11em;background:#091723}
+#steel-hangar .wd-control input{cursor:text}
+.wd-marks{grid-template-columns:.62fr 1fr 1fr}.wd-bay{grid-template-columns:1.2fr 1fr 1fr;align-items:end}
+.design-owned,.wd-marks,.wd-bay,.design-drawer>.wd-note{margin-top:1em}
+.wd-note{font-size:.9em;line-height:1.42;color:#9eb7ca}
+.wd-bay.actions{grid-template-columns:1fr 1.55fr;padding-top:1em;border-top:1px solid #81c1e333}
+#steel-hangar .design-drawer :is(.save-style,.open-squad){background:linear-gradient(#ffcb75,#ed9f38);color:#18212d;border-color:#ffda99;font-weight:750}
+#steel-hangar .design-drawer .open-squad{width:100%;margin-top:1.35em}
+.wd-person img{width:5em;aspect-ratio:1;border-radius:.55em;border:1px solid #ffaa49}
+.wd-person strong{font-size:1.4em;overflow-wrap:anywhere}.wd-person{padding:1em 0}
+.wd-stats{grid-template-columns:repeat(3,1fr);text-align:center;padding:1em 0;border-block:1px solid #81c1e33d}
+.wd-stats b{display:block;font-size:1.5em;color:#8ae4ff}.wd-stats span{color:#acc6d9;font-size:.88em}
+.design-drawer h4{font-size:1.25em;margin:1em 0 .5em}.wd-badges>div{padding:.7em .5em;border-bottom:1px solid #81c1e31d}
+.wd-badges svg{color:#84a3b8}.wd-badges b{margin-left:auto;font-size:.93em;white-space:nowrap}
+.wd-badges .earned :is(b,svg,strong){color:#ffca72}
+@media(max-height:580px){#steel-hangar .parts{gap:3px;top:50%}#steel-hangar .parts h2{display:none}#steel-hangar .design-drawer{font-size:11px}}
+@media(max-width:780px) and (orientation:portrait){
+ #steel-hangar .bay-tools{grid-column:1/-1;justify-content:center;grid-template-columns:1fr 1fr}
+ #steel-hangar .parts .bay-tools button{height:36px;font-size:12px}
+ #steel-hangar .design-drawer{width:100%;top:auto;right:2vw;transform:none;bottom:1.5vh;max-height:44vh;padding:1em}
+ #steel-hangar.designing{background:none}
+ #steel-hangar .design-drawer .drawer-title{position:sticky;top:-1em;background:#102338;z-index:2;padding:.65em}
+}
+
+body.sw-ready .sw-lobby-launcher{display:none}
+#steel-hangar .wd-modes{display:grid;grid-template-columns:1fr 1fr;gap:.55em}
+#steel-hangar .wd-modes button{border:1px solid var(--edge);border-radius:6px;color:#d0eafe;font-size:.9em;font-weight:700;background:#0e2031e8;min-height:clamp(30px,4.7vh,50px)}
+#steel-hangar .wd-modes button:hover{background:#224359}
+@media(max-width:780px) and (orientation:portrait){
+ #steel-hangar .wd-modes{grid-column:1/-1}
+ #steel-hangar .gauges{bottom:calc(10% + 140px + 4.7vh)}
+}
+
+/* Inspection controls remain reachable when the hangar panels are hidden. */
+.sw-camera:not([hidden]){
+ position:fixed;z-index:91;left:50%;bottom:max(14px,env(safe-area-inset-bottom));
+ transform:translateX(-50%);display:flex;justify-content:center;flex-wrap:wrap;gap:5px;
+ background:#071420eb;border:1px solid #87c5d24f;padding:7px;border-radius:13px;
+ box-shadow:0 8px 26px #0006;width:max-content;max-width:92vw;box-sizing:border-box
+}
+.sw-camera button{font:600 14px "Segoe UI",sans-serif;min-width:42px;min-height:42px;padding:0 13px;border:1px solid #9dd8ed38;border-radius:7px;background:#182f40;color:#e4f7ff;cursor:pointer;touch-action:manipulation}
+.sw-camera button:is(:hover,:focus-visible){background:#25546c;outline:2px solid #88dcff}
+.sw-camera .camera-exit{color:#11202a;background:#ffb76b}
+.sw-camera .camera-exit:is(:hover,:focus-visible){background:#ffcf97}
+@media(max-width:650px){.sw-camera:not([hidden]){display:grid;grid-template-columns:repeat(4,1fr);width:96vw}.sw-camera button{font-size:12px;padding:0 3px}}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes sw-panel-entry{from{opacity:0;translate:0 9px}to{opacity:1;translate:0 0}}
+ .sw-camera:not([hidden]),.sw-lobby[open],#steel-hangar .design-drawer:not([hidden]){animation:sw-panel-entry .22s ease-out}
+ #steel-hangar .identity i{transition:width .45s ease-out}
+ .sw-camera button{transition:background .15s ease-out}
+}
+.sw-camera .camera-rotate[aria-pressed=true]{background:#99f5eb;color:#082435}
+@media(max-width:650px){
+ .sw-camera .camera-rotate{grid-column:span 2}
+ .sw-camera .camera-rotate{font-size:11px}
+}
+#steel-hangar .wd-modes{grid-template-columns:repeat(3,minmax(0,1fr));gap:.3em}
+#steel-hangar .wd-modes button{padding-inline:2px;font-size:clamp(10px,.81em,15px)}
+body #steel-hangar .wd-modes .wd-contract{color:#ffbf70;border-color:#c58b46}
+.sw-operations{box-sizing:border-box;width:min(94vw,740px);max-height:94dvh;overflow:auto;background:linear-gradient(130deg,#162f41,#091622 76%);border:1px solid #486478;border-top:3px solid #ffae54;border-radius:14px;color:#edf6fa;padding:clamp(12px,2vw,26px);font:16px/1.4 "Segoe UI",sans-serif;box-shadow:0 22px 100px #0009}
+.sw-operations::backdrop{background:#020914c9;backdrop-filter:blur(5px)}
+.sw-operations header,.op-task{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sw-operations h2{margin:0;font-size:clamp(21px,3vw,28px)}
+.sw-operations p{color:#b3cbda;font-size:14px;margin:6px 0 18px}
+.sw-operations button{cursor:pointer;background:#102535;color:inherit;border:1px solid #3a596d;border-radius:10px;font:inherit}
+.sw-operations .op-close{width:40px;height:40px;font-size:24px}
+.op-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.sw-operations .op-grid button{display:flex;flex-direction:column;align-items:stretch;padding:0 16px 16px;text-align:left;gap:8px;overflow:hidden}
+.op-scene{position:relative;display:block;height:158px;margin:0 -16px;background-size:cover;background-position:center;isolation:isolate}
+.op-scene:before{content:"";position:absolute;inset:0;background:linear-gradient(#0a1a2966,#0b152372 55%,#102535);z-index:-1}
+.op-scene img{position:absolute;inset:0;margin:auto;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 5px #0007)}
+.op-scene small{position:absolute;right:10px;top:10px;padding:3px 9px;background:#061421df;border-radius:5px}
+.op-grid strong{font-size:24px}
+.op-grid b{margin-top:auto;color:#82e3e2;font-size:15px}
+.op-grid .op-go{padding:9px;text-align:center;background:#ffb55b;color:#121f2c;font-weight:bold;border-radius:6px}
+.sw-operations button:is(:focus-visible,:hover){outline:2px solid #83efff;outline-offset:1px}
+.op-task{margin:16px 0 10px;padding:14px;background:#163743;border:1px solid #275869;border-radius:8px}
+.op-task b{color:#ffbd6a}
+.sw-operations .op-terms{margin-bottom:0}
+@media(max-width:590px){
+ .op-grid{gap:8px}
+ .op-scene{height:94px;margin:0 -10px}
+ .op-scene small{top:3px;right:3px;font-size:11px}
+ .sw-operations .op-grid button{font-size:13px;padding:0 10px 10px}
+ .op-grid strong{font-size:19px}
+ .op-grid b{font-size:12px}
+ .op-task{display:grid;font-size:14px;gap:2px}
+}

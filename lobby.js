@@ -1,0 +1,255 @@
+(() => {
+  'use strict';
+  const text=(ru,en)=>document.documentElement.lang==='en'?en:ru;
+  const maps={SandboxBattle:'Sandbox',FoundryBattle:()=>text('Литейная','Foundry'),QuarryBattle:()=>text('Карьер','Quarry'),HeliosBattle:()=>text('Гелиос','Helios'),LockBattle:()=>text('Шлюз','Lock'),PripyatBattle:()=>text('Припять','Pripyat'),ChernobylBattle:()=>text('Чернобыль','Chernobyl'),NeonBattle:()=>text('Неоновый мегаполис','Neon Metropolis'),PortBattle:()=>text('Порт','Port'),VolcanoBattle:()=>text('Вулкан','Volcano'),ForestBattle:()=>text('Лесной рубеж','Forest Line'),RuinsBattle:()=>text('Мёртвый город','Dead City'),PolarBattle:()=>text('Полярная база','Polar Base')};
+  const sectors={ChernobylBattle:14,PripyatBattle:13,LockBattle:12,HeliosBattle:11,NeonBattle:10,PortBattle:9,VolcanoBattle:8,ForestBattle:7,RuinsBattle:6,PolarBattle:5,SandboxBattle:3,FoundryBattle:1,QuarryBattle:2};
+  function roomArt(id){
+    const image=el('img',null,'sw-room-art');
+    image.alt='';image.width=102;image.height=62;
+    image.src=sectors[id]>=5?'media/'+id+'-terrain.png':'sector-'+(sectors[id]||3)+'.jpg';
+    return image;
+  }
+  const mapName=id=>typeof maps[id]==='function'?maps[id]():maps[id]||id;
+  const errors={login_required:['Войдите в аккаунт.','Sign in first.'],already_in_battle:['Сначала вернитесь из боя в ангар.','Return to the garage first.'],room_unavailable:['Комната заполнена или бой заканчивается. Обновите список.','The room is full or the battle is ending. Refresh the list.'],friend_required:['Приглашать можно только взаимных друзей.','Only mutual friends can be invited.'],friend_busy:['Друг уже в бою или выбрал другую комнату.','Your friend is in a battle or has selected another room.'],invitation_expired:['Приглашение истекло. Попросите друга отправить новое.','The invitation expired. Ask your friend to send another one.'],unknown_map:['Карта недоступна.','Map unavailable.'],server_busy:['Сервер занят. Повторите позже.','The server is busy. Try again later.'],server_unavailable:['Игровой сервер недоступен.','Game server unavailable.']};
+  const css=document.createElement('link');css.rel='stylesheet';css.href='lobby.css';document.head.append(css);
+  const tab=document.createElement('button');tab.className='sw-lobby-launcher';tab.hidden=true;
+  const dialog=document.createElement('dialog');dialog.className='sw-lobby';dialog.setAttribute('aria-labelledby','sw-lobby-title');
+  const el=(tag,value,cls)=>{const e=document.createElement(tag);if(value)e.textContent=value;if(cls)e.className=cls;return e;};
+  const title=el('h2',text('Бой с ботами','Online battle'));title.id='sw-lobby-title';
+  const close=el('button',text('Закрыть','Close'));close.type='button';close.onclick=()=>dialog.close();
+  const header=el('header');header.append(title,close);
+  const guide=el('details',null,'sw-guide');
+  const keys=el('summary');guide.append(keys);
+  function controlsGuide(){
+    keys.textContent=text('Управление в бою','Battle controls');
+    guide.replaceChildren(keys);
+    const k=window.wardenPilot.keyNames();
+    for(const [key,ru,en] of [
+      [k.slice(0,4).join(' ')+' / ↑ ← ↓ →','Движение и поворот','Drive and turn'],
+      [text('Мышь','Mouse'),'Прицел','Aim'],
+      [text('ЛКМ / ','LMB / ')+k[4],'Огонь','Fire'],
+      [k.slice(5,9).join(' '),'Модули','Modules'],
+      ['Shift / LT','Точный ход и поворот · удерживайте','Precision driving and steering · hold'],
+      ['F2','Фокус · скрыть второстепенные подписи','Focus · hide secondary labels'],
+      ['+ / − / Home','Масштаб и сброс камеры','Zoom and reset camera'],
+      [k[9]+' / Esc','Меню, сетевой бой продолжается','Menu, online battle continues']
+    ]){
+      const line=el('div');line.append(el('kbd',key),el('span',text(ru,en)));guide.append(line);
+    }
+    const open=el('button',text('Пульт пилота · управление, графика, профиль','Pilot console · controls, graphics, profile'),'pilot-open');
+    open.onclick=window.wardenPilot.open;guide.append(open);
+  }
+  window.addEventListener('pilot-settings',controlsGuide);
+  controlsGuide();
+  const intro=el('p',text('Вы и 19 ботов. Выберите арену, затем нажмите «Войти в бой».','You and 19 bots. Choose an arena and enter the battle.'));
+  const select=el('select');select.setAttribute('aria-label',text('Карта','Map'));
+  for(const id of Object.keys(maps)){const option=el('option',mapName(id));option.value=id;select.append(option);}
+  const preview=el('details',null,'sw-guide');
+  function mapView(){
+    const points=latest?.sites?.[select.value]||[];
+    preview.replaceChildren(el('summary',text('Точки захвата · ','Capture points · ')+mapName(select.value)));
+    if(!points.length)return;
+    const id=select.value;
+    const tactics={
+      SandboxBattle:[text('Разные высоты','Split levels'),text('Западный фланг выше восточного. Перед выстрелом с A проверь склон к C.','The west flank rises above the east. Check the slope from A toward C before firing.')],
+      FoundryBattle:[text('Северная дуга','Northern arc'),text('Обе крайние точки на севере. Держи B на возвышении, пока союзник обходит фланг.','Both outer points are north. Hold the elevated B while an ally flanks.')],
+      PolarBattle:[text('Ледовая полоса','Ice strip'),text('Прячься за ангарами и прикрывай ледовую полосу.','Use the hangars to cover the ice strip.')],
+      RuinsBattle:[text('Разбитые кварталы','Broken blocks'),text('Уходи из-под огня с проспекта во дворы.','Leave the avenue for cover in the courtyards.')],
+      ForestBattle:[text('Три моста','Three bridges'),text('Пока союзники держат центральный мост, пересекай реку с севера.','Cross the river in the north while your allies hold the middle bridge.')],
+      VolcanoBattle:[text('Лавовый разлом','Lava rift'),text('Обходи центральный мост по южной переправе.','Flank the central bridge via the southern crossing.')],
+      PortBattle:[text('Грузовые ряды','Cargo lanes'),text('Меняй позицию между контейнерами после каждого выстрела.','Switch lanes between containers after each shot.')],
+      HeliosBattle:[text('Солнечная станция','Solar station'),text('Используй ряды панелей для обхода. Зелёный ящик в центре даёт дрон щита на 12 с.','Flank behind solar panels. The green crate in the centre grants a shield drone for 12 s.')],
+      LockBattle:[text('Пять переправ','Five crossings'),text('Обходи центр по крайним мостам. На среднем мосту ищи зелёный ящик с дроном щита.','Flank across the outer bridges. Look for the green shield drone crate on the middle bridge.')],
+      PripyatBattle:[text('Заброшенный парк','Abandoned park'),text('Ориентируйся по колесу на севере. Обойди жилые блоки через дворы.','The Ferris wheel marks north. Flank through the courtyards.')],
+      ChernobylBattle:[text('Канал охлаждения','Cooling canal'),text('Три моста через канал. Прикрывай средний с берега или прорывайся по краю.','Cover the middle bridge from the bank or take either outer crossing.')],
+      NeonBattle:[text('Ночной проспект','Night avenue'),text('Следи за перекрёстками и атакуй с боковых улиц.','Watch the junctions and attack from the side streets.')],
+      QuarryBattle:[text('Диагональ','Diagonal'),text('От A к C двигайся через центр. Если B занята, прикрой подход с юга.','Cross the centre from A to C. If B is occupied, cover the southern approach.')]
+    };
+    const card=el('section',null,'terrain-card'),field=el('figure',null,'pilot-map');
+    const image=el('img');image.alt=text('Рельеф центра карты','Central terrain')+' · '+mapName(id);
+    image.src='media/'+id+'-terrain.png';image.onerror=()=>image.hidden=true;
+    field.append(image,el('span','N ↑','bearing'),el('span','20 '+text('м','m'),'ruler'));
+    const info=el('aside'),details=el('output'),tip=tactics[id];
+    info.append(el('small',text('КОНТРОЛЬ   /   ','CONTROL   /   ')+mapName(id)),el('strong',tip[0]),el('p',tip[1]),details);
+    card.append(field,info);preview.append(card);
+    const markers=points.map((p,i)=>{
+      const marker=el('button');marker.type='button';marker.append(el('b','ABC'[i]));
+      marker.style.left=Math.min(93,Math.max(7,50+100*p.x/120))+'%';
+      marker.style.top=Math.min(90,Math.max(10,50-100*p.z/72))+'%';
+      marker.setAttribute('aria-label',text('Точка ','Point ')+'ABC'[i]);
+      marker.onclick=()=>{
+        markers.forEach(m=>m.setAttribute('aria-pressed',String(m===marker)));
+        const dist=q=>Math.round(Math.hypot(q.x-p.x,q.z-p.z));
+        const unit=text(' м',' m');
+        details.replaceChildren(el('strong','ABC'[i]+'   /   '+text('Высота ','Height ')+Math.round(p.y)+unit),
+          el('span',points.map((q,j)=>i===j?'':'→ '+'ABC'[j]+'  '+dist(q)+unit).filter(Boolean).join('     ')));
+      };
+      field.append(marker);return marker;
+    });
+    markers[1]?.click();
+    preview.append(el('p',text('Сетка 10 м. Светлее — выше. Выбери точку, чтобы узнать расстояния по прямой.','10 m grid. Lighter areas are higher. Select a point for straight-line distances.'),'terrain-key'));
+    preview.append(el('p',text('Захват в одиночку занимает 8 с, вдвоём — 4 с. Через 6 с без танков незавершённый захват нейтральной точки угасает.','Capture in 8 s solo or 4 s as a pair. Partial neutral captures fade after 6 s without tanks.'),'terrain-rule'));
+  }
+  select.onchange=mapView;
+  const quick=el('button',text('Быстрый бой','Quick match'));quick.type='button';quick.onclick=()=>call({action:'quick',map:select.value});
+  const refresh=el('button',text('Обновить','Refresh'));refresh.type='button';refresh.onclick=()=>call({action:'list'});
+  const fieldNames={NeonBattle:text('Квартал 07','Block 07'),QuarryBattle:text('Бархан','Dune'),HeliosBattle:text('Луна · Селена','Moon · Selene')};
+  const cupBox=el('section',null,'flag-cup');
+  const cupStyle=el('style');
+  cupStyle.textContent=`
+  .sw-lobby .flag-cup{margin:14px 0;padding:16px;background:linear-gradient(125deg,#1d3335,#142426);border:1px solid #375555;border-radius:10px}
+  .sw-lobby .flag-cup h3{display:flex;align-items:center;gap:10px;margin:0;color:#fff;letter-spacing:.02em;font-size:18px}
+  .flag-cup h3:before{content:'';width:17px;height:18px;background:#f7ac56;clip-path:polygon(0 0,100% 0,74% 30%,100% 60%,12% 60%,12% 100%,0 100%)}
+  .sw-lobby .flag-cup p{font-size:13px;color:#c4d9d6;margin:7px 0 12px}
+  .flag-cup .flag-grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+  .sw-lobby .flag-grid button{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:4px;padding:13px 11px;min-height:92px;line-height:1.1;overflow:hidden;background:#0b1a1d;border:1px solid #527271;color:white;border-radius:6px;text-align:left}
+  .sw-lobby .flag-grid img{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;opacity:.46;mask-image:linear-gradient(#fff,#3333)}
+  .flag-grid strong,.flag-grid small{position:relative;text-shadow:0 2px 4px #000}.flag-grid small{font-size:11px;color:#ffcb86}
+  .sw-lobby .flag-grid button:is(:hover,:focus-visible){border-color:#ffbf70;background:#253e42}
+  .flag-cup details{margin-top:12px;color:#abd8cf;font-size:13px}.flag-cup summary{cursor:pointer}.flag-cup li{padding:3px}
+  `;
+  document.head.append(cupStyle);
+  const routes=el('div',null,'flag-grid');
+  for(const id of Object.keys(fieldNames)){
+    const btn=el('button');btn.type='button';btn.dataset.cup=id;
+    btn.append(roomArt(id),el('strong',fieldNames[id]),el('small',text('Выбрать арену  →','Select arena  →')));
+    btn.onclick=()=>call({action:'cup',map:id});routes.append(btn);
+  }
+  const board=el('details'),ranks=el('div');
+  board.append(el('summary',text('Кубок недели и рейтинг сезона','Weekly cup and season rank')),ranks);
+  cupBox.append(el('h3',text('Захват флага  ·  10 на 10','Capture the flag  ·  10 vs 10')),
+    el('p',text('Доставьте 3 флага, пока свой на базе. Боты уступают места игрокам. Золотой груз даёт дрона на 14 секунд.',
+     'Return 3 flags while yours is home. Players replace bots. Gold drops grant a drone for 14 seconds.')),routes,board);
+  function updateBoard(b){
+    if(!b)return;
+    ranks.replaceChildren(el('p',text('Для зачёта нужны игроки в обеих командах с активностью от 60 секунд. В кубке учитывается лучший результат на каждой арене.',
+      'A human on each team must be active for 60 seconds. Your best score per arena counts for the cup.')));
+    for(const [title,entries] of [[text('Кубок с ','Cup from ')+b.round,b.cup],[text('Сезон ','Season ')+b.month,b.rank]]){
+      ranks.append(el('strong',title));
+      const list=el('ol');
+      for(const row of entries)list.append(el('li',row.name+'  ·  '+row.value+(row.maps?'  ·  '+row.maps+'/3':'')));
+      ranks.append(entries.length?list:el('p',text('Пока нет результатов','No results yet')));
+    }
+  }
+  const controls=el('div',null,'sw-lobby-controls');controls.append(select,quick,refresh);
+  const status=el('p',null,'sw-lobby-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+  const server=el('div',null,'sw-server-info');
+  const content=el('div');dialog.append(header,intro,cupBox,guide,status,content);document.body.append(tab,dialog);
+  let busy=false,latest=null,refreshTimer,launchTimer,lastFocus,ticker,deadline=0,sequence=0,polling=false;
+  let latency=null,expired=false,previousScroll=0;
+  function serverInfo(){
+    const ms=latency===null?'—':latency+text(' мс',' ms');
+    server.textContent=location.host+' · '+text('В открытых боях ','In public battles ')+(latest?.online??'—')+
+      ' · '+text('Отклик ','Response ')+ms;
+  }
+  function tick(){
+    const timer=content.querySelector('.sw-countdown');
+    if(!timer)return;
+    const seconds=Math.max(0,Math.ceil((deadline-performance.now())/1000));
+    timer.textContent=seconds?text('Место за вами ещё ','Seat held for ')+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):text('Бронь истекла','Hold expired');
+    timer.classList.toggle('urgent',seconds<=15);
+    const enter=content.querySelector('.sw-enter');
+    enter.dataset.unavailable=String(!seconds);
+    enter.disabled=busy||!seconds;
+    if(!seconds&&!expired&&!busy){
+      expired=true;quick.hidden=false;select.disabled=false;
+      status.textContent=text('Бронь истекла. Выберите комнату.','Hold expired. Choose a room.');
+      call({action:'list'},{silent:true});
+    }
+  }
+  function ready(){return document.body.classList.contains('in-game')&&document.body.dataset.tankiScene==='Garage'&&!!window.tankiGarageTarget;}
+  function visibility(){tab.hidden=!ready();tab.textContent=text('КОМНАТЫ','ROOMS');if(!ready()&&dialog.open)dialog.close();}
+  function button(parent,label,action,disabled=false){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=action;parent.append(b);return b;}
+  function setBusy(value){busy=value;for(const b of routes.children)b.disabled=value;quick.disabled=refresh.disabled=value;select.disabled=value||quick.hidden;content.querySelectorAll('button').forEach(b=>{b.disabled=value||b.dataset.unavailable==='true';});}
+  async function call(body,{silent=false}={}){
+    if(busy||!ready()||(silent&&polling))return;
+    const request=++sequence,start=performance.now();
+    if(!silent&&['quick','cup','join','accept'].includes(body.action))previousScroll=dialog.scrollTop;
+    if(silent)polling=true;else setBusy(true);
+    if(!silent)status.textContent=text('Подключение…','Connecting…');
+    try{
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);let response,data;
+      try{response=await fetch('/player/lobby',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal});data=await response.json();}finally{clearTimeout(timer);}
+      if(request!==sequence||!dialog.open)return;
+      if(!response.ok)throw Error(errors[data.error]?text(...errors[data.error]):text('Не удалось обновить комнаты. Повторите попытку.','Could not update rooms. Please try again.'));
+      latency=Math.max(1,Math.round(performance.now()-start));
+      const {serverTime,joined,...view}=data;
+      const order=new Map((latest?.rooms||[]).map((r,i)=>[r.name,i]));
+      view.rooms.sort((a,b)=>(order.get(a.name)??Infinity)-(order.get(b.name)??Infinity));
+      deadline=view.reservation?performance.now()+view.reservation.expires-(serverTime??Date.now()):0;
+      if(latest?.reservation&&!view.reservation&&silent)status.textContent=text('Бронь завершена. Выберите комнату.','Hold ended. Choose a room.');
+      if(view.reservation)select.value=view.reservation.map;
+      const first=!latest;latest=view;serverInfo();expired=false;if(first||!silent)mapView();
+      if(!silent||JSON.stringify(view)!==content.dataset.snapshot){
+        const focused=content.contains(document.activeElement)?document.activeElement.dataset.focus:null;
+        const top=dialog.scrollTop;
+        render(view);
+        dialog.scrollTop=body.action==='leave'?previousScroll:top;
+        if(view.reservation&&!silent&&body.action!=='invite'){
+          guide.open=preview.open=false;
+          content.querySelector('.sw-lobby-selected').scrollIntoView({block:'nearest'});
+        }
+        if(focused){
+          const replacement=[...content.querySelectorAll('button')].find(b=>b.dataset.focus===focused&&!b.disabled);
+          (replacement||select).focus({preventScroll:true});
+        }
+      }
+      tick();
+      if(!silent)status.textContent=body.action==='invite'?text('Приглашение отправлено. Друг увидит его в разделе «Комнаты».','Invitation sent. Your friend can find it under Rooms.'):body.action==='cup'||body.action==='quick'||body.action==='join'||body.action==='accept'?text('Комната выбрана. Можно пригласить друга или войти в бой.','Room selected. Invite a friend or enter the battle.'):'';
+    }catch(e){if(request!==sequence||!dialog.open)return;latency=null;serverInfo();status.textContent=e.name==='AbortError'?text('Сервер не ответил. Повторите попытку.','The server did not respond. Try again.'):e.message;}finally{if(silent)polling=false;else setBusy(false);}
+  }
+  function render(data){
+    quick.hidden=!!data.reservation;cupBox.hidden=quick.hidden;updateBoard(data.leaderboard);
+    select.disabled=busy||quick.hidden;intro.hidden=quick.hidden;
+    serverInfo();
+    content.replaceChildren();content.dataset.snapshot=JSON.stringify(data);
+    const selected=el('section',null,'sw-lobby-selected');content.append(selected);
+    if(data.reservation){
+      const r=data.reservation;selected.append(roomArt(r.map),el('h3',text('Ваша комната','Your room')),el('p',(r.room.startsWith('cup-')?fieldNames[r.map]+' · 10 × 10':mapName(r.map)+' · '+text('Каждый за себя','Deathmatch'))+' · '+r.room));
+      const expiry=el('span',null,'sw-countdown');expiry.setAttribute('role','timer');selected.prepend(expiry);
+      const enter=button(selected,text('Войти в бой','Enter battle'),()=>launch(r));enter.className='sw-enter';
+      button(selected,text('Отменить выбор','Cancel selection'),()=>call({action:'leave'}));
+    }
+    selected.dataset.key='seat';
+    for(const row of content.querySelectorAll('[data-key]')){
+      row.querySelectorAll('button').forEach((b,index)=>b.dataset.focus=row.dataset.key+'-'+index);
+    }
+  }
+  // Keep the HTML room list responsive on machines using software WebGL.
+  // Only suspend a garage that we can also resume, never a live battle.
+  let pausedGarage=null;
+  function pauseGarage(){
+    const engine=window.unityInstance?.Module;
+    if(pausedGarage||!dialog.open||!ready()||typeof engine?.pauseMainLoop!=='function'||typeof engine.resumeMainLoop!=='function')return;
+    engine.pauseMainLoop();
+    pausedGarage=engine;
+  }
+  function resumeGarage(){
+    const engine=pausedGarage;
+    pausedGarage=null;
+    if(engine)engine.resumeMainLoop();
+  }
+  function launch(r){
+    if(busy||!ready())return;
+    if(performance.now()>=deadline){status.textContent=text('Место больше не удерживается. Выберите комнату снова.','The reservation expired. Select the room again.');call({action:'list'},{silent:true});return;}
+    if(!window.unityInstance?.SendMessage){status.textContent=text('Дождитесь загрузки ангара.','Wait for the garage to load.');return;}
+    resumeGarage();
+    sequence++;setBusy(true);status.textContent=text('Переход в бой…','Entering battle…');
+    launchTimer=setTimeout(()=>window.tankiLobbyResult(false,text('Ангар не ответил. Повторите попытку.','The garage did not respond. Try again.')),10000);
+    try{window.unityInstance.SendMessage(window.tankiGarageTarget,'OnLobbyJoin',JSON.stringify(r));}catch{window.tankiLobbyResult(false,text('Не удалось открыть бой.','Could not open the battle.'));}
+  }
+  window.tankiLobbyResult=(success,message)=>{clearTimeout(launchTimer);setBusy(false);if(success){dialog.close();document.getElementById('unity-canvas')?.focus();}else status.textContent=message;};
+  function open(){if(!ready())return;lastFocus=document.activeElement;if(!dialog.open)dialog.showModal();pauseGarage();clearInterval(ticker);ticker=setInterval(tick,500);call({action:'list'});clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(dialog.open&&!document.hidden)call({action:'list'},{silent:true});},5000);}
+  window.openTankiLobby=open;tab.onclick=open;
+  dialog.addEventListener('close',()=>{resumeGarage();clearInterval(refreshTimer);clearInterval(ticker);sequence++;clearTimeout(launchTimer);setBusy(false);if(lastFocus?.isConnected)lastFocus.focus();});
+  window.addEventListener('tanki-garage-ready',visibility);window.addEventListener('tanki-scene',visibility);
+  new MutationObserver(visibility).observe(document.body,{attributes:true,attributeFilter:['class','data-tanki-scene']});
+  new MutationObserver(()=>{
+    title.textContent=text('Бой с ботами','Online battle');close.textContent=text('Закрыть','Close');
+    intro.textContent=text('Вы и 19 ботов. Выберите арену, затем нажмите «Войти в бой».','You and 19 bots. Choose an arena and enter the battle.');
+    select.setAttribute('aria-label',text('Карта','Map'));for(const option of select.options)option.textContent=mapName(option.value);
+    quick.textContent=text('Быстрый бой','Quick match');refresh.textContent=text('Обновить','Refresh');
+    controlsGuide();mapView();if(latest&&!busy){render(latest);tick();}visibility();
+  }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  visibility();
+})();
