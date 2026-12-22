@@ -93,7 +93,7 @@
   select.onchange=mapView;
   const quick=el('button',text('Быстрый бой','Quick match'));quick.type='button';quick.onclick=()=>call({action:'quick',map:select.value});
   const refresh=el('button',text('Обновить','Refresh'));refresh.type='button';refresh.onclick=()=>call({action:'list'});
-  const fieldNames={NeonBattle:text('Квартал 07','Block 07'),QuarryBattle:text('Бархан','Dune'),HeliosBattle:text('Луна · Селена','Moon · Selene')};
+  const fieldNames={NeonBattle:text('Квартал 07','Block 07'),QuarryBattle:text('Бархан','Dune'),HeliosBattle:text('Луна · Селена','Moon · Selene'),ChernobylBattle:text('Энергокольцо','Power Ring'),PripyatBattle:text('Пятый квартал','Fifth District'),PolarBattle:text('Ледовый разлом','Ice Rift')};
   const cupBox=el('section',null,'flag-cup');
   const cupStyle=el('style');
   cupStyle.textContent=`
@@ -118,8 +118,8 @@
   const board=el('details'),ranks=el('div');
   board.append(el('summary',text('Кубок недели и рейтинг сезона','Weekly cup and season rank')),ranks);
   cupBox.append(el('h3',text('Захват флага  ·  10 на 10','Capture the flag  ·  10 vs 10')),
-    el('p',text('Доставьте 3 флага, пока свой на базе. Боты уступают места игрокам. Золотой груз даёт дрона на 14 секунд.',
-     'Return 3 flags while yours is home. Players replace bots. Gold drops grant a drone for 14 seconds.')),routes,board);
+    el('p',text('Доставьте 3 флага, пока свой на базе. Боты уступают места игрокам. Золотой груз даёт дрона на 14 секунд. За помощь в доставке флага — 7 XP.',
+     'Return 3 flags while yours is home. Players replace bots. Gold drops grant a drone for 14 seconds. Flag delivery assists earn 7 XP.')),routes,board);
   function updateBoard(b){
     if(!b)return;
     ranks.replaceChildren(el('p',text('Для зачёта нужны игроки в обеих командах с активностью от 60 секунд. В кубке учитывается лучший результат на каждой арене.',

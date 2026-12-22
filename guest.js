@@ -1,4 +1,4 @@
-const guestPilot={"rank": {"level": 1, "ru": "\u041a\u0443\u0440\u0441\u0430\u043d\u0442", "en": "Cadet", "xp": 0, "start": 0, "next": 100}, "assists": 0, "captures": 0, "trainingCompleted": true, "id": "guest-v18", "career": {"battles": 0, "wins": 0, "kills": 0, "deaths": 0}, "avatar": 1, "beta": false, "league": 0, "rating": 0, "name": "\u0413\u043e\u0441\u0442\u044c", "role": "player", "bannedUntil": 0, "mutedUntil": 0, "balance": 0, "tankcoins": 0, "premiumUntil": 0, "cosmetics": [], "containers": {"paint": 0}, "availablePaints": [], "paintOdds": [], "revision": 0, "inventory": ["Wasp", "Smoky", "Titan"], "upgrades": [], "loadout": {"hull": "Titan", "gun": "Smoky", "paint": ""}, "modules": {"levels": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "blueprints": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "slots": [0, 7, 3, 5, 15, 16]}, "lastSeen": "2026-12-22T04:43:04.776Z", "online": true};
+const guestPilot={"rank": {"level": 1, "ru": "\u041a\u0443\u0440\u0441\u0430\u043d\u0442", "en": "Cadet", "xp": 0, "start": 0, "next": 100}, "assists": 0, "captures": 0, "trainingCompleted": true, "id": "guest-v19", "career": {"battles": 0, "wins": 0, "kills": 0, "deaths": 0}, "avatar": 1, "beta": false, "league": 0, "rating": 0, "name": "\u0413\u043e\u0441\u0442\u044c", "role": "player", "bannedUntil": 0, "mutedUntil": 0, "balance": 0, "tankcoins": 0, "premiumUntil": 0, "cosmetics": [], "containers": {"paint": 0}, "availablePaints": [], "paintOdds": [], "revision": 0, "inventory": ["Wasp", "Smoky", "Titan"], "upgrades": [], "loadout": {"hull": "Titan", "gun": "Smoky", "paint": ""}, "modules": {"levels": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "blueprints": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "slots": [0, 7, 3, 5, 15, 16]}, "lastSeen": "2026-12-22T04:43:04.776Z", "online": true};
 (()=>{const factories={"./arena.cjs":function(module,require){
 'use strict';
 const cup=require('./cup.cjs');
@@ -227,6 +227,9 @@ const {geometry}=require('./geometry.cjs');
 const {createSimulation,wrap}=require('./simulation.cjs');
 const {award}=require('./progression.cjs');
 const sectors={
+ ChernobylBattle:{title:'Энергокольцо',base:[24,0],cover:[[16,8,2,6],[8,28,5,2],[28,4,6,2],[16,16,2,5]]},
+ PripyatBattle:{title:'Пятый квартал',base:[0,12],cover:[[6,9,2,5],[20,0,2,6],[12,28,6,2],[28,5,6,2]]},
+ PolarBattle:{title:'Ледовый разлом',base:[4,12],cover:[[8,4,2,7],[4,16,6,2],[14,16,2,6],[24,1,7,2]]},
  NeonBattle:{title:'Квартал 07',cover:[[12,0,2,9],[0,18,8,2],[27,29,6,2]]},
  QuarryBattle:{title:'Бархан',cover:[[24,6,2,8],[12,28,7,2],[6,39,2,5]]},
  HeliosBattle:{title:'Луна · Селена',cover:[[22,0,2,7],[6,18,5,2],[12,28,2,6]]}
@@ -265,7 +268,7 @@ function arena(name,data,rules){
   }
   return pos(p);
  };
- const [bx,bz]=name==='NeonBattle'?[-9,12]:name==='QuarryBattle'?[0,18]:[18,3];
+ const [bx,bz]=sectors[name].base||(name==='NeonBattle'?[-9,12]:name==='QuarryBattle'?[0,18]:[18,3]);
  const bases=[-1,1].map(sign=>({x:sign*bx,z:sign*bz,y:map.floor(sign*bx,sign*bz,0)??0}));
  // Derive mirrored, traversable starts on both sides of the large quarry.
  if(name==='QuarryBattle'){
@@ -277,7 +280,9 @@ function arena(name,data,rules){
   }
   if(spawns.length>=24)data={...data,spawns};
  }
- return {data,map,walls,bases,sim:createSimulation(data,map,rules),path:routes(map,walls)};
+ const path=routes(map,walls);
+ const drops=path.neutral(bases);
+ return {data,map,walls,bases,sim:createSimulation(data,map,rules),path,drops};
 }
 // Build one waypoint graph per sector. Reverse breadth-first fields are shared across bots.
 function routes(map,walls){
@@ -302,7 +307,7 @@ function routes(map,walls){
   for(const n of nodes){const d=(p.x-n.x)**2+(p.z-n.z)**2+(p.y-n.y)**2;if(n.edges.length&&d<min){min=d;at=n;}}
   return at;
  }
- return (a,b)=>{
+ const navigate=(a,b)=>{
   const src=closest(a),dest=closest(b);if(!src||!dest)return null;
   let next=cache.get(dest.i);
   if(!next){
@@ -316,6 +321,37 @@ function routes(map,walls){
   for(let j=0;j<2&&goal!==dest&&reaches(a,next[goal.i]);j++)goal=next[goal.i];
   return goal;
  };
+ // Compute shortest traversable distances once per map, never in the tick loop.
+ navigate.neutral=bases=>{
+  const fields=bases.map(base=>{
+   const costs=nodes.map(()=>Infinity),start=closest(base);
+   if(!start)return costs;
+   costs[start.i]=dist(base,start);
+   const queue=[start];
+   for(let i=0;i<queue.length;i++){
+    const at=queue[i];
+    for(const n of at.edges){
+     const cost=costs[at.i]+dist(at,n);
+     if(cost+.001<costs[n.i]){costs[n.i]=cost;queue.push(n);}
+    }
+   }
+   return costs;
+  });
+  const candidates=[];
+  for(const n of nodes){
+   const a=fields[0][n.i],b=fields[1][n.i];
+   if(!Number.isFinite(a+b)||Math.min(a,b)<12||Math.max(a,b)>52||Math.abs(a-b)>4)continue;
+   if(!bases.every(base=>dist(base,n)>10))continue;
+   candidates.push({p:pos(n),costs:[a,b],score:Math.abs(a-b)*5+Math.abs(a+b-48)});
+  }
+  const picks=[];
+  for(const q of candidates.sort((a,b)=>a.score-b.score)){
+   if(picks.every(other=>dist(q.p,other.p)>=10))picks.push(q);
+   if(picks.length===4)break;
+  }
+  return picks;
+ };
+ return navigate;
 }
 function setup(r,ctx){
  r.flags=ctx.bases.map(home=>({home,pos:home,bearer:'',reset:0}));
@@ -345,6 +381,11 @@ function join(r,p,ctx){
  p.protectedUntil=r.elapsed+2;
  return true;
 }
+function remember(bot,seen,now){
+  if(seen)bot.contact={point:pos(seen),expires:now+2};
+  if(bot.contact?.expires<=now)bot.contact=null;
+  return bot.contact?.point;
+}
 function steer(r,ctx,now){
  const players=[...r.players.values()];
  for(const bot of players){
@@ -356,13 +397,14 @@ function steer(r,ctx,now){
   const enemies=players.filter(t=>t.team!==bot.team&&t.hp>0&&!(t.moduleEnds?.[1]>r.elapsed))
     .sort((a,b)=>dist(bot,a)-dist(bot,b));
   const seen=enemies.slice(0,4).find(t=>ctx.sim.visiblePoint(bot,{...t,y:t.y+1.2}));
+  const lastSeen=remember(bot,seen,r.elapsed);
   const carrying=foe.bearer===bot.id;
   const defend=bot.botIndex%7===0;
   const rescue=!!(own.bearer||own.reset)&&bot.botIndex%3===0||defend&&!!own.bearer;
   const screen=!!foe.bearer&&!carrying;
   const flank=ctx.data.spawns[(bot.botIndex*7)%ctx.data.spawns.length];
   let goal=carrying?own.home:rescue?own.pos:defend?own.home:screen?
-    (seen||flank):foe.pos;
+    (seen||lastSeen||flank):foe.pos;
   if(!carrying&&!rescue&&r.gold&&dist(bot,r.gold.p)<15)goal=r.gold.p;
   if(!carrying&&!rescue&&seen&&bot.hp<bot.maxHP*.36&&bot.botIndex%2){
    const safe=ctx.data.spawns.filter(s=>dist(bot,s)<30&&!ctx.sim.visiblePoint(seen,{...s,y:s.y+1}));
@@ -388,12 +430,14 @@ function steer(r,ctx,now){
    bot.sample={...pos(bot),time:r.elapsed};
   }
   if(bot.back>r.elapsed){bot.drive=-1;bot.turn=bot.botIndex%2?1:-1;}
-  bot.desiredAim=seen?Math.atan2(seen.x-bot.x,seen.z-bot.z):desired;
+  bot.desiredAim=lastSeen?Math.atan2(lastSeen.x-bot.x,lastSeen.z-bot.z):desired;
   bot.pitch=seen?Math.atan2(seen.y+1.2-ctx.sim.muzzleHeight(bot),Math.max(1,dist(seen,bot)-3)):0;
   bot.fire=!!seen&&dist(bot,seen)<85&&Math.abs(wrap(bot.aim-bot.desiredAim))<.18;
  }
 }
-function reset(f){f.pos=f.home;f.bearer='';f.reset=0;}
+// Record only new forward progress, once per teammate per successful relay.
+const relays=new WeakMap();
+function reset(f){relays.delete(f);f.pos=f.home;f.bearer='';f.reset=0;}
 function advance(r,ctx,dt){
  if(!r.started||r.finished)return;
  const live=[...r.players.values()].filter(t=>t.hp>0&&!t.disconnectedUntil&&!t.jump);
@@ -402,7 +446,15 @@ function advance(r,ctx,dt){
  for(const [i,f] of r.flags.entries()){
   if(f.bearer){
    const p=r.players.get(f.bearer);
-   if(!live.includes(p)){f.bearer='';f.reset=8;continue;}
+   if(!live.includes(p)){
+    const relay=relays.get(f);
+    if(relay){
+     const remaining=dist(f.pos,relay.target);
+     if(relay.best-remaining>=5)relay.contributors.add(f.bearer);
+     relay.best=Math.min(relay.best,remaining);
+    }
+    f.bearer='';f.reset=8;continue;
+   }
    f.pos=pos(p);p.onObjective=true;p.carrier=true;
    if(p.moduleEnds)p.moduleEnds[1]=0;
   }else{
@@ -411,7 +463,11 @@ function advance(r,ctx,dt){
     if(f.reset<=0||live.some(t=>t.team===i&&near(t,f.pos))){reset(f);continue;}
    }
    const thief=live.find(t=>t.team!==i&&near(t,f.pos));
-   if(thief){f.bearer=thief.id;f.reset=0;f.pos=pos(thief);thief.onObjective=true;
+   if(thief){
+    const target=r.flags[thief.team].home;
+    if(!relays.has(f))relays.set(f,{target,best:dist(f.pos,target),contributors:new Set()});
+    thief.carrier=true;
+    f.bearer=thief.id;f.reset=0;f.pos=pos(thief);thief.onObjective=true;
     // A fresh theft gives the carrier a short escape window. Throttle repeated pickups by the same player.
     if(thief.relayAt==null||r.elapsed-thief.relayAt>24){
      thief.relayAt=r.elapsed;thief.protectedUntil=Math.max(thief.protectedUntil||0,r.elapsed+3);
@@ -424,13 +480,20 @@ function advance(r,ctx,dt){
   if(!home.bearer&&!home.reset&&near(p,home.home)){
    p.carrier=false;
    r.scores[p.team]++;p.captures=(p.captures||0)+1;
+   for(const id of relays.get(f)?.contributors||[]){
+    const helper=r.players.get(id);
+    if(helper&&helper!==p&&helper.team===p.team){
+     helper.assists=(helper.assists||0)+1;
+     award(r,helper,7,'assistXP');
+    }
+   }
    award(r,p,25,'pointXP');reset(f);
    if(r.scores[p.team]>=3){r.finished=true;r.early=true;r.projectiles.length=0;return;}
   }
  }
  if(r.elapsed>=r.nextDrop){
-  const p=ctx.data.spawns.filter(s=>r.flags.every(f=>dist(s,f.home)>22)).sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z));
-  if(p.length)r.gold={p:p[(r.dropNo*3)%p.length],high:20,kind:1+r.dropNo%3};
+  const spots=ctx.drops||[];
+  if(spots.length)r.gold={p:spots[r.dropNo%spots.length].p,high:20,kind:1+r.dropNo%3};
   r.nextDrop+=40;r.dropNo++;
  }
  if(r.gold){
@@ -465,7 +528,7 @@ function board(players){
  const cup=players.filter(p=>p.flagCup?.round===round).map(p=>({name:p.name,value:Object.values(p.flagCup.best).reduce((a,b)=>a+b,0),maps:Object.keys(p.flagCup.best).length})).sort((a,b)=>b.value-a.value).slice(0,5);
  return {month,round,rank,cup};
 }
-module.exports={sectors,arena,setup,fill,join,steer,advance,packet,record,board,week};
+module.exports={remember,sectors,arena,setup,fill,join,steer,advance,packet,record,board,week};
 
 },
 "./geometry.cjs":function(module,require){
@@ -595,10 +658,15 @@ function createSimulation(data,map,rules){
    &&Math.hypot(o.x-s.x,o.z-s.z)<32&&visiblePoint(o,{...s,y:s.y+1})).length;
   if(room.front){
    const home=room.flags[p.team].home;
-   const score=s=>Math.hypot(s.x-home.x,s.z-home.z)+risk(s)*24;
+   const away=room.flags[1-p.team].home;
+   const score=s=>{
+    const own=Math.hypot(s.x-home.x,s.z-home.z);
+    const enemy=Math.hypot(s.x-away.x,s.z-away.z);
+    return own+risk(s)*24+(enemy<own?120:0)+(enemy<10?500:0);
+   };
    choices.sort((a,b)=>score(a)-score(b));
   }else choices.sort((a,b)=>risk(a)-risk(b)||dist(b)-dist(a));
-  p.jump=null;p.warp=(p.warp||0)+1;
+  p.contact=null;p.jump=null;p.warp=(p.warp||0)+1;
   p.moduleEnds=Array(17).fill(0);p.empUntil=p.slowUntil=0;
   p.lastEnemy=null;p.stuckSample=null;p.reverseUntil=0;const h=hulls.get(p.hull);
   p.contributions?.clear();
@@ -1102,7 +1170,7 @@ function tick(room,data,map,reward){
  room.drops=room.drops.filter(d=>room.elapsed<d.expires);
  const droneMap=room.map==='HeliosBattle'||room.map==='LockBattle';
  if(droneMap)droneTick(room,map);
- if(room.elapsed>=room.nextDrop&&room.drops.length<6){
+ if(!room.front&&room.elapsed>=room.nextDrop&&room.drops.length<6){
   room.nextDrop=room.elapsed+12;
   for(let attempt=0;attempt<30;attempt++){
    const n=Math.floor(data.nav.length/9),i=crypto.randomInt(n)*9;
