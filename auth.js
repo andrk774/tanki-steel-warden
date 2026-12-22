@@ -7,7 +7,7 @@
  const hangar=document.createElement('script');hangar.src='hangar.js';document.head.append(hangar);
  const skin=document.createElement('link');skin.rel='stylesheet';skin.href='hangar.css';document.head.append(skin);
  const style=document.createElement('link');style.rel='stylesheet';style.href='squad.css';document.head.append(style);
- const lobby=document.createElement('script');lobby.src='lobby.js';document.head.append(lobby);
+ const lobby=document.createElement('script');lobby.src='lobby.js?v=26';document.head.append(lobby);
  const css=document.createElement('link');css.rel='stylesheet';css.href='auth.css';document.head.append(css);
 document.body.classList.add('in-game');
 window.wardenProfile=guestPilot;

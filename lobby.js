@@ -43,7 +43,7 @@
   }
   window.addEventListener('pilot-settings',controlsGuide);
   controlsGuide();
-  const intro=el('p',text('Выберите операцию или арену захвата флага, затем нажмите «Войти в бой».','Select a mission or a CTF arena and enter the battle.'));
+  const intro=el('p',text('Выберите арену или операцию, затем нажмите «Войти в бой».','Select a mission or a CTF arena and enter the battle.'));
   const select=el('select');select.setAttribute('aria-label',text('Карта','Map'));
   for(const id of Object.keys(maps)){const option=el('option',mapName(id));option.value=id;select.append(option);}
   const preview=el('details',null,'sw-guide');
@@ -142,6 +142,44 @@
     b.onclick=()=>call({action:'iron',map:area.value,operation:k+1});
     missions.append(b);
   });
+  // Tactical previews are generated from the same shapes as the simulation.
+  const atlasLayouts=[[[0,0,16,14,0,1,-1,-1],[0,-24,16,14,0,1,-1,-1],[0,-24,26,14,5,1,7,-1],[0,24,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,24,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,18,3,3,2,4,0,3],[-9,-31,5,2,8,7,0,-1],[-9,-17,5,2,8,7,0,-1],[-17,-12,8,4,1,4,0,-1],[-37,15,4,14,1,6,0,-1],[-42,-18,10,3,1,3,0,-1],[-55,4,5,10,1,6,0,-1],[36,0,56,96,0,1,-1,-1],[18,24,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,18,3,3,2,4,0,4],[9,-31,5,2,8,7,0,-1],[9,-17,5,2,8,7,0,-1],[17,-12,8,4,1,4,0,-1],[37,15,4,14,1,6,0,-1],[42,-18,10,3,1,3,0,-1],[55,4,5,10,1,6,0,-1]],[[0,0,16,12,0,1,-1,-1],[0,-28,16,14,0,1,-1,-1],[0,-28,26,14,5,1,7,-1],[0,28,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,28,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,22,3,3,2,4,0,3],[-9,-35,5,2,8,7,0,-1],[-9,-21,5,2,8,7,0,-1],[-30,11,14,3,1,4,0,-1],[-39,-11,12,3,1,5,0,-1],[-50,18,4,15,1,9,0,-1],[-56,-22,4,9,1,8,0,-1],[-32,31,4,6,1,9,0,-1],[36,0,56,96,0,1,-1,-1],[18,28,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,22,3,3,2,4,0,4],[9,-35,5,2,8,7,0,-1],[9,-21,5,2,8,7,0,-1],[30,11,14,3,1,4,0,-1],[39,-11,12,3,1,5,0,-1],[50,18,4,15,1,9,0,-1],[56,-22,4,9,1,8,0,-1],[32,31,4,6,1,9,0,-1]],[[0,0,16,18,0,1,-1,-1],[0,-26,16,14,0,1,-1,-1],[0,-26,26,14,5,1,7,-1],[0,26,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,26,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,20,3,3,2,4,0,3],[-9,-33,5,2,8,7,0,-1],[-9,-19,5,2,8,7,0,-1],[-16,-10,6,6,1,9,0,-1],[-26,10,6,6,1,9,0,-1],[-34,17,4,17,1,7,0,-1],[-34,-17,4,17,1,7,0,-1],[-54,0,6,8,1,14,0,-1],[36,0,56,96,0,1,-1,-1],[18,26,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,20,3,3,2,4,0,4],[9,-33,5,2,8,7,0,-1],[9,-19,5,2,8,7,0,-1],[16,-10,6,6,1,9,0,-1],[26,10,6,6,1,9,0,-1],[34,17,4,17,1,7,0,-1],[34,-17,4,17,1,7,0,-1],[54,0,6,8,1,14,0,-1]],[[0,0,16,20,0,1,-1,-1],[0,-30,16,14,0,1,-1,-1],[0,-30,26,14,5,1,7,-1],[0,30,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,30,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,24,3,3,2,4,0,3],[-9,-37,5,2,8,7,0,-1],[-9,-23,5,2,8,7,0,-1],[-19,-16,5,6,1,4,0,-1],[-36,8,5,6,1,5,0,-1],[-54,-8,5,6,1,4,0,-1],[-42,29,10,4,1,6,0,-1],[36,0,56,96,0,1,-1,-1],[18,30,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,24,3,3,2,4,0,4],[9,-37,5,2,8,7,0,-1],[9,-23,5,2,8,7,0,-1],[19,-16,5,6,1,4,0,-1],[36,8,5,6,1,5,0,-1],[54,-8,5,6,1,4,0,-1],[42,29,10,4,1,6,0,-1]],[[0,0,16,12,0,1,-1,-1],[0,-22,16,14,0,1,-1,-1],[0,-22,26,14,5,1,7,-1],[0,22,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,22,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,16,3,3,2,4,0,3],[-9,-29,5,2,8,7,0,-1],[-9,-15,5,2,8,7,0,-1],[-26,10,5,6,1,15,0,-1],[-30,-11,6,7,1,19,0,-1],[-46,11,7,8,1,18,0,-1],[-53,-13,7,6,1,16,0,-1],[-55,31,6,8,1,11,0,-1],[36,0,56,96,0,1,-1,-1],[18,22,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,16,3,3,2,4,0,4],[9,-29,5,2,8,7,0,-1],[9,-15,5,2,8,7,0,-1],[26,10,5,6,1,15,0,-1],[30,-11,6,7,1,19,0,-1],[46,11,7,8,1,18,0,-1],[53,-13,7,6,1,16,0,-1],[55,31,6,8,1,11,0,-1]],[[0,0,16,16,0,1,-1,-1],[0,-24,16,14,0,1,-1,-1],[0,-24,26,14,5,1,7,-1],[0,24,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,24,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,18,3,3,2,4,0,3],[-9,-31,5,2,8,7,0,-1],[-9,-17,5,2,8,7,0,-1],[-21,-13,15,4,1,9,0,-1],[-38,12,4,12,1,13,0,-1],[-44,-21,4,14,1,9,0,-1],[-56,10,5,13,1,7,0,-1],[-32,32,9,5,1,4,0,-1],[36,0,56,96,0,1,-1,-1],[18,24,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,18,3,3,2,4,0,4],[9,-31,5,2,8,7,0,-1],[9,-17,5,2,8,7,0,-1],[21,-13,15,4,1,9,0,-1],[38,12,4,12,1,13,0,-1],[44,-21,4,14,1,9,0,-1],[56,10,5,13,1,7,0,-1],[32,32,9,5,1,4,0,-1]],[[0,0,16,14,0,1,-1,-1],[0,-28,16,14,0,1,-1,-1],[0,-28,26,14,5,1,7,-1],[0,28,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,28,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,22,3,3,2,4,0,3],[-9,-35,5,2,8,7,0,-1],[-9,-21,5,2,8,7,0,-1],[-26,14,6,4,1,4,0,-1],[-39,-8,6,7,1,7,0,-1],[-51,21,6,7,1,6,0,-1],[-56,-31,5,7,1,9,0,-1],[36,0,56,96,0,1,-1,-1],[18,28,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,22,3,3,2,4,0,4],[9,-35,5,2,8,7,0,-1],[9,-21,5,2,8,7,0,-1],[26,14,6,4,1,4,0,-1],[39,-8,6,7,1,7,0,-1],[51,21,6,7,1,6,0,-1],[56,-31,5,7,1,9,0,-1]]];
+  const atlasNames=['',text('Песчаный рубеж','Sand line'),text('Промзона','Industrial park'),text('Цитадель','Citadel'),text('Арктика','Arctic'),text('Мегаполис','Metropolis'),text('Припять','Pripyat'),text('Вулкан','Volcano')];
+  const accents=['','#ffd38a','#ff944c','#d3b282','#9ceaff','#cb9bff','#a8d68c','#ff7553'];
+  const atlasHead=el('div',null,'iron-head'),atlasGrid=el('div',null,'atlas-grid');
+  const clock26=el('select');clock26.setAttribute('aria-label',text('Освещение','Lighting'));
+  clock26.append(el('option',text('День','Day')),el('option',text('Ночь','Night')));
+  const timeName=night=>night?text('Ночь','Night'):text('День','Day');
+  atlasHead.append(el('h3',text('Семь рубежей  ·  10 × 10','Seven fronts  ·  10 vs 10')),clock26);
+  cupStyle.textContent+=`
+  .sw-lobby .atlas-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr));gap:8px;margin:10px 0 20px}
+  .sw-lobby .atlas-grid button{background:#0d1d23;color:#f3fffe;padding:9px;text-align:left;display:grid;gap:6px;border-radius:8px;border:1px solid #44615f;min-width:0;white-space:normal}
+  .sw-lobby .atlas-grid button:hover,.sw-lobby .atlas-grid button:focus-visible{border-color:var(--mark);background:#223439}
+  .sw-lobby .atlas-grid strong{font-size:14px;line-height:1.2}
+  .sw-lobby .atlas-grid small{color:var(--mark);letter-spacing:.08em;font-size:10px}
+  .sw-lobby canvas.atlas-map{width:100%;max-height:96px;object-fit:contain;display:block;position:static;pointer-events:none}
+  `;
+  function plan26(n){
+    const canvas=el('canvas',null,'atlas-map');canvas.width=320;canvas.height=240;
+    canvas.setAttribute('aria-label',atlasNames[n]);
+    const pen=canvas.getContext('2d');if(!pen)return canvas;
+    pen.translate(160,120);pen.scale(2.4,-2.4);
+    for(const [x,z,w,d,k] of atlasLayouts[n-1]){
+      pen.fillStyle=['#284048',accents[n],'#ff764d','#adbcb7','#729d99','#16282e','#ffc24c','#3bede4','#829996'][k];
+      pen.fillRect(x-w/2,z-d/2,w,d);
+    }
+    for(const s of [-1,1]){
+      pen.beginPath();pen.arc(s*46,0,4,0,2*Math.PI);pen.fillStyle=s<0?'#43afff':'#ff5345';pen.fill();
+      pen.lineWidth=.8;pen.strokeStyle='white';pen.stroke();
+    }
+    return canvas;
+  }
+  for(let n=1;n<=7;n++){
+    const b=el('button');b.type='button';b.dataset.atlas=n;b.style.setProperty('--mark',accents[n]);
+    b.append(el('small','0'+n+'  /  '+text('ФЛАГИ','CTF')),plan26(n),el('strong',atlasNames[n]));
+    b.onclick=()=>call({action:'atlas',atlas:n,night:clock26.selectedIndex===1});atlasGrid.append(b);
+  }
+  cupBox.append(atlasHead,el('p',text('Доставьте три флага. Золотые площадки перебрасывают через разлом, бирюзовые ведут в тыл. Выстрел в оранжевую опору обрушит верхний мост.','Capture three flags. Gold pads launch you across the gap, cyan pads lead behind enemy lines. Shoot an orange pier to drop the high bridge.')),atlasGrid);
   cupBox.append(ironHead,missions);
   const routes=el('div',null,'flag-grid');
   for(const id of Object.keys(fieldNames)){
@@ -239,7 +277,7 @@
     content.replaceChildren();content.dataset.snapshot=JSON.stringify(data);
     const selected=el('section',null,'sw-lobby-selected');content.append(selected);
     if(data.reservation){
-      const r=data.reservation;selected.append(roomArt(r.map),el('h3',text('Ваша комната','Your room')),el('p',(r.operation?text(...operations[r.operation-1])+' · '+mapName(r.map):r.room.startsWith('cup-')?fieldNames[r.map]+' · 10 × 10':mapName(r.map)+' · '+text('Каждый за себя','Deathmatch'))+' · '+r.room));
+      const r=data.reservation;selected.append(r.atlas?plan26(r.atlas):roomArt(r.map),el('h3',text('Ваша комната','Your room')),el('p',(r.atlas?atlasNames[r.atlas]+' · '+timeName(r.night):r.operation?text(...operations[r.operation-1])+' · '+mapName(r.map):r.room.startsWith('cup-')?fieldNames[r.map]+' · 10 × 10':mapName(r.map)+' · '+text('Каждый за себя','Deathmatch'))+' · '+r.room));
       const expiry=el('span',null,'sw-countdown');expiry.setAttribute('role','timer');selected.prepend(expiry);
       const enter=button(selected,text('Войти в бой','Enter battle'),()=>launch(r));enter.className='sw-enter';
       button(selected,text('Отменить выбор','Cancel selection'),()=>call({action:'leave'}));
@@ -280,7 +318,7 @@
   new MutationObserver(visibility).observe(document.body,{attributes:true,attributeFilter:['class','data-tanki-scene']});
   new MutationObserver(()=>{
     title.textContent=text('Бой с ботами','Online battle');close.textContent=text('Закрыть','Close');
-    intro.textContent=text('Выберите операцию или арену захвата флага, затем нажмите «Войти в бой».','Select a mission or a CTF arena and enter the battle.');
+    intro.textContent=text('Выберите арену или операцию, затем нажмите «Войти в бой».','Select a mission or a CTF arena and enter the battle.');
     select.setAttribute('aria-label',text('Карта','Map'));for(const option of select.options)option.textContent=mapName(option.value);
     quick.textContent=text('Быстрый бой','Quick match');refresh.textContent=text('Обновить','Refresh');
     controlsGuide();mapView();if(latest&&!busy){render(latest);tick();}visibility();
