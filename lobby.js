@@ -41,7 +41,7 @@
   }
   window.addEventListener('pilot-settings',controlsGuide);
   controlsGuide();
-  const intro=el('p',text('Вы и 19 ботов. Выберите арену, затем нажмите «Войти в бой».','You and 19 bots. Choose an arena and enter the battle.'));
+  const intro=el('p',text('Вы и 20 ботов. Выберите арену, затем нажмите «Войти в бой».','You and 20 bots. Choose an arena and enter the battle.'));
   const select=el('select');select.setAttribute('aria-label',text('Карта','Map'));
   for(const id of Object.keys(maps)){const option=el('option',mapName(id));option.value=id;select.append(option);}
   const preview=el('details',null,'sw-guide');
@@ -246,7 +246,7 @@
   new MutationObserver(visibility).observe(document.body,{attributes:true,attributeFilter:['class','data-tanki-scene']});
   new MutationObserver(()=>{
     title.textContent=text('Бой с ботами','Online battle');close.textContent=text('Закрыть','Close');
-    intro.textContent=text('Вы и 19 ботов. Выберите арену, затем нажмите «Войти в бой».','You and 19 bots. Choose an arena and enter the battle.');
+    intro.textContent=text('Вы и 20 ботов. Выберите арену, затем нажмите «Войти в бой».','You and 20 bots. Choose an arena and enter the battle.');
     select.setAttribute('aria-label',text('Карта','Map'));for(const option of select.options)option.textContent=mapName(option.value);
     quick.textContent=text('Быстрый бой','Quick match');refresh.textContent=text('Обновить','Refresh');
     controlsGuide();mapView();if(latest&&!busy){render(latest);tick();}visibility();

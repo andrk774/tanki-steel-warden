@@ -6,10 +6,20 @@
  const canvas=()=>document.getElementById('unity-canvas');
  const defaults={keys:['KeyW','KeyS','KeyA','KeyD','Space','Digit1','Digit2','Digit3','Digit4','KeyP'],
   sensitivity:100,dead:18,scale:100,touch:matchMedia('(pointer:coarse)').matches,left:false,invert:false,
-  reverseTurn:false,precision:45,diagnostics:true,centerDot:false,flash:100,motion:100,text:100,fps:60,focus:false,adaptive:false,shadows:1,range:180,low:false};
+  reverseTurn:false,precision:45,diagnostics:true,centerDot:false,flash:100,motion:100,text:100,fps:60,focus:false,adaptive:true,shadows:1,range:180,low:false};
  const labels=()=>[tr('Вперёд','Forward'),tr('Назад','Reverse'),tr('Влево','Left'),tr('Вправо','Right'),tr('Выстрел','Fire'),'1','2','3','4',tr('Меню','Menu')];
  const load=()=>{try{return JSON.parse(localStorage.getItem('warden.pilot.3'))||{};}catch{return {};}};
  const pref={...defaults,...load()};
+ // Older or damaged storage must never send NaN into Unity's input buffer.
+ for(const k of Object.keys(defaults))if(typeof pref[k]!==typeof defaults[k])pref[k]=defaults[k];
+ if(!Array.isArray(pref.keys)||pref.keys.length!==defaults.keys.length||
+    new Set(pref.keys).size!==defaults.keys.length||
+    !pref.keys.every(k=>typeof k==='string'&&/^(Key[A-Z]|Digit[0-9]|Space|Numpad[0-9])$/.test(k)))pref.keys=defaults.keys.slice();
+ for(const [k,min,max] of [['sensitivity',50,160],['dead',5,45],['scale',70,140],['precision',20,80],
+     ['flash',0,100],['motion',0,100],['text',90,120],['shadows',0,2],['range',130,440]]){
+  if(!Number.isInteger(pref[k])||pref[k]<min||pref[k]>max)pref[k]=defaults[k];
+ }
+ if(![30,60].includes(pref.fps))pref.fps=defaults.fps;
  let held=new Set(),tapped=0,focusKey=-1,frame=0,gamepadButtons=0;
  const touch={drive:0,turn:0,fire:false,x:0,y:0,aim:false};
  const overlay=el('div',null,'pilot-touch'),net=el('output',null,'pilot-net');
@@ -78,9 +88,11 @@
   if(!e.repeat&&e.code==='KeyF')tapped|=1;
  },true);
  window.addEventListener('keyup',e=>held.delete(e.code),true);
- function gamepad(){return navigator.getGamepads?.()?.[0];}
+ function gamepad(){
+  try{return navigator.getGamepads?.()?.[0];}catch{return null;}
+ }
  function read(){
-  const pad=gamepad(),a=pad?.axes||[],pressed=i=>!!pad?.buttons[i]?.pressed;
+  const pad=active()?gamepad():null,a=pad?.axes||[],pressed=i=>!!pad?.buttons[i]?.pressed;
   let bits=0;[0,1,2,3,9].forEach((b,i)=>{if(pressed(b))bits|=1<<i;});
   const clicks=(bits&~gamepadButtons)|tapped;gamepadButtons=bits;tapped=0;
   const down=(n,key)=>Number(held.has(pref.keys[n])||held.has(key));
@@ -163,7 +175,7 @@
    setting('shadows',tr('Тени, 0–2','Shadows, 0–2'),0,2);
    setting('range',tr('Дальность, м','View distance, m'),130,440,10);
    setting('fps',tr('Цель, кадров/с','Target FPS'),30,60,30);
-   setting('adaptive',tr('Адаптивное разрешение','Adaptive resolution'));
+   setting('adaptive',tr('Автонастройка графики','Adaptive graphics'));
    setting('low',tr('Эко-режим текстур','Smaller textures'));
    const compare=el('div',null,'comparison');
    for(const label of [tr('Пример с пониженным разрешением','Lower resolution preview'),tr('Исходный кадр','Original frame')]){

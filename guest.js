@@ -1,4 +1,4 @@
-const guestPilot={"rank": {"level": 1, "ru": "\u041a\u0443\u0440\u0441\u0430\u043d\u0442", "en": "Cadet", "xp": 0, "start": 0, "next": 100}, "assists": 0, "captures": 0, "trainingCompleted": true, "id": "guest-v19", "career": {"battles": 0, "wins": 0, "kills": 0, "deaths": 0}, "avatar": 1, "beta": false, "league": 0, "rating": 0, "name": "\u0413\u043e\u0441\u0442\u044c", "role": "player", "bannedUntil": 0, "mutedUntil": 0, "balance": 0, "tankcoins": 0, "premiumUntil": 0, "cosmetics": [], "containers": {"paint": 0}, "availablePaints": [], "paintOdds": [], "revision": 0, "inventory": ["Wasp", "Smoky", "Titan"], "upgrades": [], "loadout": {"hull": "Titan", "gun": "Smoky", "paint": ""}, "modules": {"levels": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "blueprints": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "slots": [0, 7, 3, 5, 15, 16]}, "lastSeen": "2026-12-22T04:43:04.776Z", "online": true};
+const guestPilot={"rank": {"level": 1, "ru": "\u041a\u0443\u0440\u0441\u0430\u043d\u0442", "en": "Cadet", "xp": 0, "start": 0, "next": 100}, "assists": 0, "captures": 0, "trainingCompleted": true, "id": "guest-v20", "career": {"battles": 0, "wins": 0, "kills": 0, "deaths": 0}, "avatar": 1, "beta": false, "league": 0, "rating": 0, "name": "\u0413\u043e\u0441\u0442\u044c", "role": "player", "bannedUntil": 0, "mutedUntil": 0, "balance": 0, "tankcoins": 0, "premiumUntil": 0, "cosmetics": [], "containers": {"paint": 0}, "availablePaints": [], "paintOdds": [], "revision": 0, "inventory": ["Wasp", "Smoky", "Titan"], "upgrades": [], "loadout": {"hull": "Titan", "gun": "Smoky", "paint": ""}, "modules": {"levels": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "blueprints": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "slots": [0, 7, 3, 5, 15, 16]}, "lastSeen": "2026-12-22T04:43:04.776Z", "online": true};
 (()=>{const factories={"./arena.cjs":function(module,require){
 'use strict';
 const cup=require('./cup.cjs');
@@ -21,7 +21,20 @@ const training=require('./training.cjs');
 function allowedHost(host,port){return typeof host==='string'&&['127.0.0.1:'+port,'localhost:'+port,'[::1]:'+port].includes(host.toLowerCase());}
 function attachArena(server,options={}){
  const base=options.base||path.join(__dirname,'../Builds'),rules=options.rules||JSON.parse(fs.readFileSync(path.join(base,'arena-rules.json'),'utf8'));
- const maps=new Map();for(const name of MAPS){const data=options.maps?.[name]||JSON.parse(fs.readFileSync(path.join(base,'arena-'+name+'.json'),'utf8')),map=geometry(data);maps.set(name,{data,map,sim:createSimulation(data,map,rules)});}
+ // WebGL guests only need the current battlefield. Keep server startup validation eager.
+ const maps=new Map();
+ for(const name of MAPS){
+  let ctx;
+  function build(){
+   if(ctx)return ctx;
+   const data=options.maps?.[name]||JSON.parse(fs.readFileSync(path.join(base,'arena-'+name+'.json'),'utf8'));
+   const map=geometry(data);
+   return ctx={data,map,sim:createSimulation(data,map,rules)};
+  }
+  maps.set(name,options.lazyMaps?{
+   get data(){return build().data;},get map(){return build().map;},get sim(){return build().sim;}
+  }:build());
+ }
  const cupMaps=new Map();
  function contextFor(r){
   if(!r.front)return maps.get(r.map);
@@ -598,9 +611,17 @@ function geometry(data){
   if(hit.edge&&slide){const tangent=V.unit({x:hit.edge.b.x-hit.edge.a.x,y:0,z:hit.edge.b.z-hit.edge.a.z}),dot=(dx*tangent.x+dz*tangent.z)*(1-f);return move(result,tangent.x*dot,tangent.z*dot,false);}
   return result;
  }
- function support(p,yaw){const points=[],normals=[];for(const x of [-1.05,1.05])for(const z of [-1.55,1.55]){const pos={x:p.x+x*Math.cos(yaw)+z*Math.sin(yaw),y:p.y+2,z:p.z-x*Math.sin(yaw)+z*Math.cos(yaw)},hit=cast(pos,{x:0,y:-1,z:0},4.5);let y=pos.y-hit.distance,n=hit.normal;if(!n){const f=sample(pos.x,pos.z,p.y);if(f){y=f.height;n=f.normal;}}if(n&&n.y>=.65&&Math.abs(y-p.y)<=1.4){points.push({...pos,y});normals.push(n);}}
+ // Static geometry only. Reuse the ground normal for stationary chassis.
+ const lastSupport=new WeakMap();
+ function support(p,yaw){
+  const prev=lastSupport.get(p);
+  if(prev&&prev.x===p.x&&prev.y===p.y&&prev.z===p.z&&prev.yaw===yaw)return prev.normal;
+  const cos=Math.cos(yaw),sin=Math.sin(yaw);
+  const points=[],normals=[];for(const x of [-1.05,1.05])for(const z of [-1.55,1.55]){const pos={x:p.x+x*cos+z*sin,y:p.y+2,z:p.z-x*sin+z*cos},hit=cast(pos,{x:0,y:-1,z:0},4.5);let y=pos.y-hit.distance,n=hit.normal;if(!n){const f=sample(pos.x,pos.z,p.y);if(f){y=f.height;n=f.normal;}}if(n&&n.y>=.65&&Math.abs(y-p.y)<=1.4){points.push({...pos,y});normals.push(n);}}
   let sum={x:0,y:0,z:0};if(points.length>=3)for(let a=0;a<points.length-2;a++)for(let b=a+1;b<points.length-1;b++)for(let c=b+1;c<points.length;c++){let n=V.cross(V.sub(points[b],points[a]),V.sub(points[c],points[a]));if(n.y<0)n=V.mul(n,-1);sum=V.add(sum,n);}
-  if(V.length(sum)<1e-5||V.unit(sum).y<.65)sum=normals.reduce(V.add,{x:0,y:0,z:0});return V.length(sum)>1e-5?V.unit(sum):up;
+  if(V.length(sum)<1e-5||V.unit(sum).y<.65)sum=normals.reduce(V.add,{x:0,y:0,z:0});const normal=V.length(sum)>1e-5?V.unit(sum):up;
+  lastSupport.set(p,{x:p.x,y:p.y,z:p.z,yaw,normal});
+  return normal;
  }
  return {floor:(x,z,y)=>sample(x,z,y)?.height??null,sample,cast,wallDistance:(o,d,r)=>cast(o,d,r).distance,move,support};
 }
@@ -649,7 +670,13 @@ function breakPath(room,a,b,reach){
   room.rubble=(room.rubble||0)|(1<<i);
  }
 }
+// Squared diameter of the circle enclosing a 3.2 x 4.6 hull, rounded up.
+function nearHull(a,b){
+ const x=a.x-b.x,z=a.z-b.z;
+ return x*x+z*z<=31.401;
+}
 function contact(a,b){
+ if(!nearHull(a,b))return null;
  if(Math.abs(a.y-b.y)>2.1)return null;
  const ar={x:Math.cos(a.yaw),y:0,z:-Math.sin(a.yaw)},af={x:Math.sin(a.yaw),y:0,z:Math.cos(a.yaw)},br={x:Math.cos(b.yaw),y:0,z:-Math.sin(b.yaw)},bf={x:Math.sin(b.yaw),y:0,z:Math.cos(b.yaw)},d=V.sub(a,b);
  let depth=Infinity,result=null;
@@ -783,7 +810,7 @@ function createSimulation(data,map,rules){
     const speed=V.length(p.impact),step=Math.min(dt,speed/6),travel=step*(1-3*step/speed);
     Object.assign(p,map.move(p,p.impact.x*travel,p.impact.z*travel));p.impact=V.mul(V.unit(p.impact),Math.max(0,V.length(p.impact)-6*dt));}
    const next=map.move(p,Math.sin(p.yaw)*p.speed*dt,Math.cos(p.yaw)*p.speed*dt);
-   if(players.some(o=>o!==p&&o.hp>0&&Math.hypot(next.x-o.x,next.z-o.z)<Math.hypot(p.x-o.x,p.z-o.z)&&contact({...next,yaw:p.yaw},o)))p.speed=0;
+   if(players.some(o=>o!==p&&o.hp>0&&nearHull(next,o)&&Math.hypot(next.x-o.x,next.z-o.z)<Math.hypot(p.x-o.x,p.z-o.z)&&contact({...next,yaw:p.yaw},o)))p.speed=0;
    else{if(Math.hypot(next.x-p.x,next.z-p.z)<.0001)p.speed=0;Object.assign(p,next);}
    if(room.elapsed-p.lastHit>rules.shieldDelay)p.shield=Math.min(p.maxShield,p.shield+p.maxShield*rules.shieldRate*dt);
    p.cooldown-=dt;
@@ -1599,11 +1626,25 @@ function require(key){
  return modules[key]
 }
 const __dirname='',native=window.fetch.bind(window);
-let loading;
-function arena(){
- return loading??=native('maps.json').then(r=>r.json()).then(maps=>require('./arena.cjs').attachArena(new Bus(),{base:'/',maps,rules:maps.rules}))
+let loading,sandboxLoad,records;
+async function json(path){
+ const res=await native(path);
+ if(!res.ok)throw Error(path+' HTTP '+res.status);
+ return res.json();
 }
-document.addEventListener('click',e=>{if(e.target.closest('[data-play]'))arena()});
+function arena(){
+ return loading??=json('maps.json?v=20').then(maps=>{
+  records=maps;
+  return require('./arena.cjs').attachArena(new Bus(),{base:'/',maps,rules:maps.rules,lazyMaps:true});
+ }).catch(e=>{loading=null;throw e});
+}
+function sandbox(){
+ return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=20')]).then(([,data])=>{
+  records.SandboxBattle=data;
+ }).catch(e=>{sandboxLoad=null;throw e});
+}
+window.addEventListener('warden-sandbox',()=>sandbox().catch(console.warn));
+document.addEventListener('click',e=>{if(e.target.closest('[data-play]'))arena().catch(console.warn)});
 const respond=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
 window.fetch=async (input,opts={})=>{
  const path=new URL(input.url||input,location.href).pathname;
@@ -1629,10 +1670,29 @@ window.WebSocket=class GuestSocket{
    Object.assign(peer,{account:guestPilot,authValid:()=>true,readyState:1,bufferedAmount:0,
     send:data=>queueMicrotask(()=>{if(this.readyState===1)this.onmessage?.({data})}),
     terminate:()=>this.close(1000),close:(code,reason)=>this.close(code,reason),ping:()=>peer.emit('pong')});
-   this.readyState=1;wss.emit('connection',peer);this.onopen?.({});
-  })
+   this.connect=()=>wss.emit('connection',peer);this.readyState=1;this.onopen?.({});
+  }).catch(e=>{console.warn(e);this.close(1011,'Arena unavailable')});
  }
- send(data){if(this.readyState===1)this.peer.emit('message',data,false)}
+ send(data){
+  if(this.readyState!==1)return;
+  if(this.pending){this.pending.push(data);return;}
+  if(!this.joined){
+   this.joined=true;
+   const first=JSON.parse(data);
+   if(first.type==='join'&&first.map==='SandboxBattle'&&!records.SandboxBattle){
+    this.pending=[data];
+    sandbox().then(()=>{
+     const queue=this.pending;this.pending=null;
+     if(this.readyState!==1)return;
+     this.connect();
+     for(const msg of queue)if(this.readyState===1)this.peer.emit('message',msg,false);
+    }).catch(e=>{console.warn(e);this.close(1011,'Sandbox unavailable')});
+    return;
+   }
+   this.connect();
+  }
+  this.peer.emit('message',data,false);
+ }
  close(code=1000,reason=''){if(this.readyState===3)return;this.readyState=3;if(this.peer){this.peer.readyState=3;this.peer.emit('close',1000)}queueMicrotask(()=>this.onclose?.({code,reason}))}
 }
 
