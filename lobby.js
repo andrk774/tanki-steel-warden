@@ -30,6 +30,8 @@
       [text('ЛКМ / ','LMB / ')+k[4],'Огонь','Fire'],
       [k.slice(5,9).join(' '),'Модули','Modules'],
       ['Shift / LT','Точный ход и поворот · удерживайте','Precision driving and steering · hold'],
+      [k.includes('V')?'ИК':'V / ИК','Тепловизор · только видимые танки','Thermal sight · visible tanks only'],
+      [k.includes('N')?'☾':'N / ☾','Ночь · меняет освещение','Night · change lighting'],
       ['F2','Фокус · скрыть второстепенные подписи','Focus · hide secondary labels'],
       ['+ / − / Home','Масштаб и сброс камеры','Zoom and reset camera'],
       [k[9]+' / Esc','Меню, сетевой бой продолжается','Menu, online battle continues']

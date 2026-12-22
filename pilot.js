@@ -4,9 +4,10 @@
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
  const btn=(label,action)=>{const b=el('button',label);b.type='button';b.onclick=action;return b;};
  const canvas=()=>document.getElementById('unity-canvas');
+ const economical=(navigator.deviceMemory>0&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency>0&&navigator.hardwareConcurrency<=4);
  const defaults={keys:['KeyW','KeyS','KeyA','KeyD','Space','Digit1','Digit2','Digit3','Digit4','KeyP'],
   sensitivity:100,dead:18,scale:100,touch:matchMedia('(pointer:coarse)').matches,left:false,invert:false,
-  reverseTurn:false,precision:45,diagnostics:true,centerDot:false,flash:100,motion:100,text:100,fps:60,focus:false,adaptive:true,shadows:1,range:180,low:false};
+  reverseTurn:false,precision:45,diagnostics:true,centerDot:false,flash:100,motion:100,text:100,fps:economical?30:60,focus:false,thermal:false,night:false,adaptive:true,shadows:economical?0:1,range:economical?140:180,low:economical};
  const labels=()=>[tr('Вперёд','Forward'),tr('Назад','Reverse'),tr('Влево','Left'),tr('Вправо','Right'),tr('Выстрел','Fire'),'1','2','3','4',tr('Меню','Menu')];
  const load=()=>{try{return JSON.parse(localStorage.getItem('warden.pilot.3'))||{};}catch{return {};}};
  const pref={...defaults,...load()};
@@ -30,6 +31,21 @@
  notice.setAttribute('role','status');
  const close=btn('×',()=>modal.close());head.append(title,close);modal.append(head,nav,notice,body);
  document.body.append(modal,overlay,net);
+ const optics=el('div',null,'pilot-optics');
+ const heat=btn(tr('ИК','IR'),()=>toggleOptic('thermal')),night=btn(tr('Ночь','Night'),()=>toggleOptic('night'));
+ heat.setAttribute('aria-label',tr('Тепловизор','Thermal vision'));
+ optics.append(heat,night);document.body.append(optics);
+ function paintOptics(){
+  heat.textContent=tr('ИК','IR');night.textContent=tr('Ночь','Night');
+  heat.setAttribute('aria-label',tr('Тепловизор','Thermal vision'));
+  heat.setAttribute('aria-pressed',String(pref.thermal));
+  night.setAttribute('aria-pressed',String(pref.night));
+  optics.hidden=!(pref.touch&&/Battle$/.test(document.body.dataset.tankiScene||''));
+ }
+ function toggleOptic(key){
+  pref[key]=!pref[key];save();canvas()?.focus();
+ }
+ paintOptics();
  const active=()=>document.activeElement===canvas()&&!document.hidden&&!modal.open;
  function clear(){held.clear();tapped=gamepadButtons=0;Object.assign(touch,{drive:0,turn:0,fire:false,aim:false});}
  window.addEventListener('blur',clear);
@@ -38,6 +54,7 @@
  const pretty=code=>code.replace(/^Key|^Digit/,'');
  const keyNames=()=>pref.keys.map(pretty);
  function touchLayout(){
+  paintOptics();
   overlay.classList.toggle('left',pref.left);overlay.style.setProperty('--size',pref.scale/100);
   overlay.hidden=!(pref.touch&&/Battle$/.test(document.body.dataset.tankiScene||''));
   if(overlay.hidden){net.hidden=true;clear();}
@@ -77,6 +94,10 @@
    pref.keys=[...pref.keys];pref.keys[idx]=e.code;focusKey=-1;save();render();body.querySelectorAll('.bind')[idx].focus();return;
   }
   if(!active()||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(/Battle$/.test(document.body.dataset.tankiScene||'')&&(e.code==='KeyV'||e.code==='KeyN')&&!pref.keys.includes(e.code)){
+   if(!e.repeat)toggleOptic(e.code==='KeyV'?'thermal':'night');
+   return;
+  }
   if(e.code==='F2'){
    e.preventDefault();
    if(!e.repeat)tapped|=32;
@@ -103,7 +124,7 @@
   const drive=speed*(down(0,'ArrowUp')-down(1,'ArrowDown')||touch.drive||axis(-(a[1]||0)));
   const turn=speed*(down(3,'ArrowRight')-down(2,'ArrowLeft')||touch.turn||axis(a[0]||0));
   return [drive,pref.reverseTurn&&drive<0&&turn?-turn:turn,
-   Number(held.has(pref.keys[4])||touch.fire||pressed(7)),clicks|(pref.focus?64:0)|(pref.centerDot?128:0),Number(touch.aim),touch.x,touch.y,
+   Number(held.has(pref.keys[4])||touch.fire||pressed(7)),clicks|(pref.focus?64:0)|(pref.centerDot?128:0)|(pref.thermal?256:0)|(pref.night?512:0),Number(touch.aim),touch.x,touch.y,
    pref.sensitivity/100,pref.invert?-1:1,pref.flash/100,pref.motion/100,pref.text/100,pref.fps,
    Number(pref.adaptive),pref.shadows,pref.range,Number(pref.low),jitter];
  }
@@ -167,6 +188,8 @@
    }
    body.append(presets);
    setting('focus',tr('Фокус в бою · F2','Battle focus · F2'));
+   setting('thermal',tr('Тепловизор · V','Thermal vision · V'));
+   setting('night',tr('Ночной режим · N','Night mode · N'));
    setting('centerDot',tr('Точка в прицеле','Reticle dot'));
    setting('diagnostics',tr('Частота кадров и задержка','Frame rate and latency'));
    setting('flash',tr('Вспышки, %','Flashes, %'),0,100,5);
