@@ -3,16 +3,16 @@
   let opened = false;
   const copy = {
     ru: {
-      update:'v24 · Условия боя',balance: 'Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.',
+      update:'v25 · Условия боя',balance: 'Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.',
       modes: 'Режимы', garage: 'Твой танк', footage: 'Кадры игры', play: 'Играть',
-      eyebrow: 'STEEL WARDEN · V24 · GITHUB',
+      eyebrow: 'STEEL WARDEN · V25 · GITHUB',
       intro: 'В комнатах выбери «Энергокольцо». Держись в 16 м от колонны и расчищай путь. Жёлтая метка на радаре ведёт к грузу.',
       watch: 'Смотреть обзор', note: 'Гостевой режим без регистрации. Управление — клавиатура и мышь.',
       scene: '01 / ПОЛИГОН SANDBOX', sceneNote: 'Реальный кадр локальной WebGL-сборки',
       modesTitle: 'У каждого боя — своя задача.', modesIntro: 'Начни с обучения, затем выбирай операцию и сложность.',
       operations: ['Зачистка', 'Три волны', 'Оборона', 'Командный бой', 'Захват точек'],
       descriptions: ['Уничтожь три танка противника за пять минут.', 'Отрази три волны. Между ними — короткий ремонт.', 'Удерживай базу 90 секунд и не подпускай противников.', 'Сражайся с ботами в командах 3 на 3. Цель — 10 уничтожений.', 'Захватывай A, B и C. Удерживай точки, чтобы набрать 100 очков.'],
-      network: 'Захват флага · 10 на 10', networkText: 'В «Комнатах» выбери арену. Доставь три флага на базу или опереди соперника за три минуты.',
+      network: 'Захват флага · 10 на 10', networkText: 'В «Комнатах» выбери операцию и карту. В захвате флага побеждает команда, первой доставившая три флага.',
       garageTitle: 'Твоя сборка. Твой характер.', garageText: 'Лёгкий корпус или запас брони? Скорострельность или мощный выстрел? Сравни характеристики, выбери башню и дополни танк модулями.',
       garageCaption: '02 / АНГАР · Реальный кадр прототипа', garageAction: 'Войти в ангар',
       footageTitle: 'Из ангара — в бой.', footageText: 'Короткий обзор из настоящих снимков прототипа.',
@@ -24,7 +24,7 @@
       screenshotAlt: 'Бой танка на полигоне Sandbox', garageAlt: 'Танк в ангаре Steel Warden', languages: 'Язык', skip: 'К режимам игры',
     },
     en: {
-      update:'v24 · Match rules',balance: 'Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.',
+      update:'v25 · Match rules',balance: 'Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.',
       modes: 'Modes', garage: 'Your tank', footage: 'Game footage', play: 'Play',
       eyebrow: 'TANK COMBAT · BROWSER PROTOTYPE',
       intro: 'Open Rooms in the hangar to play capture the flag with 20 bots.',

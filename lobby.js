@@ -43,7 +43,7 @@
   }
   window.addEventListener('pilot-settings',controlsGuide);
   controlsGuide();
-  const intro=el('p',text('Вы и 20 ботов. Выберите арену, затем нажмите «Войти в бой».','You and 20 bots. Choose an arena and enter the battle.'));
+  const intro=el('p',text('Выберите операцию или арену захвата флага, затем нажмите «Войти в бой».','Select a mission or a CTF arena and enter the battle.'));
   const select=el('select');select.setAttribute('aria-label',text('Карта','Map'));
   for(const id of Object.keys(maps)){const option=el('option',mapName(id));option.value=id;select.append(option);}
   const preview=el('details',null,'sw-guide');
@@ -111,6 +111,38 @@
   .flag-cup details{margin-top:12px;color:#abd8cf;font-size:13px}.flag-cup summary{cursor:pointer}.flag-cup li{padding:3px}
   `;
   document.head.append(cupStyle);
+  const operations=[
+    ['Последний рубеж','Last stand','Защитите станцию от трёх волн.','Hold the station for three waves.'],
+    ['Железный гигант','Iron giant','Пробейте корму Грома. При импульсе отойдите на 12 м.','Hit the rear. Stay 12 m away from the pulse.'],
+    ['Красная зона','Red zone','Держите перевес в круге 55 секунд. Снаружи радиация.','Outnumber the enemy inside for 55 seconds. Radiation outside.'],
+    ['Ночная операция','Night raid','Удерживайте два маяка по 4 секунды. Включите ночную оптику.','Scan each beacon for 4 seconds. Use night optics.'],
+    ['Эвакуация','Extraction','Ведите тягач с дистанции до 18 м. Ремонт в радиусе 9 м.','Escort within 18 m. Repairs within 9 m.']
+  ];
+  cupStyle.textContent+=`
+  .sw-lobby .iron-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .sw-lobby .iron-head h3:before{background:#63ead1;clip-path:polygon(50% 0,100% 20%,90% 71%,50% 100%,10% 71%,0 20%)}
+  .sw-lobby .iron-head select{width:auto;max-width:100%;background:#0e2024;color:#bff9ed;border:1px solid #497373;border-radius:6px;padding:6px;font:inherit}
+  .sw-lobby .iron-grid{margin:12px 0 20px;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr))}
+  .sw-lobby .iron-grid button{background:linear-gradient(135deg,#26454a,#0c1c21);justify-content:flex-start;gap:7px;white-space:normal}
+  .sw-lobby .iron-grid button:nth-child(2){background:linear-gradient(130deg,#613621,#221e20);border-color:#cc824c}
+  .iron-grid b{color:#8de4d2;letter-spacing:.13em;font-size:11px}
+  .iron-grid button:nth-child(2) b{color:#ffba6f}
+  .sw-lobby .iron-grid small{color:#cfdfdf;line-height:1.35;font-size:12px}
+  `;
+  const ironHead=el('div',null,'iron-head'),area=el('select'),missions=el('div',null,'flag-grid iron-grid');
+  area.setAttribute('aria-label',text('Карта операции','Operation map'));
+  for(const id of Object.keys(fieldNames)){
+    const option=el('option',mapName(id));option.value=id;area.append(option);
+  }
+  area.value='ChernobylBattle';
+  ironHead.append(el('h3',text('Железный рубеж','Iron line')),area);
+  operations.forEach(([ru,en,detail,hint],k)=>{
+    const b=el('button');b.type='button';b.dataset.iron=k+1;
+    b.append(el('b','0'+(k+1)+(k===1?text('  /  БОСС','  /  BOSS'):'')),el('strong',text(ru,en)),el('small',text(detail,hint)));
+    b.onclick=()=>call({action:'iron',map:area.value,operation:k+1});
+    missions.append(b);
+  });
+  cupBox.append(ironHead,missions);
   const routes=el('div',null,'flag-grid');
   for(const id of Object.keys(fieldNames)){
     const btn=el('button');btn.type='button';btn.dataset.cup=id;
@@ -207,7 +239,7 @@
     content.replaceChildren();content.dataset.snapshot=JSON.stringify(data);
     const selected=el('section',null,'sw-lobby-selected');content.append(selected);
     if(data.reservation){
-      const r=data.reservation;selected.append(roomArt(r.map),el('h3',text('Ваша комната','Your room')),el('p',(r.room.startsWith('cup-')?fieldNames[r.map]+' · 10 × 10':mapName(r.map)+' · '+text('Каждый за себя','Deathmatch'))+' · '+r.room));
+      const r=data.reservation;selected.append(roomArt(r.map),el('h3',text('Ваша комната','Your room')),el('p',(r.operation?text(...operations[r.operation-1])+' · '+mapName(r.map):r.room.startsWith('cup-')?fieldNames[r.map]+' · 10 × 10':mapName(r.map)+' · '+text('Каждый за себя','Deathmatch'))+' · '+r.room));
       const expiry=el('span',null,'sw-countdown');expiry.setAttribute('role','timer');selected.prepend(expiry);
       const enter=button(selected,text('Войти в бой','Enter battle'),()=>launch(r));enter.className='sw-enter';
       button(selected,text('Отменить выбор','Cancel selection'),()=>call({action:'leave'}));
@@ -248,7 +280,7 @@
   new MutationObserver(visibility).observe(document.body,{attributes:true,attributeFilter:['class','data-tanki-scene']});
   new MutationObserver(()=>{
     title.textContent=text('Бой с ботами','Online battle');close.textContent=text('Закрыть','Close');
-    intro.textContent=text('Вы и 20 ботов. Выберите арену, затем нажмите «Войти в бой».','You and 20 bots. Choose an arena and enter the battle.');
+    intro.textContent=text('Выберите операцию или арену захвата флага, затем нажмите «Войти в бой».','Select a mission or a CTF arena and enter the battle.');
     select.setAttribute('aria-label',text('Карта','Map'));for(const option of select.options)option.textContent=mapName(option.value);
     quick.textContent=text('Быстрый бой','Quick match');refresh.textContent=text('Обновить','Refresh');
     controlsGuide();mapView();if(latest&&!busy){render(latest);tick();}visibility();
