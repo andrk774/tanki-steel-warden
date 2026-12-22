@@ -466,3 +466,33 @@
  });
  window.addEventListener('tanki-scene',()=>{if(!/Battle$/.test(document.body.dataset.tankiScene||''))stop();});
 })();
+
+// Local, opt-in diagnostic. Unity reports actual game FPS. RAF deltas
+// measure browser stalls independently of Unity's 30/60 frame limiter.
+if(new URLSearchParams(location.search).get('perf')==='1'){
+ const panel=document.createElement('output');
+ panel.style.cssText='position:fixed;bottom:1px;left:50%;transform:translateX(-50%);background:#071b27ed;color:#94f9db;font:11px monospace;z-index:9999;padding:3px 6px;white-space:nowrap;pointer-events:none';
+ document.body.append(panel);
+ let last=0,updated=0;
+ const samples=[];
+ function reset(){last=0;samples.length=0;panel.hidden=true}
+ document.addEventListener('visibilitychange',reset);
+ window.addEventListener('tanki-scene',reset);
+ function collect(time){
+  const stats=window.wardenMetrics;
+  if(!document.hidden&&stats?.fps>0){
+   if(last&&time>last){samples.push(time-last);if(samples.length>180)samples.shift()}
+   if(time-updated>=1200&&samples.length){
+    updated=time;
+    const sorted=samples.slice().sort((a,b)=>a-b);
+    const p95=sorted[Math.ceil(.95*sorted.length)-1];
+    const c=document.getElementById('unity-canvas');
+    panel.hidden=false;
+    panel.textContent=stats.fps.toFixed(1)+' FPS · RAF p95 '+Math.round(p95)+' ms · '+c.width+'×'+c.height+' · Unity '+Math.round(stats.allocatedMiB)+' MiB';
+   }
+   last=time;
+  }
+  requestAnimationFrame(collect);
+ }
+ reset();requestAnimationFrame(collect);
+}

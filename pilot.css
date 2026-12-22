@@ -141,3 +141,6 @@ body.in-game .pilot-panel .pilot-swap:hover{color:var(--b);border-color:var(--b)
 .pilot-optics[hidden]{display:none}
 .pilot-optics button{border:1px solid #739095;border-radius:7px;background:#102735e6;color:white;font:600 12px system-ui;min-height:32px;min-width:36px;touch-action:manipulation}
 .pilot-optics button[aria-pressed=true]{color:#13232d;background:#ffca68;border-color:#ffecba}
+
+/* Leave the convoy objective visible under the tactical radar. */
+body[data-tanki-scene="ChernobylBattle"] .pilot-net{top:41%;font-size:clamp(9px,2.6vh,12px);padding:2px 5px}

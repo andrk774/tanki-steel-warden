@@ -295,15 +295,15 @@ function arena(name,data,rules){
  }
  const path=routes(map,walls);
  const drops=path.neutral(bases);
- return {data,map,walls,bases,sim:createSimulation(data,map,rules),path,drops};
+ return {data,map,walls,bases,patrols:bases.map(path.patrol),sim:createSimulation(data,map,rules),path,drops};
 }
 // Build one waypoint graph per sector. Reverse breadth-first fields are shared across bots.
 function routes(map,walls){
- const nodes=[],lookup=new Map(),cache=new Map();
+ const nodes=[],lookup=new Map(),cache=new Map(),grid=[];
  for(let x=-60;x<=60;x+=4)for(let z=-56;z<=56;z+=4){
   const y=map.floor(x,z,0),p={x,y,z,edges:[],i:nodes.length};
   if(y==null||walls.some(w=>across(p,p,w)))continue;
-  nodes.push(p);lookup.set(x+','+z,p);
+  nodes.push(p);grid[((x+60)/4)*29+(z+56)/4]=p;lookup.set(x+','+z,p);
  }
  function reaches(a,b){
   const n=Math.ceil(dist(a,b)/1.8)||1;
@@ -317,6 +317,16 @@ function routes(map,walls){
  }
  function closest(p){
   let at=null,min=Infinity;
+  // Exact nearest node: anything outside these five rows/columns is at least 10 m away.
+  const col=Math.round((p.x+60)/4),row=Math.round((p.z+56)/4);
+  for(let x=Math.max(0,col-2);x<=Math.min(30,col+2);x++)
+   for(let z=Math.max(0,row-2);z<=Math.min(28,row+2);z++){
+    const n=grid[x*29+z];if(!n||!n.edges.length)continue;
+    const d=(p.x-n.x)**2+(p.z-n.z)**2+(p.y-n.y)**2;
+    if(d<min){min=d;at=n;}
+   }
+  if(min<100)return at;
+  at=null;min=Infinity;
   for(const n of nodes){const d=(p.x-n.x)**2+(p.z-n.z)**2+(p.y-n.y)**2;if(n.edges.length&&d<min){min=d;at=n;}}
   return at;
  }
@@ -333,6 +343,15 @@ function routes(map,walls){
   if(dist(a,b)<11&&reaches(a,b))return b;
   for(let j=0;j<2&&goal!==dest&&reaches(a,next[goal.i]);j++)goal=next[goal.i];
   return goal;
+ };
+ navigate.patrol=base=>{
+  const home=closest(base);
+  if(!home)return [];
+  const lanes=nodes.filter(n=>n.edges.length>=2&&dist(base,n)>=7&&dist(base,n)<=14&&navigate(base,n));
+  if(!lanes.length)return [];
+  const side=n=>n.z*base.x-n.x*base.z;
+  lanes.sort((a,b)=>side(a)-side(b));
+  return [lanes[0],home,lanes[lanes.length-1],home].map(pos);
  };
  // Compute shortest traversable distances once per map, never in the tick loop.
  navigate.neutral=bases=>{
@@ -418,6 +437,17 @@ function escorts(r,players){
  }
  return tasks;
 }
+// Guards patrol the two flanks, pause at each post and intercept only visible contacts.
+function patrolGoal(bot,posts,home,seen,now){
+ if(seen&&dist(home,seen)<18)return dist(bot,seen)<10?bot:seen;
+ if(!posts?.length)return home;
+ const k=(bot.post||0)%posts.length;
+ if(dist(bot,posts[k])<=2){
+  if(bot.holdUntil==null)bot.holdUntil=now+2.5;
+  if(now>=bot.holdUntil){bot.post=(k+1)%posts.length;bot.holdUntil=null;}
+ }
+ return posts[bot.post||0];
+}
 function steer(r,ctx,now){
  const players=[...r.players.values()];
  if(!players.some(p=>p.bot&&p.hp>0&&!(p.nextThink>r.elapsed)))return;
@@ -439,6 +469,8 @@ function steer(r,ctx,now){
   const flank=ctx.data.spawns[(bot.botIndex*7)%ctx.data.spawns.length];
   let goal=carrying?own.home:rescue?own.pos:defend?own.home:screen?
     (seen||lastSeen||flank):foe.pos;
+  if(defend&&!carrying&&!rescue&&!screen)
+   goal=patrolGoal(bot,ctx.patrols?.[bot.team],own.home,seen,r.elapsed);
   const guard=guards.get(bot);
   if(guard&&!rescue&&!carrying){
    const y=ctx.map.floor(guard.x,guard.z,guard.runner.y);
@@ -570,7 +602,7 @@ function board(players){
  const cup=players.filter(p=>p.flagCup?.round===round).map(p=>({name:p.name,value:Object.values(p.flagCup.best).reduce((a,b)=>a+b,0),maps:Object.keys(p.flagCup.best).length})).sort((a,b)=>b.value-a.value).slice(0,5);
  return {month,round,rank,cup};
 }
-module.exports={escorts,remember,sectors,arena,setup,fill,join,steer,advance,packet,record,board,week};
+module.exports={patrolGoal,escorts,remember,sectors,arena,setup,fill,join,steer,advance,packet,record,board,week};
 
 },
 "./geometry.cjs":function(module,require){
@@ -1667,13 +1699,13 @@ async function json(path){
  return res.json();
 }
 function arena(){
- return loading??=json('maps.json?v=22').then(maps=>{
+ return loading??=json('maps.json?v=23').then(maps=>{
   records=maps;
   return require('./arena.cjs').attachArena(new Bus(),{base:'/',maps,rules:maps.rules,lazyMaps:true});
  }).catch(e=>{loading=null;throw e});
 }
 function sandbox(){
- return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=22')]).then(([,data])=>{
+ return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=23')]).then(([,data])=>{
   records.SandboxBattle=data;
  }).catch(e=>{sandboxLoad=null;throw e});
 }
