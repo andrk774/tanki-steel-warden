@@ -704,6 +704,13 @@ const approach=(a,b,s)=>a+clamp(b-a,-s,s),rad=Math.PI/180;
 // Object bits 0..11 correspond to Checkpoints, 12..19 to ZoneProps.
 const scenery=Array.from({length:12},(_,i)=>[(i<6?-1:1)*(i%3?43:48),-35+(i%6)*14,i%3?.86:2.65])
  .concat([[-32,-12,1.6],[32,12,1.6],[-16,38,2],[16,-38,2],[-36,12,2.4],[36,-12,2.4],[-16,-48,4],[16,48,4],[42,45,4.7],[-42,-45,4.7]]);
+// Match SandboxBattle.GroundGrip. Both tracks sample the map independently.
+function groundGrip(map,x){
+ const a=Math.abs(x);
+ if(map==='PolarBattle')return .55+.32*clamp((a-10)/4,0,1);
+ if(map==='PripyatBattle'||map==='ChernobylBattle')return 1-.27*clamp((a-28)/4,0,1);
+ return 1;
+}
 function zone(room){return room.map==='ChernobylBattle'||room.map==='PripyatBattle';}
 // Segment/box intersection. The shot can graze a corner or pass above the prop.
 function breakPath(room,a,b,reach){
@@ -777,7 +784,7 @@ function createSimulation(data,map,rules){
   p.moduleEnds=Array(17).fill(0);p.empUntil=p.slowUntil=0;
   p.lastEnemy=null;p.stuckSample=null;p.reverseUntil=0;const h=hulls.get(p.hull);
   p.contributions?.clear();
-  Object.assign(p,choices[0],{carrier:false,engineUntil:0,trackUntil:0,jamUntil:0,jamReady:0,glance:0,droneUntil:0,yaw:0,aim:0,desiredAim:0,pitch:0,hp:h.hp*(1+.08*(p.hullLevel||0)),maxHP:h.hp*(1+.08*(p.hullLevel||0)),shield:h.shield,maxShield:h.shield,maxSpeed:h.speed*(1+.02*(p.hullLevel||0)),mass:h.mass,speed:0,turnSpeed:0,drive:0,turn:0,fire:false,cooldown:1,reloadDuration:1,charge:0,charging:false,respawn:0,lastHit:-20,impact:{x:0,y:0,z:0},normal:{x:0,y:1,z:0},barrel:0});return true;
+  Object.assign(p,choices[0],{carrier:false,engineUntil:0,trackUntil:0,jamUntil:0,jamReady:0,glance:0,droneUntil:0,yaw:0,aim:0,desiredAim:0,pitch:0,hp:h.hp*(1+.08*(p.hullLevel||0)),maxHP:h.hp*(1+.08*(p.hullLevel||0)),shield:h.shield,maxShield:h.shield,maxSpeed:h.speed*(1+.02*(p.hullLevel||0)),mass:h.mass,speed:0,driftSpeed:0,turnSpeed:0,drive:0,turn:0,fire:false,cooldown:1,reloadDuration:1,charge:0,charging:false,respawn:0,lastHit:-20,impact:{x:0,y:0,z:0},normal:{x:0,y:1,z:0},barrel:0});return true;
  }
  function trace(room,o,d,range,owner,r=0){let distance=map.cast(o,d,range,r).distance,victim=null;for(const p of room.players.values()){if(p===owner||p.hp<=0)continue;const hit=tankHit(o,d,p,r);if(hit<distance){distance=hit;victim=p;}}return {distance,victim,point:V.add(o,V.mul(d,distance)),impact:distance<range};}
  function damage(room,p,owner,amount,dir){if(room.warming||room.finished||p.hp<=0||modules.active(p,2,room.elapsed)||(room.solo!==undefined||room.teamBattle)&&p.team===owner.team||p.protectedUntil>room.elapsed)return;if((zone(room)||room.front)&&p.shield<=0&&amount>0){
@@ -860,7 +867,10 @@ function createSimulation(data,map,rules){
    if(now-p.lastInput>500){p.drive=p.turn=0;p.fire=false;}
    if(!(p.jamUntil>room.elapsed))p.aim=wrap(p.aim+clamp(wrap(p.desiredAim-p.aim),-rules.turretSpeed*rad*dt,rules.turretSpeed*rad*dt));
    const normal=map.support(p,p.yaw);p.normal=V.unit(V.add(V.mul(p.normal,Math.exp(-8*dt)),V.mul(normal,1-Math.exp(-8*dt))));
-   const grip=clamp(p.normal.y,.65,1),slope=Math.sin(p.yaw)*p.normal.x+Math.cos(p.yaw)*p.normal.z,slopeFactor=clamp(1+slope*Math.sign(p.drive)*.65,.65,1.12),turnLoad=1-.14*clamp(Math.abs(p.turnSpeed)*Math.sqrt(p.mass)/rules.turnSlow,0,1)**2,
+   const offsetX=1.25*Math.cos(p.yaw);
+   const leftGrip=groundGrip(room.map,p.x-offsetX),rightGrip=groundGrip(room.map,p.x+offsetX);
+   const surface=(leftGrip+rightGrip)*.5;
+   const grip=clamp(p.normal.y,.65,1)*surface,slope=Math.sin(p.yaw)*p.normal.x+Math.cos(p.yaw)*p.normal.z,slopeFactor=clamp(1+slope*Math.sign(p.drive)*.65,.65,1.12),turnLoad=1-.14*clamp(Math.abs(p.turnSpeed)*Math.sqrt(p.mass)/rules.turnSlow,0,1)**2,
          target=p.drive*(p.carrier?1.2:1)*(p.wing===2?1.28:1)*(p.engineUntil>room.elapsed?.68:1)*p.maxSpeed*turnLoad*(p.drive<0?rules.reverse:1)*slopeFactor*(modules.active(p,5,room.elapsed)?1+.4*modules.power(p,5):1)*(p.slowUntil>room.elapsed?.4:1);
    const braking=p.drive!==0&&Math.sign(p.drive)!==Math.sign(p.speed)&&Math.abs(p.speed)>.1;
    // Same combined traction and grade response as BattleTank.
@@ -871,13 +881,16 @@ function createSimulation(data,map,rules){
    const resistance=braking||p.drive===0?1-grade*.8:1;
    p.speed=approach(p.speed,braking?0:target,dt*rate*resistance*traction/Math.sqrt(p.mass));
    const steer=(p.trackUntil>room.elapsed?.55:1)*(rules.turnSlow+(rules.turnFast-rules.turnSlow)*clamp(Math.abs(p.speed)/p.maxSpeed,0,1))/Math.sqrt(p.mass);
-   p.turnSpeed=approach(p.turnSpeed,p.turn*steer,dt*(p.turn===0?rules.turnBraking:rules.turnAcceleration)*grip/Math.sqrt(p.mass));p.yaw=wrap(p.yaw+p.turnSpeed*rad*dt);
+   p.turnSpeed=approach(p.turnSpeed,p.turn*steer+(leftGrip-rightGrip)*p.speed*3,dt*(p.turn===0?rules.turnBraking:rules.turnAcceleration)*grip/Math.sqrt(p.mass));p.yaw=wrap(p.yaw+p.turnSpeed*rad*dt);
    if(V.length(p.impact)>.001){
     const speed=V.length(p.impact),step=Math.min(dt,speed/6),travel=step*(1-3*step/speed);
     Object.assign(p,map.move(p,p.impact.x*travel,p.impact.z*travel));p.impact=V.mul(V.unit(p.impact),Math.max(0,V.length(p.impact)-6*dt));}
-   const next=map.move(p,Math.sin(p.yaw)*p.speed*dt,Math.cos(p.yaw)*p.speed*dt);
-   if(players.some(o=>o!==p&&o.hp>0&&nearHull(next,o)&&Math.hypot(next.x-o.x,next.z-o.z)<Math.hypot(p.x-o.x,p.z-o.z)&&contact({...next,yaw:p.yaw},o)))p.speed=0;
-   else{if(Math.hypot(next.x-p.x,next.z-p.z)<.0001)p.speed=0;Object.assign(p,next);}
+   const skid=clamp(-p.turnSpeed*rad*p.speed*(1-surface)*.52,-2.8,2.8);
+   p.driftSpeed=skid+((p.driftSpeed||0)-skid)*Math.exp(-(3+6*surface)*dt);
+   const sin=Math.sin(p.yaw),cos=Math.cos(p.yaw);
+   const next=map.move(p,(sin*p.speed+cos*p.driftSpeed)*dt,(cos*p.speed-sin*p.driftSpeed)*dt);
+   if(players.some(o=>o!==p&&o.hp>0&&nearHull(next,o)&&Math.hypot(next.x-o.x,next.z-o.z)<Math.hypot(p.x-o.x,p.z-o.z)&&contact({...next,yaw:p.yaw},o)))p.driftSpeed=p.speed=0;
+   else{if(Math.hypot(next.x-p.x,next.z-p.z)<.0001)p.driftSpeed=p.speed=0;Object.assign(p,next);}
    if(room.elapsed-p.lastHit>rules.shieldDelay)p.shield=Math.min(p.maxShield,p.shield+p.maxShield*rules.shieldRate*dt);
    p.cooldown-=dt;
    if(!p.fire||p.empUntil>room.elapsed){p.charge=0;p.charging=false;}
@@ -900,7 +913,7 @@ function createSimulation(data,map,rules){
    incomingYaw:viewer?.incomingYaw||0,drill:!!room.drill,coverStage:room.training?.firingPosition?2:room.training?.cover?1:0,warming:!!room.warming,countdown:Math.max(0,Math.ceil((room.countdown||0)-1e-7)),progress:progression.packet(room,viewer),trainingStep:room.training?.step??-1,reward:room.rewardResults?.get(viewer?.id),type:'state',protocol:2,teamBattle:!!room.teamBattle,closed:!!room.closed,mercy:room.mercyAt?Math.max(0,Math.ceil(room.mercyAt-room.elapsed)):0,drops:require('./supply-drops.cjs').packet(room),lastDrop:viewer?.lastDrop,map:room.map,started:room.started,finished:room.finished,remaining:Math.max(0,(room.limit||180)-room.elapsed),solo:room.solo!==undefined,contract:room.contract,victory:!!room.victory,award:viewer?.award||room.award||0,wave:room.wave||1,hold:room.hold||0,objective:room.objective,points:room.points,scores:room.scores,draw:!!room.draw,devices:(room.devices||[]).map(d=>({id:d.id,kind:d.kind,x:d.x,y:d.y,z:d.z})),players:[...room.players.values()].filter(p=>!viewer||p===viewer||!modules.active(p,1,room.elapsed)||modules.active(viewer,9,room.elapsed)).map(p=>({...Object.fromEntries(['id','name','hull','gun','team','x','y','z','yaw','aim','pitch','hp','maxHP','shield','maxShield','maxSpeed','speed','kills','assists','captures','deaths','respawn','charge','warp'].map(k=>[k,p[k]])),bearing:p.incomingYaw||0,engine:p.engineUntil>room.elapsed,track:p.trackUntil>room.elapsed,jammed:p.hp>0&&p.jamUntil>room.elapsed,glance:p.glance||0,droneSeconds:p.hp>0&&p.droneUntil>room.elapsed?p.droneUntil-room.elapsed:undefined,protection:p.hp>0?Math.max(0,(p.protectedUntil||0)-room.elapsed):0,reloadProgress:p===viewer?clamp(1-p.cooldown/(p.reloadDuration||1),0,1):undefined,moduleSlots:p===viewer?p.moduleSlots:undefined,moduleCooldowns:p===viewer?p.moduleSlots?.slice(0,4).map(id=>Math.max(0,(p.moduleReady?.[id]||0)-room.elapsed)):undefined,moduleActive:p===viewer?p.moduleSlots?.slice(0,4).map(id=>Math.max(0,(p.moduleEnds?.[id]||0)-room.elapsed)):undefined})),shots:room.shots,projectiles:room.projectiles.map(b=>({id:b.id,position:b.position}))};}
  return {captureSites:name=>points.captureSites(map,name),visiblePoint,spawn,tick,packet,trace,damage,hulls,weapons,muzzleHeight:p=>{const l=layouts.get(p.hull+'|'+p.gun);return p.y+l.pivot.y+l.muzzle.y;},activate:abilities.activate};
 }
-module.exports={createSimulation,contact,tankHit,wrap,clamp};
+module.exports={groundGrip,createSimulation,contact,tankHit,wrap,clamp};
 
 },
 "./equipment-series.cjs":function(module,require){
@@ -1699,13 +1712,13 @@ async function json(path){
  return res.json();
 }
 function arena(){
- return loading??=json('maps.json?v=23').then(maps=>{
+ return loading??=json('maps.json?v=24').then(maps=>{
   records=maps;
   return require('./arena.cjs').attachArena(new Bus(),{base:'/',maps,rules:maps.rules,lazyMaps:true});
  }).catch(e=>{loading=null;throw e});
 }
 function sandbox(){
- return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=23')]).then(([,data])=>{
+ return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=24')]).then(([,data])=>{
   records.SandboxBattle=data;
  }).catch(e=>{sandboxLoad=null;throw e});
 }
