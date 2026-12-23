@@ -2110,13 +2110,13 @@ async function json(path){
  return res.json();
 }
 function arena(){
- return loading??=json('maps.json?v=26').then(maps=>{
+ return loading??=json('maps.json?v=27').then(maps=>{
   records=maps;
   return require('./arena.cjs').attachArena(new Bus(),{base:'/',maps,rules:maps.rules,lazyMaps:true});
  }).catch(e=>{loading=null;throw e});
 }
 function sandbox(){
- return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=26')]).then(([,data])=>{
+ return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=27')]).then(([,data])=>{
   records.SandboxBattle=data;
  }).catch(e=>{sandboxLoad=null;throw e});
 }
