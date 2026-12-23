@@ -3,9 +3,9 @@
   let opened = false;
   const copy = {
     ru: {
-      update:'v29 · Условия боя',balance: 'Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.',
+      update:'v30 · Условия боя',balance: 'Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.',
       modes: 'Режимы', garage: 'Твой танк', footage: 'Кадры игры', play: 'Играть',
-      eyebrow: 'STEEL WARDEN · V29 · GITHUB',
+      eyebrow: 'STEEL WARDEN · V30 · GITHUB',
       intro: 'В комнатах выбери арену в разделе «Семь рубежей» или сразись с боссом в операции «Железный гигант».',
       watch: 'Смотреть обзор', note: 'Гостевой режим без регистрации. Управление — клавиатура и мышь.',
       scene: '01 / ПОЛИГОН SANDBOX', sceneNote: 'Реальный кадр локальной WebGL-сборки',
@@ -24,7 +24,7 @@
       screenshotAlt: 'Бой танка на полигоне Sandbox', garageAlt: 'Танк в ангаре Steel Warden', languages: 'Язык', skip: 'К режимам игры',
     },
     en: {
-      update:'v29 · Match rules',balance: 'Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.',
+      update:'v30 · Match rules',balance: 'Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.',
       modes: 'Modes', garage: 'Your tank', footage: 'Game footage', play: 'Play',
       eyebrow: 'TANK COMBAT · BROWSER PROTOTYPE',
       intro: 'Open Rooms in the hangar to play capture the flag with 20 bots.',
