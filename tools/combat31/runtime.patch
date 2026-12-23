@@ -1,0 +1,62 @@
+--- a/Assets/TankiIntegration/Runtime/Forge27.cs
++++ b/Assets/TankiIntegration/Runtime/Forge27.cs
+@@ -26,5 +26,5 @@
+         internal void Range29(float distanceSquared,float range){
+             if(foliage29){
+-                float limit=PilotControls.Busy?48:PilotControls.Target<=45?72:138;
++                float limit=PilotControls.Busy?42:PilotControls.Target<=45?64:138;
+                 limit+=display29.enabled?5:-5;
+                 bool show=distanceSquared<limit*limit;
+--- a/Assets/TankiIntegration/Runtime/ForgeDistrict.cs
++++ b/Assets/TankiIntegration/Runtime/ForgeDistrict.cs
+@@ -48,10 +48,15 @@
+         }
+     }
++    int detailPass31;
+     void Tick27(){
+         if(Time.time>=nextDetail27){
+-            nextDetail27=Time.time+.32f;
+-            float range=PilotControls.Busy?16:PilotControls.Target<=45?26:56;
+-            foreach(var item in scenery27)if(item&&item.gameObject.activeInHierarchy)
++            int stride=PilotControls.Busy||PilotControls.Target<=45?2:1;
++            nextDetail27=Time.time+.32f/stride;
++            detailPass31=(detailPass31+1)%stride;
++            float range=PilotControls.Busy?14:PilotControls.Target<=45?23:56;
++            for(int i=detailPass31;i<scenery27.Count;i+=stride)
+                 {
++                    var item=scenery27[i];
++                    if(!item||!item.gameObject.activeInHierarchy)continue;
+                     float d=ViewDistanceSquared(item.transform.position);
+                     item.Range29(d,range);
+--- a/Assets/TankiIntegration/Runtime/GarageBrowser.cs
++++ b/Assets/TankiIntegration/Runtime/GarageBrowser.cs
+@@ -38,5 +38,5 @@
+                 map=levels[levelIndex],title=GameLanguage.Tr(SandboxBattle.MapTitle(levels[levelIndex])),index=levelIndex,total=levels.Length,
+                 armor=Mathf.RoundToInt(BattleRules.Armor(hull)*BattleRules.ArmorMultiplier(hull)),
+-                shield=Mathf.RoundToInt(BattleRules.Shield(hull)),speed=BattleRules.MoveSpeed(hull)*BattleRules.SpeedMultiplier(hull),version="30"
++                shield=Mathf.RoundToInt(BattleRules.Shield(hull)),speed=BattleRules.MoveSpeed(hull)*BattleRules.SpeedMultiplier(hull),version="31"
+             });
+             if(json==lastView&&webActive)return;
+--- a/Assets/TankiIntegration/Runtime/PilotControls.cs
++++ b/Assets/TankiIntegration/Runtime/PilotControls.cs
+@@ -126,5 +126,5 @@
+             }
+             sampleSeconds+=Time.unscaledDeltaTime;sampleFrames++;
+-            if(sampleSeconds<2)return;
++            if(sampleSeconds<(PilotControls.Target<=45&&PilotControls.Pressure==0?1.25f:2f))return;
+             float fps=sampleFrames/sampleSeconds;
+             sampleFrames=0;sampleSeconds=0;
+@@ -138,5 +138,5 @@
+             int level=BrowserGraphics.Level;
+             int shadows=Mathf.Max(0,PilotControls.Shadows-(tier>=2?1:0));
+-            if(tier==3||(tier>=2&&PilotControls.Target<=45))shadows=0;
++            if(tier==3||(tier>=1&&PilotControls.Target<=45))shadows=0;
+             var mode=shadows==0?ShadowQuality.Disable:shadows==1?ShadowQuality.HardOnly:ShadowQuality.All;
+             if(QualitySettings.shadows!=mode)QualitySettings.shadows=mode;
+@@ -144,5 +144,5 @@
+             QualitySettings.shadowDistance=tier==0?shadowRange:Mathf.Min(shadowRange,tier==1?30:18);
+             QualitySettings.lodBias=Mathf.Max(.5f,(level==0?.6f:level==1?1:1.5f)*(1-.18f*tier));
+-            QualitySettings.pixelLightCount=PilotControls.Target==30?1:Mathf.Max(1,(level==0?1:level==1?2:4)-tier);
++            QualitySettings.pixelLightCount=PilotControls.Target<=45?1:Mathf.Max(1,(level==0?1:level==1?2:4)-tier);
+             // Keep gameplay geometry visible even in economy mode.
+             cameraRig.farClipPlane=Mathf.Max(130,PilotControls.Range*(1-.15f*tier));
