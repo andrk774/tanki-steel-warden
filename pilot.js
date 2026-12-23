@@ -20,7 +20,7 @@
      ['flash',0,100],['motion',0,100],['text',90,120],['shadows',0,2],['range',130,440]]){
   if(!Number.isInteger(pref[k])||pref[k]<min||pref[k]>max)pref[k]=defaults[k];
  }
- if(![30,60].includes(pref.fps))pref.fps=defaults.fps;
+ if(![30,45,60,75,90].includes(pref.fps))pref.fps=defaults.fps;
  let held=new Set(),tapped=0,focusKey=-1,frame=0,gamepadButtons=0;
  const touch={drive:0,turn:0,fire:false,x:0,y:0,aim:false};
  const overlay=el('div',null,'pilot-touch'),net=el('output',null,'pilot-net');
@@ -177,8 +177,9 @@
    const presets=el('div',null,'pilot-presets');
    for(const [label,shadows,range,fps,adaptive,low] of [
     [tr('Экономия','Power saving'),0,140,30,true,true],
-    [tr('Баланс','Balanced'),1,220,60,true,false],
-    [tr('Детализация','Detail'),2,360,60,false,false]
+    [tr('Баланс','Balanced'),1,220,45,true,false],
+    [tr('Детализация','Detail'),2,360,60,true,false],
+    [tr('Ультра','Ultra'),2,440,90,true,false]
    ]){
     const values={shadows,range,fps,adaptive,low};
     const preset=btn(label,()=>{Object.assign(pref,values);save();render();});
@@ -197,7 +198,7 @@
    setting('text',tr('Текст HUD, %','HUD text, %'),90,120,5);
    setting('shadows',tr('Тени, 0–2','Shadows, 0–2'),0,2);
    setting('range',tr('Дальность, м','View distance, m'),130,440,10);
-   setting('fps',tr('Цель, кадров/с','Target FPS'),30,60,30);
+   setting('fps',tr('Цель, кадров/с','Target FPS'),30,90,15);
    setting('adaptive',tr('Автонастройка графики','Adaptive graphics'));
    setting('low',tr('Эко-режим текстур','Smaller textures'));
    const compare=el('div',null,'comparison');
