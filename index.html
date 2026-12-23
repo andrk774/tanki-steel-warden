@@ -25,7 +25,7 @@
 <script>
 const canvas=document.getElementById('unity-canvas');
 const compactDevice=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
-const config={dataUrl:'release-cafc28fd988a2828/Build/WebGLStaging.data',frameworkUrl:'release-cafc28fd988a2828/Build/WebGLStaging.framework.js',codeUrl:'release-cafc28fd988a2828/Build/WebGLStaging.wasm',streamingAssetsUrl:'release-cafc28fd988a2828/StreamingAssets',companyName:"LocalTankiProject",productName:"Tanki Unity",productVersion:"28",devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5)};
+const config={dataUrl:'release-ebfb70ca06e7e8a6/Build/WebGLStaging.data',frameworkUrl:'release-ebfb70ca06e7e8a6/Build/WebGLStaging.framework.js',codeUrl:'release-ebfb70ca06e7e8a6/Build/WebGLStaging.wasm',streamingAssetsUrl:'release-ebfb70ca06e7e8a6/StreamingAssets',companyName:"LocalTankiProject",productName:"Tanki Unity",productVersion:"29",devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5)};
 // Limit the Unity buffer on touch devices. DOM menus retain native resolution.
 if(compactDevice||matchMedia('(pointer: coarse)').matches){
  const budget=compactDevice?921600:1280000;
@@ -44,5 +44,5 @@ function resizeWardenBuffer(){
 }
 resizeWardenBuffer();
 window.addEventListener('resize',resizeWardenBuffer);
-const loader=document.createElement('script');loader.src='release-cafc28fd988a2828/Build/WebGLStaging.loader.js';
-</script><link rel="stylesheet" href="pilot.css"><script src="guest.js?v=28"></script><script src="pilot.js?v=28"></script><script src="briefing.js?v=28"></script><script src="startup.js?v=2"></script><script src="landing.js"></script></body></html>
+const loader=document.createElement('script');loader.src='release-ebfb70ca06e7e8a6/Build/WebGLStaging.loader.js';
+</script><link rel="stylesheet" href="pilot.css"><script src="guest.js?v=29"></script><script src="pilot.js?v=29"></script><script src="briefing.js?v=29"></script><script src="startup.js?v=2"></script><script src="landing.js"></script></body></html>
