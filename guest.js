@@ -218,6 +218,12 @@ function attachArena(server,options={}){
     packet.activeSeconds=Math.floor(p.activeSeconds||0);
     packet.requiredSeconds=room.practice||room.closed||room.solo===7?0:room.solo===undefined?60:30;
     if(room.finished){
+     if(!room.summary31){
+      room.summary31=true;
+      window.dispatchEvent(new CustomEvent('warden-round-end',{detail:{
+       xp:Math.max(0,Math.floor(p.matchXP||0)),kills:p.kills||0,captures:p.captures||0
+      }}));
+     }
      packet.captureLog=room.captureLog;
      packet.rematch=!room.front&&round.canRepeat(room);
      packet.votes=[...room.players.values()].filter(t=>t.repeat).length;
@@ -2174,3 +2180,18 @@ window.WebSocket=class GuestSocket{
 }
 
 })();
+// Match totals are local to this guest round. Never grant account currency here.
+(()=>{
+ let timer,notice
+ function dismiss(){clearTimeout(timer);notice?.remove();notice=null}
+ window.addEventListener('tanki-scene',dismiss)
+ window.addEventListener('warden-round-end',({detail:{xp,kills,captures}})=>{
+  dismiss()
+  const en=document.documentElement.lang==='en'
+  notice=document.createElement('div')
+  notice.id='warden-summary';notice.role='status'
+  notice.textContent=(en?'Round':'За бой')+'   +'+xp+' XP    /    '+(en?'Kills ':'Подбито ')+kills+'    /    '+(en?'Captures ':'Захваты ')+captures
+  document.body.append(notice)
+  timer=setTimeout(dismiss,3600)
+ })
+})()

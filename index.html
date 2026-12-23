@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Steel Warden — танковый WebGL-прототип. Собери танк, освой пять операций и играй вместе с друзьями."><title>Steel Warden — Ангар</title>
-<link rel="stylesheet" href="loading.css">
+<link rel="stylesheet" href="loading.css?v=31">
 <link rel="stylesheet" href="interface.css">
 </head>
 <body>
@@ -25,12 +25,12 @@
 <script>
 const canvas=document.getElementById('unity-canvas');
 const compactDevice=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
-const config={dataUrl:'release-8c474fa6df681eb4/Build/WebGLStaging.data',frameworkUrl:'release-8c474fa6df681eb4/Build/WebGLStaging.framework.js',codeUrl:'release-8c474fa6df681eb4/Build/WebGLStaging.wasm',streamingAssetsUrl:'release-8c474fa6df681eb4/StreamingAssets',companyName:"LocalTankiProject",productName:"Tanki Unity",productVersion:"30",devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5)};
+const config={dataUrl:'release-8c474fa6df681eb4/Build/WebGLStaging.data',frameworkUrl:'release-8c474fa6df681eb4/Build/WebGLStaging.framework.js',codeUrl:'release-8c474fa6df681eb4/Build/WebGLStaging.wasm',streamingAssetsUrl:'release-8c474fa6df681eb4/StreamingAssets',companyName:"LocalTankiProject",productName:"Tanki Unity",productVersion:"31",devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5)};
 // Limit the Unity buffer on touch devices. DOM menus retain native resolution.
 if(compactDevice||matchMedia('(pointer: coarse)').matches){
- const budget=compactDevice?921600:1280000;
+ const budget=compactDevice?720000:1040000;
  const area=Math.max(1,innerWidth*innerHeight);
- config.devicePixelRatio=Math.min(config.devicePixelRatio,Math.max(1,Math.sqrt(budget/area)),compactDevice?1:1.12);
+ config.devicePixelRatio=Math.min(config.devicePixelRatio,Math.max(.75,Math.sqrt(budget/area)),compactDevice?.9:1.05);
 }
 // Unity owns the drawing buffer between actual viewport resizes.
  // CSS keeps the canvas full screen even at the lowest graphics tier.
@@ -45,4 +45,4 @@ function resizeWardenBuffer(){
 resizeWardenBuffer();
 window.addEventListener('resize',resizeWardenBuffer);
 const loader=document.createElement('script');loader.src='release-8c474fa6df681eb4/Build/WebGLStaging.loader.js';
-</script><link rel="stylesheet" href="pilot.css"><script src="guest.js?v=30"></script><script src="pilot.js?v=30"></script><script src="briefing.js?v=30"></script><script src="startup.js?v=2"></script><script src="landing.js"></script></body></html>
+</script><link rel="stylesheet" href="pilot.css"><script src="guest.js?v=31"></script><script src="pilot.js?v=31"></script><script src="briefing.js?v=31"></script><script src="startup.js?v=2"></script><script src="landing.js?v=31"></script></body></html>

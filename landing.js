@@ -3,9 +3,9 @@
   let opened = false;
   const copy = {
     ru: {
-      update:'v30 · Условия боя',balance: 'Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.',
+      catalog:'3D-каталог · 63',update:'v31 · Условия боя',balance: 'Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.',
       modes: 'Режимы', garage: 'Твой танк', footage: 'Кадры игры', play: 'Играть',
-      eyebrow: 'STEEL WARDEN · V30 · GITHUB',
+      eyebrow: 'STEEL WARDEN · V31 · GITHUB',
       intro: 'В комнатах выбери арену в разделе «Семь рубежей» или сразись с боссом в операции «Железный гигант».',
       watch: 'Смотреть обзор', note: 'Гостевой режим без регистрации. Управление — клавиатура и мышь.',
       scene: '01 / ПОЛИГОН SANDBOX', sceneNote: 'Реальный кадр локальной WebGL-сборки',
@@ -24,7 +24,7 @@
       screenshotAlt: 'Бой танка на полигоне Sandbox', garageAlt: 'Танк в ангаре Steel Warden', languages: 'Язык', skip: 'К режимам игры',
     },
     en: {
-      update:'v30 · Match rules',balance: 'Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.',
+      catalog:'3D gallery · 63',update:'v31 · Match rules',balance: 'Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.',
       modes: 'Modes', garage: 'Your tank', footage: 'Game footage', play: 'Play',
       eyebrow: 'TANK COMBAT · BROWSER PROTOTYPE',
       intro: 'Open Rooms in the hangar to play capture the flag with 20 bots.',
@@ -58,7 +58,7 @@
       <div class="sw-languages"><button type="button" data-lang="ru">RU</button><button type="button" data-lang="en">EN</button></div>
     </header>
     <section class="sw-hero sw-wrap" id="sw-home"><div class="sw-hero-copy"><p class="sw-kicker" data-copy="eyebrow"></p><h1>STEEL<br><span>WARDEN</span></h1><p class="sw-intro" data-copy="intro"></p>
-      <div class="sw-actions"><button class="sw-button" type="button" data-play><span data-copy="play"></span><span class="sw-arrow" aria-hidden="true"></span></button><a class="sw-text-button" href="#sw-footage"><span aria-hidden="true">▷</span> <span data-copy="watch"></span></a></div><p class="sw-note" data-copy="note"></p></div>
+      <div class="sw-actions"><button class="sw-button" type="button" data-play><span data-copy="play"></span><span class="sw-arrow" aria-hidden="true"></span></button><a class="sw-text-button" href="catalog/" data-copy="catalog"></a></div><div><a class="sw-text-button" href="#sw-footage"><span aria-hidden="true">▷</span> <span data-copy="watch"></span></a></div><p class="sw-note" data-copy="note"></p></div>
       <img class="sw-cover" src="warden-arrival.jpg" alt="" fetchpriority="high">
     </section>
     <section class="sw-section sw-wrap" id="sw-modes" tabindex="-1"><div class="sw-section-heading"><p class="sw-kicker">01 / <span data-copy="modes"></span></p><h2 data-copy="modesTitle"></h2><p data-copy="modesIntro"></p></div>      <figure class="sw-hero-frame"><img src="media/sandbox.png" width="1366" height="768" data-alt="screenshotAlt" loading="lazy"><figcaption><b data-copy="scene"></b><span data-copy="sceneNote"></span></figcaption><span class="sw-cross" aria-hidden="true">+</span></figure><div class="sw-mode-grid"></div><div class="sw-network"><span class="sw-network-mark" aria-hidden="true">↗↗</span><div><h3 data-copy="network"></h3><p data-copy="networkText"></p></div><button class="sw-button sw-small" type="button" data-play data-copy="play"></button></div></section>
