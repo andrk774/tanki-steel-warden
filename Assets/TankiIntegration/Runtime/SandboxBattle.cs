@@ -295,7 +295,7 @@ namespace TankiIntegration
         void OnApplicationFocus(bool focus){if(!focus && Running)state=State.Paused;}
         void OnDestroy()
         {
-            ResetPilotGraphics();ReleaseClimate();ReleaseAtmosphere();
+            ResetPilotGraphics();ReleaseClimate();ReleaseAtmosphere();exhibits.Dispose();
             DestroySupplies();ReleaseGunParts();
             BattleSoundSettings.Save();
             if(networkActive)ArenaClose();

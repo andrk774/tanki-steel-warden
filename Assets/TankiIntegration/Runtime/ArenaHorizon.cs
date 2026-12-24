@@ -6,6 +6,24 @@ namespace TankiIntegration
 {
     public sealed partial class SandboxBattle
     {
+        readonly HybridScenery.HybridProps exhibits = new HybridScenery.HybridProps();
+
+        void BuildExhibits(Bounds b)
+        {
+            // Static silhouettes beyond the arena. They never enter the tank roster.
+            bool simple=Application.isMobilePlatform || BrowserGraphics.Level==0;
+            var row=new GameObject("Museum perimeter").transform;
+            row.SetParent(transform,false);
+            row.position=b.center;
+            row.rotation=Quaternion.identity;
+            float x=b.extents.x+15, z=b.extents.z+15;
+            exhibits.Place(row,"Hunter",new Vector3(-13,0,z),-22,12,simple);
+            exhibits.Place(row,"Titan",new Vector3(3,0,z),22,12,simple);
+            exhibits.Place(row,"Crane",new Vector3(x,0,14),-90,26,simple);
+            exhibits.Place(row,"Palace",new Vector3(-18,0,-z-6),90,30,simple);
+            exhibits.Place(row,"Robot",new Vector3(-x,0,11),165,15,simple);
+        }
+
         // Batch decorative structures outside the playable NavMesh. No colliders or AI obstacles.
         void BuildHorizon(bool mill,bool pit,Material stripe)
         {
@@ -13,6 +31,8 @@ namespace TankiIntegration
             if(vertices.Length==0)return;
             var bounds=new Bounds(vertices[0],Vector3.zero);
             foreach(var point in vertices)bounds.Encapsulate(point);
+            BuildExhibits(bounds);
+            if(!stripe)return;
             var frame=new List<CombineInstance>();
             var trim=new List<CombineInstance>();
             var template=GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -77,6 +97,7 @@ namespace TankiIntegration
                 go.AddComponent<MeshFilter>().sharedMesh=combined;
                 var r=go.AddComponent<MeshRenderer>();r.sharedMaterial=material;
                 r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows=false;
             }
             Batch(frame,dark);Batch(trim,stripe);
         }

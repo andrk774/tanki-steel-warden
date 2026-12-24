@@ -16,7 +16,7 @@ namespace TankiIntegration
             bool mill=arena=="FoundryBattle",pit=arena=="QuarryBattle";
             sunTone=sun.color;
             sunShadow=sun.shadowStrength;
-            if(BrowserGraphics.Level==0)return;
+            if(BrowserGraphics.Level==0){ BuildHorizon(mill,pit,null); return; }
             // Paint only short spans that fit a single surface. No new physics bodies.
             var verts=new List<Vector3>();
             var faces=new List<int>();
