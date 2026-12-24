@@ -2,6 +2,7 @@ import * as T from 'three'
 import {gsap} from 'gsap'
 const $=s=>document.querySelector(s), canvas=$('canvas'),status=$('#status')
 const small=matchMedia('(pointer:coarse)').matches, calm=matchMedia('(prefers-reduced-motion:reduce)').matches
+let lite=small
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(34,1,.05,50),rig=new T.Group()
 const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:!small})
 scene.add(rig,new T.HemisphereLight(0xe9f6ff,0xb5a695,1.65))
@@ -21,7 +22,7 @@ let items,id=0,visible=[],seq=0,dirty=true,spin=!calm,tilt=.32,drag,last=0,motio
 const invalidate=()=>dirty=true
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight
- renderer.setPixelRatio(Math.min(devicePixelRatio,small?1.15:1.7,Math.sqrt(1450000/(w*h))))
+ renderer.setPixelRatio(Math.min(devicePixelRatio,lite?1:small?1.15:1.7,Math.sqrt(1450000/(w*h))))
  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();invalidate()
 }
 new ResizeObserver(resize).observe(canvas);resize()
@@ -57,13 +58,19 @@ function assemble(){
 $('#build').onclick=assemble
 async function get(path){let r=await fetch(path);if(!r.ok)throw Error(path);return r}
 async function load(i,k,scale,dy){
- const path=i+'-'+k
+ const mobile=lite
+ const path=(mobile?'mobile/':'')+i+'-'+k
  const bytes=await (await get(path+'.bin')).arrayBuffer(),[n,m]=new Uint32Array(bytes,0,2)
- const texture=await new T.TextureLoader().loadAsync(path+'.webp');texture.colorSpace=T.SRGBColorSpace
+ const texture=await new T.TextureLoader().loadAsync((mobile?'mobile/'+i:path)+'.webp');texture.colorSpace=T.SRGBColorSpace
  const geometry=new T.BufferGeometry(),a=new T.InterleavedBuffer(new Int16Array(bytes,8,n*8),8)
  for(const [key,size,start] of [['position',3,0],['normal',3,3],['uv',2,6]])geometry.setAttribute(key,new T.InterleavedBufferAttribute(a,size,start,true))
  geometry.setIndex(new T.BufferAttribute(new Uint16Array(bytes,8+16*n,m),1))
- const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({map:texture,side:T.DoubleSide,metalness:i<=18?.26:.04,roughness:.68}))
+ if(mobile){
+  const ao=new Uint8Array(bytes,8+16*n+2*m,n),colors=new Uint8Array(3*n)
+  for(let j=0;j<n;j++)colors.fill(Math.round(51+ao[j]*.8),j*3,j*3+3)
+  geometry.setAttribute('color',new T.BufferAttribute(colors,3,true))
+ }
+ const mesh=new T.Mesh(geometry,mobile?new T.MeshLambertMaterial({map:texture,side:T.DoubleSide,vertexColors:true}):new T.MeshStandardMaterial({map:texture,side:T.DoubleSide,metalness:i<=18?.26:.04,roughness:.68}))
  mesh.scale.set(...scale);mesh.position.y=dy;mesh.userData.texture=texture
  return mesh
 }
@@ -104,6 +111,13 @@ function list(){
  else if(!visible.includes(id))show(visible[0])
  else nav.querySelector('[value="'+id+'"]').setAttribute('aria-pressed',true)
 }
+const quality=$('#quality')
+function label(){
+ quality.textContent=lite?'Лёгкий режим':'Все детали'
+ quality.setAttribute('aria-pressed',String(lite))
+}
+label()
+quality.onclick=()=>{lite=!lite;label();resize();if(id)show(id)}
 $('#query').oninput=list;$('#group').onchange=list
 for(const d of [-1,1])$(d<0?'#prev':'#next').onclick=()=>{
  show(visible[(visible.indexOf(id)+d+visible.length)%visible.length]);$('nav [aria-pressed=true]').scrollIntoView({block:'nearest'})}

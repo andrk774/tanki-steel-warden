@@ -12,6 +12,10 @@ for(let i=1;i<=63;i++){
  await p.waitForFunction(()=>document.querySelector('#status').textContent==='',null,{timeout:30000})
  if([1,18,52,63].includes(i)){await p.waitForTimeout(1300);await p.screenshot({path:'./'+i+'.png'})}
 }
+assert.equal(await p.locator('#quality').getAttribute('aria-pressed'),'true')
+await p.tap('#quality')
+await p.waitForFunction(()=>document.querySelector('#status').textContent==='')
+assert.equal(await p.locator('#quality').getAttribute('aria-pressed'),'false')
 await p.tap('#scan');await p.tap('#build');await p.fill('#query','Titan');assert.equal(await p.locator('nav button').count(),1)
 await p.setViewportSize({width:844,height:390});await p.waitForTimeout(1100);await p.screenshot({path:'./land.png'})
 console.log(errors);assert(!errors.length);console.log('63 OK')

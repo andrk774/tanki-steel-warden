@@ -26,6 +26,21 @@
 const canvas=document.getElementById('unity-canvas');
 const compactDevice=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
 const config={dataUrl:'Build/{{{ DATA_FILENAME }}}',frameworkUrl:'Build/{{{ FRAMEWORK_FILENAME }}}',codeUrl:'Build/{{{ CODE_FILENAME }}}',streamingAssetsUrl:'StreamingAssets',companyName:{{{ JSON.stringify(COMPANY_NAME) }}},productName:{{{ JSON.stringify(PRODUCT_NAME) }}},productVersion:{{{ JSON.stringify(PRODUCT_VERSION) }}},devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5)};
-if(compactDevice)config.devicePixelRatio=1;
+if(matchMedia('(pointer:coarse)').matches){
+ const pixels=Math.max(1,innerWidth*innerHeight);
+ config.devicePixelRatio=Math.min(config.devicePixelRatio,compactDevice?.9:1.1,Math.sqrt((compactDevice?720000:1040000)/pixels));
+ // Let Unity own the buffer after initial sizing so dynamic resolution is stable.
+ config.matchWebGLToCanvasSize=false;
+ let viewport='';
+ function sizePhone(){
+  const key=innerWidth+'x'+innerHeight;
+  if(viewport===key||!innerWidth||!innerHeight)return;
+  viewport=key;
+  canvas.width=Math.round(innerWidth*config.devicePixelRatio);
+  canvas.height=Math.round(innerHeight*config.devicePixelRatio);
+ }
+ sizePhone();
+ window.addEventListener('resize',sizePhone);
+}else if(compactDevice)config.devicePixelRatio=1;
 const loader=document.createElement('script');loader.src='Build/{{{ LOADER_FILENAME }}}';
 </script><link rel="stylesheet" href="pilot.css"><script src="pilot.js"></script><script src="briefing.js"></script><script src="startup.js?v=2"></script><script src="landing.js"></script></body></html>
