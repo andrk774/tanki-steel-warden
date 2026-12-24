@@ -1,0 +1,457 @@
+[
+ {
+  "part": "1-0",
+  "error": 0.013946,
+  "repaired": 0,
+  "desktop": 4168,
+  "mobile": 2843
+ },
+ {
+  "part": "2-0",
+  "error": 0.013796,
+  "repaired": 0,
+  "desktop": 4188,
+  "mobile": 3459
+ },
+ {
+  "part": "3-0",
+  "error": 0.01362,
+  "repaired": 0,
+  "desktop": 4148,
+  "mobile": 3662
+ },
+ {
+  "part": "4-0",
+  "error": 0.013808,
+  "repaired": 0,
+  "desktop": 4168,
+  "mobile": 2949
+ },
+ {
+  "part": "5-0",
+  "error": 0.013975,
+  "repaired": 0,
+  "desktop": 4188,
+  "mobile": 3448
+ },
+ {
+  "part": "6-0",
+  "error": 0.013986,
+  "repaired": 0,
+  "desktop": 4148,
+  "mobile": 3396
+ },
+ {
+  "part": "7-0",
+  "error": 0.013977,
+  "repaired": 0,
+  "desktop": 4166,
+  "mobile": 3361
+ },
+ {
+  "part": "8-0",
+  "error": 0.005524,
+  "repaired": 0,
+  "desktop": 3600,
+  "mobile": 2445
+ },
+ {
+  "part": "9-0",
+  "error": 0.01138,
+  "repaired": 0,
+  "desktop": 3600,
+  "mobile": 2447
+ },
+ {
+  "part": "10-0",
+  "error": 0.004445,
+  "repaired": 0,
+  "desktop": 3598,
+  "mobile": 2445
+ },
+ {
+  "part": "11-0",
+  "error": 0.006095,
+  "repaired": 0,
+  "desktop": 3178,
+  "mobile": 2155
+ },
+ {
+  "part": "12-0",
+  "error": 0.005451,
+  "repaired": 0,
+  "desktop": 3076,
+  "mobile": 2090
+ },
+ {
+  "part": "13-0",
+  "error": 0.008418,
+  "repaired": 0,
+  "desktop": 3600,
+  "mobile": 2447
+ },
+ {
+  "part": "14-0",
+  "error": 0.008281,
+  "repaired": 0,
+  "desktop": 3600,
+  "mobile": 2442
+ },
+ {
+  "part": "15-0",
+  "error": 0.008963,
+  "repaired": 0,
+  "desktop": 3600,
+  "mobile": 2440
+ },
+ {
+  "part": "16-0",
+  "error": 0.012742,
+  "repaired": 0,
+  "desktop": 3600,
+  "mobile": 2448
+ },
+ {
+  "part": "17-0",
+  "error": 0.012634,
+  "repaired": 0,
+  "desktop": 3600,
+  "mobile": 2437
+ },
+ {
+  "part": "18-0",
+  "error": 0.013781,
+  "repaired": 0,
+  "desktop": 4148,
+  "mobile": 3187
+ },
+ {
+  "part": "18-1",
+  "error": 0.006967,
+  "repaired": 0,
+  "desktop": 1528,
+  "mobile": 1038
+ },
+ {
+  "part": "19-0",
+  "error": 0.013434,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1924
+ },
+ {
+  "part": "20-0",
+  "error": 0.013982,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1575
+ },
+ {
+  "part": "21-0",
+  "error": 0.013842,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1583
+ },
+ {
+  "part": "22-0",
+  "error": 0.013798,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1511
+ },
+ {
+  "part": "23-0",
+  "error": 0.013928,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1977
+ },
+ {
+  "part": "24-0",
+  "error": 0.013244,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1994
+ },
+ {
+  "part": "25-0",
+  "error": 0.013756,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1934
+ },
+ {
+  "part": "26-0",
+  "error": 0.013798,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1201
+ },
+ {
+  "part": "27-0",
+  "error": 0.013942,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1573
+ },
+ {
+  "part": "28-0",
+  "error": 0.011723,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1188
+ },
+ {
+  "part": "29-0",
+  "error": 0.008523,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1187
+ },
+ {
+  "part": "30-0",
+  "error": 0.013711,
+  "repaired": 0,
+  "desktop": 2616,
+  "mobile": 2378
+ },
+ {
+  "part": "31-0",
+  "error": 0.013626,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 2017
+ },
+ {
+  "part": "32-0",
+  "error": 0.013882,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1956
+ },
+ {
+  "part": "33-0",
+  "error": 0.012804,
+  "repaired": 0,
+  "desktop": 2806,
+  "mobile": 2591
+ },
+ {
+  "part": "34-0",
+  "error": 0.013779,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1825
+ },
+ {
+  "part": "35-0",
+  "error": 0.013439,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 2057
+ },
+ {
+  "part": "36-0",
+  "error": 0.013944,
+  "repaired": 6,
+  "desktop": 2200,
+  "mobile": 2095
+ },
+ {
+  "part": "37-0",
+  "error": 0.013693,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 2025
+ },
+ {
+  "part": "38-0",
+  "error": 0.013914,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1610
+ },
+ {
+  "part": "39-0",
+  "error": 0.013901,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 2061
+ },
+ {
+  "part": "40-0",
+  "error": 0.013948,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1600
+ },
+ {
+  "part": "41-0",
+  "error": 0.013209,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1187
+ },
+ {
+  "part": "42-0",
+  "error": 0.013861,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1784
+ },
+ {
+  "part": "43-0",
+  "error": 0.013899,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1296
+ },
+ {
+  "part": "44-0",
+  "error": 0.013773,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1906
+ },
+ {
+  "part": "45-0",
+  "error": 0.013722,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1783
+ },
+ {
+  "part": "46-0",
+  "error": 0.01367,
+  "repaired": 0,
+  "desktop": 2220,
+  "mobile": 2101
+ },
+ {
+  "part": "47-0",
+  "error": 0.01393,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 2068
+ },
+ {
+  "part": "48-0",
+  "error": 0.013781,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1981
+ },
+ {
+  "part": "49-0",
+  "error": 0.013627,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 2061
+ },
+ {
+  "part": "50-0",
+  "error": 0.013843,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1330
+ },
+ {
+  "part": "51-0",
+  "error": 0.013759,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 2044
+ },
+ {
+  "part": "52-0",
+  "error": 0.012954,
+  "repaired": 0,
+  "desktop": 4114,
+  "mobile": 3932
+ },
+ {
+  "part": "52-1",
+  "error": 0.013916,
+  "repaired": 0,
+  "desktop": 2200,
+  "mobile": 1899
+ },
+ {
+  "part": "53-0",
+  "error": 0.0118,
+  "repaired": 0,
+  "desktop": 1500,
+  "mobile": 1479
+ },
+ {
+  "part": "54-0",
+  "error": 0.013926,
+  "repaired": 0,
+  "desktop": 1500,
+  "mobile": 1489
+ },
+ {
+  "part": "55-0",
+  "error": 0.013958,
+  "repaired": 0,
+  "desktop": 1500,
+  "mobile": 1244
+ },
+ {
+  "part": "56-0",
+  "error": 0.013793,
+  "repaired": 24,
+  "desktop": 1604,
+  "mobile": 1572
+ },
+ {
+  "part": "57-0",
+  "error": 0.013707,
+  "repaired": 0,
+  "desktop": 1500,
+  "mobile": 1450
+ },
+ {
+  "part": "58-0",
+  "error": 0.013963,
+  "repaired": 0,
+  "desktop": 1500,
+  "mobile": 1452
+ },
+ {
+  "part": "59-0",
+  "error": 0.013972,
+  "repaired": 0,
+  "desktop": 1500,
+  "mobile": 1169
+ },
+ {
+  "part": "60-0",
+  "error": 0.013989,
+  "repaired": 4,
+  "desktop": 1500,
+  "mobile": 1267
+ },
+ {
+  "part": "61-0",
+  "error": 0.013855,
+  "repaired": 0,
+  "desktop": 1824,
+  "mobile": 1708
+ },
+ {
+  "part": "62-0",
+  "error": 0.013676,
+  "repaired": 0,
+  "desktop": 1500,
+  "mobile": 1316
+ },
+ {
+  "part": "63-0",
+  "error": 0.013801,
+  "repaired": 0,
+  "desktop": 1500,
+  "mobile": 1274
+ }
+]
