@@ -107,7 +107,7 @@
     if(silent)polling=true;else setBusy(true);
     if(!silent)status.textContent=text('Подключение…','Connecting…');
     try{
-      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);let response,data;
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);let response,data;
       try{response=await fetch('/player/lobby',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal});data=await response.json();}finally{clearTimeout(timer);}
       if(request!==sequence||!dialog.open)return;
       if(!response.ok)throw Error(errors[data.error]?text(...errors[data.error]):text('Не удалось обновить комнаты. Повторите попытку.','Could not update rooms. Please try again.'));

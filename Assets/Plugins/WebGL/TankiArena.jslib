@@ -61,7 +61,8 @@ mergeInto(LibraryManager.library, {
       };
       socket.onerror=function(){};
     }
-    connect();
+    // Warm up the scene before the handshake. connect checks generation.
+    requestAnimationFrame(function(){requestAnimationFrame(connect);});
   },
   ArenaSend: function(messagePtr) {var socket=window.tankiArena;if(socket && socket.readyState===1 && socket.bufferedAmount<4096)socket.send(UTF8ToString(messagePtr));},
   ArenaClose: function() {clearTimeout(window.wardenLease);window.wardenEntry=null;window.tankiArenaGeneration=(window.tankiArenaGeneration||0)+1;clearTimeout(window.tankiReconnectTimer);var socket=window.tankiArena;window.tankiArena=null;if(socket){socket.onclose=null;socket.onmessage=null;socket.close();}}
