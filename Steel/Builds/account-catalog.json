@@ -1,0 +1,124 @@
+{
+    "paints": [
+        {
+            "name": "Amber",
+            "price": 150
+        },
+        {
+            "name": "Amethyst",
+            "price": 1400
+        },
+        {
+            "name": "Arctic",
+            "price": 100
+        },
+        {
+            "name": "Aurum",
+            "price": 1800
+        },
+        {
+            "name": "Carbon",
+            "price": 200
+        },
+        {
+            "name": "Circuit",
+            "price": 200
+        },
+        {
+            "name": "Cobalt",
+            "price": 150
+        },
+        {
+            "name": "Copper",
+            "price": 150
+        },
+        {
+            "name": "Crimson",
+            "price": 150
+        },
+        {
+            "name": "Cryosteel",
+            "price": 1000
+        },
+        {
+            "name": "Desert",
+            "price": 100
+        },
+        {
+            "name": "Emerald",
+            "price": 150
+        },
+        {
+            "name": "Glacier",
+            "price": 200
+        },
+        {
+            "name": "Hazard",
+            "price": 200
+        },
+        {
+            "name": "Jungle",
+            "price": 100
+        },
+        {
+            "name": "Magma",
+            "price": 200
+        },
+        {
+            "name": "Mint",
+            "price": 250
+        },
+        {
+            "name": "Nightfall",
+            "price": 100
+        },
+        {
+            "name": "Obsidian",
+            "price": 250
+        },
+        {
+            "name": "Ocean",
+            "price": 250
+        },
+        {
+            "name": "Pulse",
+            "price": 200
+        },
+        {
+            "name": "Sandstorm",
+            "price": 250
+        },
+        {
+            "name": "Skin Frost",
+            "price": 1000
+        },
+        {
+            "name": "Skin Prism",
+            "price": 1400
+        },
+        {
+            "name": "Skin Sovereign",
+            "price": 1800
+        },
+        {
+            "name": "Solar",
+            "price": 250
+        },
+        {
+            "name": "Taiga",
+            "price": 100
+        },
+        {
+            "name": "Titanium",
+            "price": 250
+        },
+        {
+            "name": "Urban",
+            "price": 100
+        },
+        {
+            "name": "Violet",
+            "price": 150
+        }
+    ]
+}
