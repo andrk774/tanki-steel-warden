@@ -700,7 +700,7 @@ namespace TankiIntegration
             TrainingHUD();
             if(networkActive){NetworkMenu();if(networkFinished)return;}
             if(watching&&Running){TeamHUD();return;}
-            if(Running)DeveloperHUD();
+            if(Running&&(showKeys||movementEnabled||!string.IsNullOrEmpty(developerMessage)))DeveloperHUD();
             TeamHUD();
             if(Running)
             {
@@ -724,7 +724,11 @@ namespace TankiIntegration
                 {
                     bool blocked=networkActive?barrelCovered:playerTank.Blocked(playerTank.NextOrigin,out _);
                     int side=networkActive?nextSide:playerTank.NextSide;
-                    if(blocked)Text(WardenText("Ствол за укрытием","Barrel blocked"),670,689,360,35,smallStyle);
+                    if(blocked){
+                        // Keep the warning above the movement panel (y 680–745).
+                        HudPanel(new Rect(615,610,370,58),Coral);
+                        Text(WardenText("Ствол за укрытием","Barrel blocked"),638,620,334,45);
+                    }
                     var pointer=HudPointer;
                     float x=pointer.x,y=pointer.y,gap=5+5*(1-reload);
                     var color=blocked?Color.red:Time.time<flashUntil?gold:Color.white;
