@@ -1,8 +1,8 @@
 (() => {
   'use strict';
   const text=(ru,en)=>document.documentElement.lang==='en'?en:ru;
-  const maps={SandboxBattle:'Sandbox',FoundryBattle:()=>text('Литейная','Foundry'),QuarryBattle:()=>text('Карьер','Quarry'),HeliosBattle:()=>text('Гелиос','Helios'),LockBattle:()=>text('Шлюз','Lock'),PripyatBattle:()=>text('Припять','Pripyat'),ChernobylBattle:()=>text('Чернобыль','Chernobyl'),NeonBattle:()=>text('Неоновый мегаполис','Neon Metropolis'),PortBattle:()=>text('Порт','Port'),VolcanoBattle:()=>text('Вулкан','Volcano'),ForestBattle:()=>text('Лесной рубеж','Forest Line'),RuinsBattle:()=>text('Мёртвый город','Dead City'),PolarBattle:()=>text('Полярная база','Polar Base')};
-  const sectors={ChernobylBattle:14,PripyatBattle:13,LockBattle:12,HeliosBattle:11,NeonBattle:10,PortBattle:9,VolcanoBattle:8,ForestBattle:7,RuinsBattle:6,PolarBattle:5,SandboxBattle:3,FoundryBattle:1,QuarryBattle:2};
+  const maps={StationBattle:()=>text('Северная станция','North Station'),BreakwaterBattle:()=>text('Ледовый порт','Ice Harbor'),MesaBattle:()=>text('Медный каньон','Copper Canyon'),SandboxBattle:'Sandbox',FoundryBattle:()=>text('Литейная','Foundry'),QuarryBattle:()=>text('Карьер','Quarry'),HeliosBattle:()=>text('Гелиос','Helios'),LockBattle:()=>text('Шлюз','Lock'),PripyatBattle:()=>text('Припять','Pripyat'),ChernobylBattle:()=>text('Чернобыль','Chernobyl'),NeonBattle:()=>text('Неоновый мегаполис','Neon Metropolis'),PortBattle:()=>text('Порт','Port'),VolcanoBattle:()=>text('Вулкан','Volcano'),ForestBattle:()=>text('Лесной рубеж','Forest Line'),RuinsBattle:()=>text('Мёртвый город','Dead City'),PolarBattle:()=>text('Полярная база','Polar Base')};
+  const sectors={StationBattle:15,BreakwaterBattle:16,MesaBattle:17,ChernobylBattle:14,PripyatBattle:13,LockBattle:12,HeliosBattle:11,NeonBattle:10,PortBattle:9,VolcanoBattle:8,ForestBattle:7,RuinsBattle:6,PolarBattle:5,SandboxBattle:3,FoundryBattle:1,QuarryBattle:2};
   function roomArt(id){
     const image=el('img',null,'sw-room-art');
     image.alt='';image.width=102;image.height=62;
@@ -53,6 +53,9 @@
     if(!points.length)return;
     const id=select.value;
     const tactics={
+      StationBattle:[text('Железнодорожный узел','Freight yard'),text('На мокрых рельсах тормози заранее. Заходи к депо через боковые проезды.','Brake early on wet rails. Flank the depot via the service roads.')],
+      BreakwaterBattle:[text('Три переправы','Three crossings'),text('На мостах скользко. Снижай скорость до въезда и прикрывай центральный пролёт.','Slow down before the icy bridges. Cover the middle span.')],
+      MesaBattle:[text('Каменные гряды','Rocky ridges'),text('В песке на флангах гусеницы буксуют. Используй скалы, чтобы разорвать линию огня.','Expect track slip on the sandy flanks. Break line of sight behind the ridges.')],
       SandboxBattle:[text('Разные высоты','Split levels'),text('Западный фланг выше восточного. Перед выстрелом с A проверь склон к C.','The west flank rises above the east. Check the slope from A toward C before firing.')],
       FoundryBattle:[text('Северная дуга','Northern arc'),text('Обе крайние точки на севере. Держи B на возвышении, пока союзник обходит фланг.','Both outer points are north. Hold the elevated B while an ally flanks.')],
       PolarBattle:[text('Ледовая полоса','Ice strip'),text('Прячься за ангарами и прикрывай ледовую полосу.','Use the hangars to cover the ice strip.')],
@@ -179,6 +182,20 @@
     b.append(el('small','0'+n+'  /  '+text('ФЛАГИ','CTF')),plan26(n),el('strong',atlasNames[n]));
     b.onclick=()=>call({action:'atlas',atlas:n,night:clock26.selectedIndex===1});atlasGrid.append(b);
   }
+  const fronts=el('div',null,'flag-grid');
+  for(const [id,ru,en] of [
+    ['StationBattle','Депо и пути','Depot & rails'],
+    ['BreakwaterBattle','Три моста','Three bridges'],
+    ['MesaBattle','Песчаные склоны','Sandy slopes']
+  ]){
+    const btn=el('button');btn.type='button';btn.dataset.steel=id;
+    btn.append(roomArt(id),el('strong',mapName(id)),el('small',text(ru,en)+'  →'));
+    btn.onclick=()=>call({action:'cup',map:id});fronts.append(btn);
+  }
+  cupBox.append(el('h3',text('Стальной фронт  ·  10 на 10','Steel Front  ·  10 vs 10')),
+    el('p',text('Доставьте три флага на свою базу. На льду и мокрых рельсах тормозите заранее.',
+      'Return three flags to base. Brake early on ice and wet rails.')),fronts);
+  fronts.style.marginBottom='22px';
   cupBox.append(atlasHead,el('p',text('Доставьте три флага. Золотые площадки перебрасывают через разлом, бирюзовые ведут в тыл. Выстрел в оранжевую опору обрушит верхний мост.','Capture three flags. Gold pads launch you across the gap, cyan pads lead behind enemy lines. Shoot an orange pier to drop the high bridge.')),atlasGrid);
   cupBox.append(ironHead,missions);
   const routes=el('div',null,'flag-grid');
@@ -240,7 +257,7 @@
     if(silent)polling=true;else setBusy(true);
     if(!silent)status.textContent=text('Подключение…','Connecting…');
     try{
-      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);let response,data;
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);let response,data;
       try{response=await fetch('/player/lobby',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal});data=await response.json();}finally{clearTimeout(timer);}
       if(request!==sequence||!dialog.open)return;
       if(!response.ok)throw Error(errors[data.error]?text(...errors[data.error]):text('Не удалось обновить комнаты. Повторите попытку.','Could not update rooms. Please try again.'));
@@ -277,7 +294,7 @@
     content.replaceChildren();content.dataset.snapshot=JSON.stringify(data);
     const selected=el('section',null,'sw-lobby-selected');content.append(selected);
     if(data.reservation){
-      const r=data.reservation;selected.append(r.atlas?plan26(r.atlas):roomArt(r.map),el('h3',text('Ваша комната','Your room')),el('p',(r.atlas?atlasNames[r.atlas]+' · '+timeName(r.night):r.operation?text(...operations[r.operation-1])+' · '+mapName(r.map):r.room.startsWith('cup-')?fieldNames[r.map]+' · 10 × 10':mapName(r.map)+' · '+text('Каждый за себя','Deathmatch'))+' · '+r.room));
+      const r=data.reservation;selected.append(r.atlas?plan26(r.atlas):roomArt(r.map),el('h3',text('Ваша комната','Your room')),el('p',(r.atlas?atlasNames[r.atlas]+' · '+timeName(r.night):r.operation?text(...operations[r.operation-1])+' · '+mapName(r.map):r.room.startsWith('cup-')?(fieldNames[r.map]||mapName(r.map))+' · 10 × 10':mapName(r.map)+' · '+text('Каждый за себя','Deathmatch'))+' · '+r.room));
       const expiry=el('span',null,'sw-countdown');expiry.setAttribute('role','timer');selected.prepend(expiry);
       const enter=button(selected,text('Войти в бой','Enter battle'),()=>launch(r));enter.className='sw-enter';
       button(selected,text('Отменить выбор','Cancel selection'),()=>call({action:'leave'}));

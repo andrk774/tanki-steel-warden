@@ -218,11 +218,9 @@ function attachArena(server,options={}){
     packet.activeSeconds=Math.floor(p.activeSeconds||0);
     packet.requiredSeconds=room.practice||room.closed||room.solo===7?0:room.solo===undefined?60:30;
     if(room.finished){
-     if(!room.summary31){
-      room.summary31=true;
-      window.dispatchEvent(new CustomEvent('warden-round-end',{detail:{
-       xp:Math.max(0,Math.floor(p.matchXP||0)),kills:p.kills||0,captures:p.captures||0
-      }}));
+     if(options.onRoundEnd&&!room.summarySent){
+      room.summarySent=true;
+      options.onRoundEnd({xp:Math.max(0,Math.floor(p.matchXP||0)),kills:p.kills||0,captures:p.captures||0});
      }
      packet.captureLog=room.captureLog;
      packet.rematch=!room.front&&round.canRepeat(room);
@@ -267,6 +265,9 @@ const {award}=require('./progression.cjs');
 const iron=require('./iron.cjs');
 const atlas=require('./atlas.cjs');
 const sectors={
+ StationBattle:{title:'Северная станция',base:[36,0],cover:[[21,6,4,3],[38,-6,3,3],[17,31,6,3]],grid:true},
+ BreakwaterBattle:{title:'Ледовый порт',base:[36,0],cover:[[18,-5,4,3],[38,9,3,4],[30,-33,6,3]],grid:true},
+ MesaBattle:{title:'Медный каньон',base:[36,0],cover:[[21,-6,4,3],[43,6,4,3],[20,-27,4,3]],grid:true},
  ChernobylBattle:{title:'Энергокольцо',base:[24,0],cover:[[16,8,2,6],[8,28,5,2],[28,4,6,2],[16,16,2,5]]},
  PripyatBattle:{title:'Пятый квартал',base:[0,12],cover:[[6,9,2,5],[20,0,2,6],[12,28,6,2],[28,5,6,2]]},
  PolarBattle:{title:'Ледовый разлом',base:[4,12],cover:[[8,4,2,7],[4,16,6,2],[14,16,2,6],[24,1,7,2]]},
@@ -310,14 +311,15 @@ function arena(name,data,rules){
  };
  const [bx,bz]=sectors[name].base||(name==='NeonBattle'?[-9,12]:name==='QuarryBattle'?[0,18]:[18,3]);
  const bases=[-1,1].map(sign=>({x:sign*bx,z:sign*bz,y:map.floor(sign*bx,sign*bz,0)??0}));
- // Derive mirrored, traversable starts on both sides of the large quarry.
- if(name==='QuarryBattle'){
+ // Derive mirrored, traversable starts on both sides for 10 vs 10.
+ if(name==='QuarryBattle'||sectors[name].grid){
   const spawns=[];
-  for(let x=32;x<=64;x+=12)for(let z=-48;z<=48;z+=12){
+  for(let x=sectors[name].grid?20:32;x<=64;x+=12)for(let z=-48;z<=48;z+=12){
    const pair=[-1,1].map(side=>({x:x*side,z:z*side,y:map.floor(x*side,z*side,0)}));
    if(pair.every(p=>p.y!=null&&!walls.some(w=>across(p,p,w))&&
        [[2,0],[-2,0],[0,2],[0,-2]].every(([a,b])=>map.floor(p.x+a,p.z+b,p.y)!=null)))spawns.push(...pair);
   }
+  if(sectors[name].grid&&spawns.length<24)throw Error('Insufficient CTF starts for '+name);
   if(spawns.length>=24)data={...data,spawns};
  }
  const path=routes(map,walls);
@@ -789,6 +791,9 @@ const scenery=Array.from({length:12},(_,i)=>[(i<6?-1:1)*(i%3?43:48),-35+(i%6)*14
 // Match SandboxBattle.GroundGrip. Both tracks sample the map independently.
 function groundGrip(map,x){
  const a=Math.abs(x);
+ if(map==='StationBattle')return .72+.28*clamp((a-2)/3,0,1);
+ if(map==='MesaBattle')return 1-.34*clamp((a-34)/9,0,1);
+ if(map==='BreakwaterBattle')return .55+.32*clamp((a-10)/4,0,1);
  if(map==='PolarBattle')return .55+.32*clamp((a-10)/4,0,1);
  if(map==='PripyatBattle'||map==='ChernobylBattle')return 1-.27*clamp((a-28)/4,0,1);
  return 1;
@@ -1250,6 +1255,9 @@ const layouts={
  HeliosBattle:[[-32,-2],[0,0],[32,2]],
  LockBattle:[[-32,2],[0,0],[32,-2]],
  PripyatBattle:[[-32,-1],[0,0],[32,1]],
+ StationBattle:[[-32,-2],[0,0],[32,2]],
+ BreakwaterBattle:[[-32,2],[0,0],[32,-2]],
+ MesaBattle:[[-32,-1],[0,0],[32,1]],
  ChernobylBattle:[[-32,1],[0,0],[32,-1]],
  NeonBattle:[[-32,3],[0,0],[32,-3]],
  QuarryBattle:[[-24,-18],[0,0],[24,14]]
@@ -1542,6 +1550,30 @@ function droneTick(room,map){
  room.drops.push({id:crypto.randomUUID(),kind:3,x:0,y:floor.height,z:0,land:now+5,expires:now+35,amount:12});
  room.nextDrone=now+45;
 }
+// Authored combat envelope (metres). Sampling a fixed lattice avoids weighting
+// outer scenery by mesh density. Test the same footprint as a tank relocation.
+const {destination}=require('./developer.cjs');
+const supplyCache=new WeakMap();
+function supplySites(data,map){
+ if(supplyCache.has(map))return supplyCache.get(map);
+ const sites=[],room={players:new Map()},tank={yaw:0};
+ const starts=data.spawns||[];
+ for(let i=-4;i<=4;i++)for(let j=-3;j<=3;j++){
+  const x=i*11,z=j*11;
+  if(starts.length){
+   const distance=Math.min(...starts.map(s=>Math.hypot(x-s.x,z-s.z)));
+   if(distance<7||distance>72)continue;
+  }
+  const floor=map.sample(x,z,0);
+  if(!floor)continue;
+  const point=destination(map,room,tank,{x,y:floor.height,z});
+  if(!point)continue;
+  if(map.cast({x,y:point.y+1,z},{x:0,y:1,z:0},18,.6).distance<18)continue;
+  sites.push(point);
+ }
+ supplyCache.set(map,sites);
+ return sites;
+}
 // No per-player collection quota. Bound only the unclaimed objects on the map.
 function tick(room,data,map,reward){
  if(!room.started||room.finished||room.practice||room.closed)return;
@@ -1551,16 +1583,19 @@ function tick(room,data,map,reward){
  if(droneMap)droneTick(room,map);
  if(!room.front&&room.elapsed>=room.nextDrop&&room.drops.length<6){
   room.nextDrop=room.elapsed+12;
-  for(let attempt=0;attempt<30;attempt++){
-   const n=Math.floor(data.nav.length/9),i=crypto.randomInt(n)*9;
-   const x=(data.nav[i]+data.nav[i+3]+data.nav[i+6])/3,z=(data.nav[i+2]+data.nav[i+5]+data.nav[i+8])/3,y=(data.nav[i+1]+data.nav[i+4]+data.nav[i+7])/3;
-   if(!Number.isFinite(y)||!map.sample(x,z,y))continue;
-   const origin={x,y:y+1,z};
-   if(map.cast(origin,{x:0,y:1,z:0},18,.6).distance<18)continue;
+  const sites=supplySites(data,map);
+  // Reservoir sampling is uniform over the free cells, even on a crowded arena.
+  let chosen=null,count=0;
+  for(const point of sites){
+   const {x,z}=point;
    if(droneMap&&Math.hypot(x,z)<5)continue;
    if(room.drops.some(d=>Math.hypot(d.x-x,d.z-z)<5))continue;
+   if(crypto.randomInt(++count)===0)chosen=point;
+  }
+  if(chosen){
+   const {x,y,z}=chosen;
    const kind=room.dropSequence++%3;
-   room.drops.push({id:crypto.randomUUID(),kind,x,y,z,land:room.elapsed+5,expires:room.elapsed+65,module:crypto.randomInt(17),amount:kind===0?25:kind===2?3:1});break;
+   room.drops.push({id:crypto.randomUUID(),kind,x,y,z,land:room.elapsed+5,expires:room.elapsed+65,module:crypto.randomInt(17),amount:kind===0?25:kind===2?3:1});
   }
  }
  for(const d of [...room.drops]){
@@ -1585,7 +1620,7 @@ function tick(room,data,map,reward){
  }
 }
 function packet(room){return (room.drops||[]).map(d=>({id:d.id,kind:d.kind,module:d.module,amount:d.amount,x:d.x,y:d.y+Math.max(0,d.land-room.elapsed)*3,z:d.z,falling:room.elapsed<d.land}));}
-module.exports={tick,packet};
+module.exports={tick,packet,supplySites};
 
 },
 "./atlas.cjs":function(module,require){
@@ -1780,7 +1815,7 @@ module.exports={vote,canRepeat,finish};
 "./matchmaking.cjs":function(module,require){
 'use strict';
 const {randomUUID,randomBytes}=require('node:crypto');
-const MAPS=['SandboxBattle','FoundryBattle','QuarryBattle','PolarBattle','RuinsBattle','ForestBattle','VolcanoBattle','PortBattle','NeonBattle','HeliosBattle','LockBattle','PripyatBattle','ChernobylBattle'];
+const MAPS=['SandboxBattle','FoundryBattle','QuarryBattle','PolarBattle','RuinsBattle','ForestBattle','VolcanoBattle','PortBattle','NeonBattle','HeliosBattle','LockBattle','PripyatBattle','ChernobylBattle','StationBattle','BreakwaterBattle','MesaBattle'];
 const capacity=4, reserveMs=45000, expandMs=8000;
 function league(p){return Math.min(3,Math.floor((p?.rating||0)/100));}
 function participant(rooms,id){
@@ -2116,13 +2151,14 @@ async function json(path){
  return res.json();
 }
 function arena(){
- return loading??=json('maps.json?v=30').then(maps=>{
+ return loading??=json('maps.json?v=33').then(maps=>{
   records=maps;
-  return require('./arena.cjs').attachArena(new Bus(),{base:'/',maps,rules:maps.rules,lazyMaps:true});
+  return require('./arena.cjs').attachArena(new Bus(),{base:'/',maps,rules:maps.rules,lazyMaps:true,
+   onRoundEnd:detail=>window.dispatchEvent(new CustomEvent('warden-round-end',{detail}))});
  }).catch(e=>{loading=null;throw e});
 }
 function sandbox(){
- return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=30')]).then(([,data])=>{
+ return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=33')]).then(([,data])=>{
   records.SandboxBattle=data;
  }).catch(e=>{sandboxLoad=null;throw e});
 }
@@ -2179,9 +2215,8 @@ window.WebSocket=class GuestSocket{
  close(code=1000,reason=''){if(this.readyState===3)return;this.readyState=3;if(this.peer){this.peer.readyState=3;this.peer.emit('close',1000)}queueMicrotask(()=>this.onclose?.({code,reason}))}
 }
 
-})();
 // Match totals are local to this guest round. Never grant account currency here.
-(()=>{
+;(()=>{
  let timer,notice
  function dismiss(){clearTimeout(timer);notice?.remove();notice=null}
  window.addEventListener('tanki-scene',dismiss)
@@ -2195,3 +2230,5 @@ window.WebSocket=class GuestSocket{
   timer=setTimeout(dismiss,3600)
  })
 })()
+
+})();

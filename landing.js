@@ -3,11 +3,11 @@
   let opened = false;
   const copy = {
     ru: {
-      catalog:'3D-каталог · 63',update:'v31 · Условия боя',balance: 'Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.',
+      catalog:'3D-каталог · 63',update:'v33 · Стальной фронт',balance: 'Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.',
       modes: 'Режимы', garage: 'Твой танк', footage: 'Кадры игры', play: 'Играть',
-      eyebrow: 'STEEL WARDEN · V31 · GITHUB',
-      intro: 'В комнатах выбери арену в разделе «Семь рубежей» или сразись с боссом в операции «Железный гигант».',
-      watch: 'Смотреть обзор', note: 'Гостевой режим без регистрации. Управление — клавиатура и мышь.',
+      eyebrow: 'V33   /   СТАЛЬНОЙ ФРОНТ',
+      intro: 'Прорвись через депо Северной станции, удержи мосты Ледового порта и обойди противника в Медном каньоне.',
+      watch: 'Смотреть обзор', note: 'Гостевой режим без регистрации. Управляй касанием или с клавиатуры.',
       scene: '01 / ПОЛИГОН SANDBOX', sceneNote: 'Реальный кадр локальной WebGL-сборки',
       modesTitle: 'У каждого боя — своя задача.', modesIntro: 'Начни с обучения, затем выбирай операцию и сложность.',
       operations: ['Зачистка', 'Три волны', 'Оборона', 'Командный бой', 'Захват точек'],
@@ -24,11 +24,11 @@
       screenshotAlt: 'Бой танка на полигоне Sandbox', garageAlt: 'Танк в ангаре Steel Warden', languages: 'Язык', skip: 'К режимам игры',
     },
     en: {
-      catalog:'3D gallery · 63',update:'v31 · Match rules',balance: 'Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.',
+      catalog:'3D gallery · 63',update:'v33 · Steel Front',balance: 'Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.',
       modes: 'Modes', garage: 'Your tank', footage: 'Game footage', play: 'Play',
-      eyebrow: 'TANK COMBAT · BROWSER PROTOTYPE',
-      intro: 'Open Rooms in the hangar to play capture the flag with 20 bots.',
-      watch: 'Watch overview', note: 'No account required. Play with a keyboard and mouse.',
+      eyebrow: 'V33   /   STEEL FRONT',
+      intro: 'Break through North Station, hold the bridges at Ice Harbor and outflank the enemy in Copper Canyon.',
+      watch: 'Watch overview', note: 'No account required. Touch controls or keyboard and mouse.',
       scene: '01 / SANDBOX ARENA', sceneNote: 'Actual frame from a local WebGL build',
       modesTitle: 'Every battle has a purpose.', modesIntro: 'Start with training, then choose your operation and difficulty.',
       operations: ['Elimination', 'Three waves', 'Base defence', 'Team battle', 'Control points'],
@@ -82,7 +82,7 @@
     if (opened) return; opened = true;
     page.querySelector('video').pause();
     page.querySelectorAll('[data-play]').forEach(el => { el.disabled = true; });
-    const script = document.createElement('script'); script.src = 'auth.js';
+    const script = document.createElement('script'); script.src = 'auth.js?v=33';
     script.onload = () => { restoreBackground.forEach(({el, inert, hidden}) => { el.inert = inert; if(hidden === null)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden', hidden); }); document.dispatchEvent(new Event('tanki-landing-close')); page.remove(); };
     script.onerror = () => { opened = false; script.remove(); const error = page.querySelector('.sw-load-error'); error.hidden = false; error.textContent = copy[language].error + ' ' + copy[language].retry; page.querySelectorAll('[data-play]').forEach(el => { el.disabled = false; }); error.scrollIntoView({ block: 'center' }); };
     document.body.append(script);

@@ -99,7 +99,7 @@
    const btn=get('[data-action='+id+']');btn.title=title;btn.setAttribute('aria-label',title);
    if(id==='play'||id==='help')btn.querySelector('span').textContent=title;
   }
-  const sector=({PolarBattle:5,RuinsBattle:6,ForestBattle:7,VolcanoBattle:8,PortBattle:9,NeonBattle:10,ChernobylBattle:14,PripyatBattle:13,LockBattle:12,HeliosBattle:11,SandboxBattle:3,QuarryBattle:2,FoundryBattle:1}[v.map]||4);
+  const sector=({PolarBattle:5,RuinsBattle:6,ForestBattle:7,VolcanoBattle:8,PortBattle:9,NeonBattle:10,StationBattle:15,BreakwaterBattle:16,MesaBattle:17,ChernobylBattle:14,PripyatBattle:13,LockBattle:12,HeliosBattle:11,SandboxBattle:3,QuarryBattle:2,FoundryBattle:1}[v.map]||4);
   get('.map').style.backgroundImage=sector>=5?'url("media/'+v.map+'-terrain.png")':'url("sector-'+sector+'.jpg")';
   get('.zone').textContent=String(v.index+1).padStart(2,'0')+' / '+String(v.total).padStart(2,'0');
   get('.select-map small').textContent=t('Карта','Map');get('.select-map strong').textContent=v.title;
@@ -108,7 +108,7 @@
    row.querySelector('b').textContent=fmt(Math.round(v[id]*10)/10)+(id==='speed'?t(' м/с',' m/s'):'');
   }
   get('.orbit span').textContent=t('Вращайте танк мышью','Drag to rotate');
-  get('.version').textContent='v'+v.version;
+  get('.version').textContent='v33 · '+t('Стальной фронт','Steel Front');
   labels();dock();
  }
  hu.addEventListener('click',e=>{

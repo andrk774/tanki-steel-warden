@@ -2,6 +2,9 @@
  'use strict';
  const en=()=>document.documentElement.lang==='en';
  const sectors={
+  StationBattle:[15,'Северная станция','North Station','На мокрых рельсах тормози заранее. Заходи к депо через боковые проезды.','Brake early on wet rails. Flank the depot via the service roads.'],
+  BreakwaterBattle:[16,'Ледовый порт','Ice Harbor','На мостах скользко. Снижай скорость до въезда и прикрывай центральный пролёт.','Slow down before the icy bridges. Cover the middle span.'],
+  MesaBattle:[17,'Медный каньон','Copper Canyon','В песке на флангах гусеницы буксуют. Используй скалы, чтобы разорвать линию огня.','Expect track slip on the sandy flanks. Break line of sight behind the ridges.'],
   SandboxBattle:[3,'Sandbox','Sandbox','Проверяй перепад высот между западным и восточным флангами.','Watch the change in elevation between the west and east flanks.'],
   FoundryBattle:[1,'Литейная','Foundry','С центральной рампы удобно наблюдать за северными проходами.','The central ramp overlooks the northern approaches.'],
   PolarBattle:[5,'Полярная база','Polar Base','Прячься за ангарами и прикрывай ледовую полосу.','Use the hangars to cover the ice strip.'],
