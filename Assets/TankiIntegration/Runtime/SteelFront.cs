@@ -17,7 +17,13 @@ namespace TankiIntegration
                 =>art.Box(new Vector3(at.x+x,y,at.z+z),new Vector3(a,b,c),tint,0,tilt);
             if(theme==12){
                 // Sedimentary shelves with contrasting strata and surveying marks.
-                int bands=CompactFront?4:7;
+                int bands=CompactFront?5:8;
+                for(int j=-1;j<=1;j+=2){
+                    for(int k=-1;k<=1;k+=2){
+                        float rockH=h*(k==j?.71f:.48f);
+                        art.Lathe(new Vector3(at.x+j*(w/2-.23f),0,at.z+k*(d/2-.23f)),.74f,.4f,rockH,6,FrontTint(0x95482d),FrontTint(0xcb7541));
+                    }
+                }
                 for(int n=0;n<bands;n++){
                     float lip=.12f*Mathf.Sin(n*4.1f+w);
                     Part(0,(n+.5f)*h/bands,0,w+lip,h/bands,d-lip,
@@ -31,14 +37,29 @@ namespace TankiIntegration
                 return;
             }
             bool ice=theme==11;
-            var coat=ice?skin:h>5?FrontTint(0x536159):rust;
+            var coat=ice?skin:h>5?FrontTint(0x415667):rust;
             art.Box(at,size,coat);
             Part(0,.4f,0,w+.2f,.8f,d+.2f,steel);
             Part(0,h,0,w+.34f,.22f,d+.34f,ice?snow:steel);
             foreach(int s in new[]{-1,1}){
                 float edge=s*(d*.5f+.04f);
-                Part(0,h*.68f,edge,w,.35f,.13f,ice?rust:light);
-                Part(s*w*.5f,h*.68f,0,.15f,.35f,d,ice?rust:light);
+                Part(0,h*.68f,edge,w,.13f,.13f,ice?rust:light);
+                Part(s*w*.5f,h*.68f,0,.15f,.14f,d,ice?rust:light);
+                // Recessed side ribs with end caps, latches and identification stripes.
+                int posts=Mathf.Clamp(Mathf.CeilToInt(d/1.7f),2,12);
+                for(int j=0;j<=posts;j++){
+                    float z=d*((float)j/posts-.5f);
+                    Part(s*(w*.5f+.038f),h*.51f,z,.15f,h*.98f,.115f,steel);
+                }
+                Part(s*(w*.5f+.035f),h*.83f,0,.1f,h*.13f,d*.92f,h>5?FrontTint(0x6c9aa8,.13f):FrontTint(0x63311f));
+                if(h<=5){
+                    for(int j=-1;j<=1;j++)
+                        Part(s*(w*.5f+.12f),h*.4f,j*.51f,.05f,.31f,.3f,light);
+                    Part(0,h+.134f,0,w*.91f,.05f,d*.86f,coat);
+                }else{
+                    Part(s*w*.32f,h+.214f,0,.19f,.21f,d*.91f,steel);
+                    for(int j=0;j<5;j++)Part(0,h*(.18f+j*.095f),s*(d*.5f+.26f),w*.5f,.058f,.06f,FrontTint(0x536572));
+                }
                 int ribs=Mathf.Max(2,Mathf.RoundToInt(w/(CompactFront?3:1.5f)));
                 for(int n=0;n<=ribs;n++)
                     Part(w*((float)n/ribs-.5f),h*.5f,edge,.13f,h,.2f,steel);

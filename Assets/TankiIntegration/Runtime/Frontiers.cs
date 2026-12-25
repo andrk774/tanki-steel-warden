@@ -67,8 +67,8 @@ namespace TankiIntegration
             var art=new FieldArt.Parts();
             var rng=new System.Random(180+i);
             Color C(int rgb,float glow=0)=>new Color((rgb>>16)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f,glow);
-            var ground=C(new[]{0xb5d5ec,0x48403b,0x374d22,0x231c21,0x46515b,0x0e1120,0x99633e,0x344956,0x474b3a,0x3a4143,0x424942,0xacc1ca,0x955839}[i]);
-            var skin=C(new[]{0x406078,0x716457,0x47452c,0x30232b,0x17485a,0x171832,0x503529,0x24495c,0xa49d85,0x777b77,0x606c62,0x365467,0xb65e35}[i]);
+            var ground=C(new[]{0xb5d5ec,0x48403b,0x374d22,0x231c21,0x46515b,0x0e1120,0x99633e,0x344956,0x474b3a,0x3a4143,0x303e4b,0x90b3c5,0xbb693b}[i]);
+            var skin=C(new[]{0x406078,0x716457,0x47452c,0x30232b,0x17485a,0x171832,0x503529,0x24495c,0xa49d85,0x777b77,0x415465,0x25445c,0x9e492c}[i]);
             var light=C(new[]{0xff7321,0xffb34d,0xb8ce52,0xff4106,0xffad21,0x12d9ff,0x5ee3ff,0xffb232,0xeeba38,0xff6926,0xffb13c,0x44e8f4,0xffc161}[i],.65f);
             var ink=C(0x0b121b);
             void B(float x,float y,float z,float w,float h,float d,Color c,float yaw=0,float roll=0)
@@ -121,7 +121,8 @@ namespace TankiIntegration
                 }
                 if(child.name=="Perimeter"){
                     art.Box(b.center,b.size,skin);
-                    B(x,2,z,w,.17f,d,light);
+                    B(x,2,z,w,.12f,d,light);
+                    B(x,.43f,z,w+.06f,.86f,d+.06f,ink);
                     for(int k=-54;k<=54;k+=9)B(x+(w>d?k:0),1,z+(w>d?0:k),w>d?.65f:2.2f,2.3f,w>d?2.2f:.65f,ink);
                     continue;
                 }
@@ -347,7 +348,8 @@ namespace TankiIntegration
             if(i>=10)FrontSkyline(art,i,skin,light);
             var mesh=art.Build(transform,"Frontier landscape").GetComponent<MeshRenderer>();
             mesh.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
-            var mat=i==8||i==9?ZoneMaterial(terrain,i==9):new Material(Resources.Load<Shader>("FrontierSurface"));
+            var mat=ZoneMaterial(terrain,i==9);
+            if(i==10)mat.SetFloat("_Station",1);
             if(i==12)mat.SetFloat("_Sand",1);
             if(i==0||i==11)mat.SetFloat("_IceLane",1);
             mat.SetFloat("_Wet",i==10?.8f:i==11?.42f:i==5?1:i==9?.77f:i==8?.55f:i==7?.38f:i==0?.55f:0);

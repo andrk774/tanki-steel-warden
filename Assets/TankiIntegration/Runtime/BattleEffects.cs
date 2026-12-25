@@ -81,7 +81,7 @@ namespace TankiIntegration
         BattleAudioBank audioBank;float nextImpactSound,nextHitMarker;
         bool soundsStopped;
         readonly MaterialPropertyBlock block=new MaterialPropertyBlock();
-        Material material,beamMaterial;Texture2D softParticle;int nextPuff,nextBeam,nextVoice;SandboxBattle battle;
+        Material material,beamMaterial,rollingSmoke,fireCore;Texture2D softParticle;int nextPuff,nextBeam,nextVoice;SandboxBattle battle;
         static readonly string[] guns={"Smoky","Twins","Railgun","Firebird","M65 Vulcan","Explosion"};
         sealed class Scar {public Renderer renderer; public float life;}
         readonly Scar[] scars=new Scar[24];
@@ -154,6 +154,8 @@ namespace TankiIntegration
                 pixels[y*64+x]=new Color(1,1,1,alpha);
             }
             softParticle.SetPixels(pixels);softParticle.Apply(false,true);material.mainTexture=softParticle;
+            rollingSmoke=new Material(material){mainTexture=Steel35.Surface("Smoke",false)};
+            fireCore=new Material(material){mainTexture=Steel35.Surface("Flame",false)};
             muzzleLight=new GameObject("Cannon light").AddComponent<Light>();
             muzzleLight.transform.SetParent(transform);muzzleLight.type=LightType.Point;
             muzzleLight.range=7;muzzleLight.shadows=LightShadows.None;muzzleLight.enabled=false;
@@ -505,9 +507,17 @@ namespace TankiIntegration
             float distant=Mathf.InverseLerp(18,92,range);
             PlayClip(clips[index],p,volume,1,index==5?3:1,Random.Range(.97f,1.03f)*(1-.13f*distant));
         }
+        int skipped35;
         void Particle(Vector3 p,Vector3 velocity,Color color,float life,float size,float growth,bool smoke=false,float gravity=0,bool flame=false)
         {
-            var puff=puffs[nextPuff++%puffs.Length];puff.age=0;puff.life=life;puff.size=size;puff.growth=growth;
+            // Thin distant effects before touching the pool. Local hit cues remain immediate.
+            if(PilotControls.Busy && view && (view.transform.position-p).sqrMagnitude>900f){
+                if(gravity>0 || (smoke||flame)&&((++skipped35&3)!=0))return;
+            }
+            var puff=puffs[nextPuff++%puffs.Length];
+            var surface=smoke?rollingSmoke:flame?fireCore:material;
+            if(puff.r.sharedMaterial!=surface)puff.r.sharedMaterial=surface;
+            puff.age=0;puff.life=life;puff.size=size;puff.growth=growth;
             puff.flame=flame;puff.color=color;puff.velocity=velocity;puff.smoke=smoke;puff.gravity=gravity;puff.t.position=p;
             puff.t.localScale=Vector3.one*size;block.SetColor("_Color",color);puff.r.SetPropertyBlock(block);puff.t.gameObject.SetActive(true);
         }
@@ -559,10 +569,12 @@ namespace TankiIntegration
                 if(p.flame){
                     c=Color.Lerp(c,new Color(.86f,.14f,.015f,.8f),Mathf.Clamp01(age*2));
                     c=Color.Lerp(c,new Color(.13f,.085f,.065f,.5f),Mathf.SmoothStep(0,1,(age-.38f)*1.65f));
-                    p.t.localScale*=1-.65f*age;
+                    p.t.Rotate(0,0,p.size*93+age*37);
+                    p.t.localScale*=1.21f-.77f*age;
                 }
                 if(p.smoke){
-                    p.t.Rotate(0,0,age*68+p.size*135);
+                    p.t.Rotate(0,0,age*43+p.size*135);
+                    p.t.localScale*=1.24f+.42f*age;
                     if(p.life>2){
                         float curl=age*7+p.size*17;
                         p.velocity+=new Vector3(Mathf.Cos(curl),.14f,Mathf.Sin(curl))*(dt*1.55f);
@@ -653,6 +665,7 @@ namespace TankiIntegration
             }
             var clip=AudioClip.Create(guns[kind],count,1,44100,false);clip.SetData(samples,0);return clip;
         }
-        void OnDestroy(){foreach(var sprite in frames)if(sprite)Destroy(sprite);if(atlas)Destroy(atlas);if(craterInk)Destroy(craterInk);if(craterMap)Destroy(craterMap);if(counter)Destroy(counter);if(siren)Destroy(siren);if(material)Destroy(material);if(beamMaterial)Destroy(beamMaterial);if(softParticle)Destroy(softParticle);for(int i=0;i<clips.Length;i++)if(generated[i] && clips[i])Destroy(clips[i]);}
+        void OnDestroy(){
+            Destroy(rollingSmoke);Destroy(fireCore);foreach(var sprite in frames)if(sprite)Destroy(sprite);if(atlas)Destroy(atlas);if(craterInk)Destroy(craterInk);if(craterMap)Destroy(craterMap);if(counter)Destroy(counter);if(siren)Destroy(siren);if(material)Destroy(material);if(beamMaterial)Destroy(beamMaterial);if(softParticle)Destroy(softParticle);for(int i=0;i<clips.Length;i++)if(generated[i] && clips[i])Destroy(clips[i]);}
     }
 }

@@ -159,7 +159,7 @@ namespace TankiIntegration
    if(Application.isPlaying&&Time.time<nextPoseAt)return;
    if(!view)view=Camera.main;
    float distanceSquared=view?(view.transform.position-transform.position).sqrMagnitude:0;
-   nextPoseAt=Time.time+(distanceSquared>65*65?.125f:distanceSquared>35*35||BrowserGraphics.Level==0?.05f:0);distance=pendingDistance;pendingDistance=0;dirty=false;Pose();
+   nextPoseAt=Time.time+(distanceSquared>65*65?.125f:distanceSquared>35*35||BrowserGraphics.Level==0?.05f:PilotControls.Busy?.033f:0);distance=pendingDistance;pendingDistance=0;dirty=false;Pose();
    float spin=RunningGear.Degrees(distance,wheelRadius);
    if(wheels!=null)for(int i=0;i<wheels.Length;i++){
     var wheel=wheels[i];if(!wheel)continue;
@@ -183,7 +183,7 @@ namespace TankiIntegration
   public void Pack29(){
    if(ribbon||shoes==null||shoes.Length<8||shoes.Length>128)return;
    if(!shoeSteel){
-    var shader=Resources.Load<Shader>("FieldMetal");
+    var shader=Resources.Load<Shader>("Steel35Tread");
     if(!shader||!shader.isSupported)return;
     shoeSteel=new Material(shader){hideFlags=HideFlags.DontSave};
    }
@@ -198,14 +198,17 @@ namespace TankiIntegration
    corners29=new[]{new Vector3(-.365f,-.047f,-z),new Vector3(-.365f,-.047f,z),new Vector3(.365f,-.047f,z),new Vector3(.365f,-.047f,-z),
     new Vector3(-.365f,.047f,-z),new Vector3(-.365f,.047f,z),new Vector3(.365f,.047f,z),new Vector3(.365f,.047f,-z)};
    points29=new Vector3[count*24];normals29=new Vector3[count*24];
+   var treadUV=new Vector2[count*24];
    var colours=new Color32[count*24];var idx=new int[count*36];
    for(int j=0;j<count*6;j++){
     int k=j*4,t=j*6;
     idx[t]=k;idx[t+1]=k+1;idx[t+2]=k+2;idx[t+3]=k;idx[t+4]=k+2;idx[t+5]=k+3;
-    byte v=(byte)((j%6==0?78:j%6<2?27:47)+j/6%3*4);
+    treadUV[k]=Vector2.zero;treadUV[k+1]=Vector2.up;
+    treadUV[k+2]=Vector2.one;treadUV[k+3]=Vector2.right;
+    byte v=(byte)((j%6==0?131:j%6<2?57:94)+j/6%3*6);
     for(int h=0;h<4;h++)colours[k+h]=new Color32(v,(byte)(v+2),(byte)(v+4),0);
    }
-   ribbon.vertices=points29;ribbon.colors32=colours;ribbon.triangles=idx;
+   ribbon.vertices=points29;ribbon.colors32=colours;ribbon.uv=treadUV;ribbon.triangles=idx;
    ribbon.bounds=new Bounds(Vector3.up*centerHeight,new Vector3(1,2*radius+1,2*(halfLength+radius)+.6f));
    obj.GetComponent<MeshFilter>().sharedMesh=ribbon;
    foreach(var shoe in shoes)if(shoe)shoe.gameObject.SetActive(false);

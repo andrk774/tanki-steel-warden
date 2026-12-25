@@ -46,7 +46,8 @@ with tempfile.TemporaryDirectory(dir=root/'Builds') as tmp:
     retained={f for f in previous if f.parts[0]=='catalog'}
     if Path('catalog/index.html') not in retained:raise RuntimeError('Missing 3D catalogue')
     git('checkout','HEAD','--','catalog')
-    files.update(retained)
+    run('python3',here/'catalog.py',checkout/'catalog/index.html')
+    files.update(f.relative_to(checkout) for f in (checkout/"catalog").rglob("*") if f.is_file())
     for f in previous-files:
         if f.parts[0]!='landing' and not str(f).startswith('release-'):raise RuntimeError('Review unexpected removal: '+str(f))
     for f in site.iterdir():f.rename(checkout/f.name)

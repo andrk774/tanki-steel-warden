@@ -474,6 +474,7 @@ namespace TankiIntegration
         void OnApplicationFocus(bool focus){if(!focus && Running)state=State.Paused;}
         void OnDestroy()
         {
+            HideDials();
             if(pavement28)Destroy(pavement28);if(grit28)Destroy(grit28);
             ResetPilotGraphics();ReleaseClimate();ReleaseAtmosphere();exhibits.Dispose();if(tacticalPlate)Destroy(tacticalPlate);
             DestroySupplies();ReleaseGunParts();
@@ -556,7 +557,7 @@ namespace TankiIntegration
         }
         void Paint(Rect r,Color color){GUI.color=color;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;}
         void Text(string s,float x,float y,float w=700,float h=35,GUIStyle style=null){GUI.Label(new Rect(x,y,w,h),GameLanguage.Tr(s),style??textStyle);}
-        static readonly Color Mint=new Color(.49f,.89f,.83f), Amber=new Color(1,.67f,.39f), Coral=new Color(1,.46f,.38f);
+        static readonly Color Mint=new Color(.23f,.78f,.98f), Amber=new Color(1,.54f,.12f), Coral=new Color(1,.46f,.38f);
         bool Button(string s,float x,float y,float w=270,bool primary=false)=>Command(new Rect(x,y,w,54),s,primary);
         bool Command(Rect rect,string caption,bool primary=false)
         {
@@ -581,8 +582,8 @@ namespace TankiIntegration
         void HudPanel(Rect rect,Color accent)
         {
             Paint(new Rect(rect.x+2,rect.y+4,rect.width,rect.height),new Color(0,0,0,.24f));
-            Paint(rect,new Color(.016f,.046f,.067f,.96f));
-            Paint(new Rect(rect.x+4,rect.y+1,rect.width-4,rect.height*.44f),new Color(.21f,.44f,.53f,.14f));
+            Paint(rect,new Color(.005f,.011f,.019f,.93f));
+            Paint(new Rect(rect.x+4,rect.y+1,rect.width-4,rect.height*.44f),new Color(.07f,.15f,.18f,.075f));
             Paint(new Rect(rect.xMax-22,rect.yMax-3,22,3),accent);
             Paint(new Rect(rect.x,rect.y,rect.width,1),new Color(.45f,.73f,.8f,.38f));
             Paint(new Rect(rect.x,rect.y,4,rect.height),accent);
@@ -612,6 +613,47 @@ namespace TankiIntegration
             if(extent<=0)return;
             Paint(new Rect(x+(width-extent)/2,y,extent,4),accent);
         }
+        // Keep lettering at CSS resolution when the adaptive 3D buffer shrinks.
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        static extern int WardenDials(int on,int health,int limit,int shield,int cap,int progress,
+            string weapon,string status,string map,string task,string clock,int a,int b,int c,int d);
+        float nextDial;
+        bool webDial;
+        int PackModule(int index)
+        {
+            var mod=playerTank.module;
+            if(!mod)return -1;
+            int id=mod.Slot(index);
+            float active=mod.ActiveFor(id);
+            int seconds=Mathf.Clamp(Mathf.CeilToInt(active>0?active:mod.Remaining(id)),0,255);
+            return (id<<9)+(active>0?256:0)+seconds;
+        }
+        bool DrawDials(float amount,string status)
+        {
+            if(!Running||watching){
+                HideDials();
+                return false;
+            }
+            if(Time.unscaledTime<nextDial)return webDial;
+            nextDial=Time.unscaledTime+.074f;
+            string goal=controlPoints.Count>0&&teamBattle?WardenText("Удерживайте точки до 100 очков","Hold points to reach 100"):Objective;
+            webDial=WardenDials(focusHud?2:1,Mathf.CeilToInt(playerTank.health),(int)playerTank.maxHealth,
+                Mathf.CeilToInt(playerTank.shield),(int)playerTank.maxShield,Mathf.RoundToInt(amount*100),
+                playerTank.weaponName,playerTank.dead?"":status,GameLanguage.Tr(MapName),GameLanguage.Tr(goal),
+                Mission==4?"∞":((int)remaining/60).ToString("00")+":"+((int)remaining%60).ToString("00"),
+                PackModule(0),PackModule(1),PackModule(2),PackModule(3))!=0;
+            return webDial;
+        }
+        void HideDials()
+        {
+            if(webDial)WardenDials(0,0,0,0,0,0,"","","","","",-1,-1,-1,-1);
+            webDial=false;nextDial=0;
+        }
+#else
+        bool DrawDials(float amount,string status)=>false;
+        void HideDials(){}
+#endif
         void OnGUI()
         {
             if(!playerTank || !cameraRig)return;Styles();
@@ -630,16 +672,23 @@ namespace TankiIntegration
                     (radiation>.02f?WardenText("БУРЯ  ","STORM  ")+Mathf.RoundToInt(radiation*100)+"%":"");
                 Paint(new Rect(28,278,402,33),ink);Text(status,39,279,392,31,smallStyle);
             }
+            float reload=networkActive?networkReloadProgress:Mathf.Clamp01(1-(playerTank.nextShot-Time.time)/playerTank.Reload);
+            string weaponStatus=playerTank.ChargeProgress>0
+                ?WardenText("ЗАРЯД ","CHARGE ")+Mathf.RoundToInt(playerTank.ChargeProgress*100)+"%"
+                :Time.time<playerTank.weaponDisabledUntil?WardenText("БЛОКИРОВКА","DISABLED")
+                :reload>=1?WardenText("ГОТОВО","READY"):WardenText("ПЕРЕЗАРЯДКА ","RELOAD ")+Mathf.FloorToInt(reload*100)+"%";
+            bool dials=DrawDials(reload,weaponStatus);
             if(focusHud && Running && !watching)Text(WardenText("F2   Вернуть интерфейс","F2   Restore HUD"),42,32,400,32,smallStyle);
-            else
+            else if(!dials)
             {
                 HudPanel(new Rect(24,22,470,89),Mint);Text(MapName+"  /  ОПЕРАЦИЯ",42,32,440,32);Text(watching?"Наблюдение за другом":controlPoints.Count>0&&teamBattle?WardenText("Удерживайте точки до 100 очков","Hold points to reach 100"):Objective,42,71,430,30,smallStyle);
             }
             if(trial!=null&&Running&&!focusHud)TrialHud();
             if(nextWave>0)Text("Подкрепление через "+Mathf.CeilToInt(nextWave-Time.time)+" с",42,124,450,35);
             if(Mission==2)Text("До базы: "+Mathf.RoundToInt(Vector3.Distance(playerTank.transform.position,spawnPoints[0]))+" м",42,159,450,35,smallStyle);
-            HudPanel(new Rect(710,22,180,60),remaining<30&&Mission!=4?Coral:Mint);Text(Mission==4?"∞":((int)remaining/60).ToString("00")+":"+((int)remaining%60).ToString("00"),751,33,140,45,titleStyle);
+            if(!dials){HudPanel(new Rect(710,22,180,60),remaining<30&&Mission!=4?Coral:Mint);Text(Mission==4?"∞":((int)remaining/60).ToString("00")+":"+((int)remaining%60).ToString("00"),751,33,140,45,titleStyle);}
             if(Command(PauseArea,"ПАУЗА") && Running)state=State.Paused;
+            if(!dials){
             HudPanel(new Rect(24,760,405,118),Amber);Text("БРОНЯ  "+Mathf.CeilToInt(playerTank.health)+" / "+(int)playerTank.maxHealth,42,775,380,30,smallStyle);
             Gauge(new Rect(42,810,365,12),playerTank.health/playerTank.maxHealth,Amber);
             Text("ЩИТ  "+Mathf.CeilToInt(playerTank.shield),42,831,160,30,smallStyle);
@@ -647,15 +696,12 @@ namespace TankiIntegration
             HudPanel(new Rect(1245,769,330,109),Mint);
             WeaponBadge(playerTank.weaponName);
             Text(playerTank.weaponName.ToUpperInvariant(),1327,775,240,35);
-            float reload=networkActive?networkReloadProgress:Mathf.Clamp01(1-(playerTank.nextShot-Time.time)/playerTank.Reload);Gauge(new Rect(1264,851,285,9),reload,Mint);
-            string weaponStatus=playerTank.ChargeProgress>0
-                ?WardenText("ЗАРЯД ","CHARGE ")+Mathf.RoundToInt(playerTank.ChargeProgress*100)+"%"
-                :Time.time<playerTank.weaponDisabledUntil?WardenText("БЛОКИРОВКА","DISABLED")
-                :reload>=1?WardenText("ГОТОВО","READY"):WardenText("ПЕРЕЗАРЯДКА ","RELOAD ")+Mathf.FloorToInt(reload*100)+"%";
+            Gauge(new Rect(1264,851,285,9),reload,Mint);
             if(!playerTank.dead)Text(weaponStatus,1264,811,290,30,smallStyle);
-            bool showKeys=!watching && !focusHud && (Mission==7 || state==State.Paused || elapsed<7&&!networkActive);
+            }
+            bool showKeys=!dials && !watching && !focusHud && (Mission==7 || state==State.Paused || elapsed<7&&!networkActive);
             int moduleY=showKeys?773:800;
-            if(!watching && playerTank.module)HudPanel(new Rect(440,moduleY-10,790,888-moduleY),Mint);
+            if(!dials && !watching && playerTank.module)HudPanel(new Rect(440,moduleY-10,790,888-moduleY),Mint);
             if(showKeys)Text(PilotControls.Key(0)+"/"+PilotControls.Key(1)+WardenText(" ход   "," drive   ")+PilotControls.Key(2)+"/"+PilotControls.Key(3)+WardenText(" поворот   "," turn   ")+PilotControls.Key(4)+WardenText(" огонь    "," fire    ")+PilotControls.Key(9)+WardenText(" меню"," menu"),447,851,785,30,smallStyle);
             // Small tactical radar: relative enemy positions, no hidden labels behind walls.
             HudPanel(new Rect(1374,99,200,200),Mint);Text("РАДАР",1385,105,170,25,smallStyle);
@@ -704,7 +750,7 @@ namespace TankiIntegration
             TeamHUD();
             if(Running)
             {
-                if(playerTank.module)
+                if(!dials && playerTank.module)
                 {
                     var module=playerTank.module;
                     for(int slot=0;slot<4;slot++)
@@ -732,6 +778,7 @@ namespace TankiIntegration
                     var pointer=HudPointer;
                     float x=pointer.x,y=pointer.y,gap=5+5*(1-reload);
                     var color=blocked?Color.red:Time.time<flashUntil?gold:Color.white;
+                    Paint(new Rect(x-2,y-2,4,4),blocked?Coral:Amber);
                     // The dark rim keeps the sight readable over sky and snow.
                     for(int rim=1;rim>=0;rim--)
                     {

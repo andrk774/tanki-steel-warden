@@ -1,4 +1,10 @@
 mergeInto(LibraryManager.library, {
+  WardenDials: function(on,hp,maxhp,shield,cap,progress,weapon,status,map,goal,clock,a,b,c,d) {
+    if(!window.wardenDials)return 0;
+    window.wardenDials(on,hp,maxhp,shield,cap,progress,UTF8ToString(weapon),UTF8ToString(status),
+      UTF8ToString(map),UTF8ToString(goal),UTF8ToString(clock),[a,b,c,d]);
+    return 1;
+  },
   WardenMetrics: function(fps,allocatedMiB,texturesMiB) {
     window.wardenMetrics={fps:fps,allocatedMiB:allocatedMiB,texturesMiB:texturesMiB};
   },

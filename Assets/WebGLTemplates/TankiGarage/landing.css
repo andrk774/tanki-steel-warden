@@ -10,7 +10,7 @@
 /* Full-width key art, with a separate gameplay capture below. */
 #tanki-landing .sw-header{position:relative;z-index:2;height:80px;border-color:#c5ebff33}
 #tanki-landing .sw-hero{position:relative;isolation:isolate;width:100%;max-width:none;padding:130px max(6vw,calc((100vw - 1440px)/2)) 65px;margin-top:-80px;min-height:clamp(650px,94svh,960px);grid-template-columns:1fr;overflow:hidden}
-.sw-cover,.sw-hero:before{position:absolute;inset:0;width:100%;height:100%;z-index:-2;object-fit:cover;object-position:58% 50%}
+.sw-cover,.sw-hero:before{position:absolute;inset:0;width:100%;height:100%;z-index:-2;object-fit:cover;object-position:53% 50%}
 .sw-hero:before{content:"";z-index:-1;background:linear-gradient(90deg,#050d16f5,#091622b5 30%,transparent 68%),linear-gradient(#03101bd9,transparent 30%,transparent 66%,#08131d)}
 .sw-hero-copy{max-width:520px}
 #tanki-landing .sw-hero h1{font:950 clamp(70px,8vw,132px)/.84 Arial,sans-serif;letter-spacing:-.075em;transform:skewX(-6deg);text-shadow:0 6px 28px #0007}
@@ -55,4 +55,60 @@
  #tanki-landing .sw-actions{gap:12px}
  #tanki-landing .sw-hero .sw-button{min-height:48px;padding:11px 18px;gap:21px}
  #tanki-landing .sw-hero .sw-text-button{display:inline-flex;align-items:center;min-height:42px;font-size:13px}
+}
+
+/* Northern railhead, 34 */
+#tanki-landing{--gold:#ffb436;--mist:#c9d8e9}
+#tanki-landing .sw-header{border:0;margin-inline:auto;width:88%;gap:18px}
+.sw-mark{color:#ffb430;width:2.5em;height:2.5em;flex:none}
+#tanki-landing .sw-nav{padding:.78em 1.4em;border-block:1px solid #e3f2ff40;background:#07101888;gap:2.5em}
+#tanki-landing .sw-nav a{font-size:12px;font-weight:700;letter-spacing:.09em}
+#tanki-landing .sw-languages{background:#07121ed9;border:1px solid #839db161;padding:3px;display:flex;gap:3px}
+#tanki-landing .sw-languages button{min-height:32px;padding:0 .75em;letter-spacing:.04em;font-size:12px;font-weight:bold}
+#tanki-landing .sw-languages button[aria-pressed=true]{background:var(--gold);color:#111c22}
+#tanki-landing .sw-hero:before{background:linear-gradient(90deg,#030c16e8,#06101c77 34%,transparent 64%),linear-gradient(0deg,#080f1a 0%,transparent 23%,transparent 81%,#030c1688 100%)}
+#tanki-landing .sw-hero h1{color:white;letter-spacing:-.055em;font-size:clamp(64px,7.25vw,144px);line-height:.86;margin:24px 0 26px;transform:skewX(-6deg) scaleX(.9);transform-origin:left;text-shadow:0 .045em .14em #0007}
+#tanki-landing .sw-hero h1 span{color:var(--gold)}
+#tanki-landing .sw-kicker{color:#cbe2ee;letter-spacing:.21em;font-weight:750;display:flex;align-items:center;gap:1em}
+#tanki-landing .sw-kicker:before{content:"";display:inline-block;width:2.1em;height:.84em;transform:skew(-28deg);background:repeating-linear-gradient(90deg,var(--gold) 0 20%,transparent 20% 40%)}
+#tanki-landing .sw-intro{font-size:clamp(16px,1.36vw,22px);line-height:1.45;color:#e0e9f1;max-width:min(34vw,410px);margin-bottom:28px}
+#tanki-landing .sw-button,#tanki-landing .sw-studio{clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);border-radius:1px}
+#tanki-landing .sw-button{letter-spacing:.075em;text-transform:uppercase;font-weight:900;background:linear-gradient(110deg,#ffd277,#ffa31b);color:#131b25}
+#tanki-landing .sw-actions{gap:20px}
+#tanki-landing .sw-actions .sw-text-button,#tanki-landing .sw-studio{display:inline-flex;align-items:center;min-height:48px;padding:0 1em;font-weight:700;letter-spacing:.02em;background:#071522c9;border:1px solid #cdeaff65;color:#f8fcff;text-shadow:none}
+#tanki-landing .sw-studio{margin:12px}
+#tanki-landing .sw-hero-copy>div:not(.sw-actions) .sw-text-button{display:inline-flex;align-items:center;gap:.7em;margin-top:14px;font-weight:600;color:#d9e6ef}
+#tanki-landing .sw-hero-copy a:hover,#tanki-landing .sw-studio:hover{color:var(--gold)}
+#tanki-landing .sw-note{font-size:13px}
+#sw-modes .sw-mode-grid article{background:linear-gradient(140deg,#162534,#101721);border-radius:2px;border:1px solid #8fbad335;border-top:2px solid #e7a33b}
+#sw-modes .sw-mode-grid .sw-mode-number{font-variant-numeric:tabular-nums;color:var(--gold);font-size:16px}
+#tanki-landing .sw-network{background:#101e2a}
+@media(min-width:801px) and (min-height:541px){
+ #tanki-landing .sw-hero{padding-top:110px;padding-bottom:54px;min-height:100svh}
+ #tanki-landing .sw-cover{object-position:62% center}
+}
+@media(orientation:portrait) and (max-width:800px){
+ #tanki-landing .sw-header{height:64px}
+ #tanki-landing .sw-hero{margin-top:-64px;min-height:100svh;padding-top:clamp(280px,45svh,460px);padding-bottom:23px}
+ #tanki-landing .sw-cover{height:54%;object-position:76% 52%}
+ #tanki-landing .sw-hero:before{background:linear-gradient(#04101b99,transparent 21%,transparent 36%,#08131d 54%)}
+ #tanki-landing .sw-hero h1{font-size:clamp(52px,16.9vw,88px);margin:14px 0 16px}
+ #tanki-landing .sw-intro{font-size:15px;max-width:340px;margin:0 0 17px}
+ #tanki-landing .sw-actions{gap:10px}
+ #tanki-landing .sw-nav{display:none}
+ #tanki-landing .sw-studio{margin-left:0}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #tanki-landing .sw-header{height:50px}
+ #tanki-landing .sw-hero{padding:56px 6vw 8px;min-height:100svh;margin-top:-50px;align-items:center}
+ #tanki-landing .sw-cover{height:100%;object-position:60% 50%}
+ #tanki-landing .sw-hero h1{font-size:clamp(36px,13.8vh,68px);margin:11px 0 14px}
+ #tanki-landing .sw-intro{font-size:14px;line-height:1.32;max-width:38vw;margin:0 0 15px}
+ #tanki-landing .sw-hero .sw-kicker{font-size:10px}
+ #tanki-landing .sw-hero-copy>div:not(.sw-actions) .sw-text-button{font-size:12px;margin-top:4px;min-height:26px}
+ #tanki-landing .sw-nav{gap:1.7em;padding:.4em .9em}
+ #tanki-landing .sw-nav a{font-size:10px}
+ #tanki-landing .sw-actions .sw-text-button{font-size:12px;min-height:42px}
+ #tanki-landing .sw-actions{gap:12px}
+ #tanki-landing .sw-note{display:none}
 }

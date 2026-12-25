@@ -8,6 +8,7 @@ await p.addInitScript(()=>{
  Object.defineProperty(navigator,'deviceMemory',{get:()=>4});
  // Only in this test browser. No wrappers in the game.
  const frames=window.__draws=[];
+ const triangles=window.__battleMeshes=new Set();
  let calls=0,blits=0,last=0;
  const api=WebGL2RenderingContext.prototype;
  let switches=0,duplicates=0;
@@ -19,7 +20,8 @@ await p.addInitScript(()=>{
  };
  for(const name of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','blitFramebuffer']){
   const original=api[name];
-  api[name]=function(...args){if(name==='blitFramebuffer')blits++;else calls++;return original.apply(this,args)};
+  api[name]=function(...args){if(name.startsWith('drawElements')&&args[0]===this.TRIANGLES&&/Battle$/.test(document.body?.dataset.tankiScene||''))triangles.add(args[1]/3);
+   if(name==='blitFramebuffer')blits++;else calls++;return original.apply(this,args)};
  }
  function measure(time){
   if(calls&&/Battle$/.test(document.body?.dataset.tankiScene||'')){
@@ -78,7 +80,15 @@ console.log('72 battle frames',await p.evaluate(()=>{
  return JSON.stringify(result);
 }));
 if(process.env.BASELINE){if(errors.length)throw Error(errors.join(' '));await p.screenshot({path:process.argv[3]});return;}
-const required=[118,120,122,124,126,12,16];
+// Titan and Smoky now use procedural meshes. Validate a rendered LOD for each part
+// instead of expecting the obsolete Forge cache keys for the hull and weapon.
+await p.waitForSelector('.sw-instruments:not([hidden])',{timeout:15000});
+const rendered=await p.evaluate(()=>Array.from(window.__battleMeshes));
+for(const sizes of [[4380,1892,1548],[852,504,404],[1412,348,200]]){
+ if(!sizes.some(n=>rendered.includes(n)))throw Error('Missing Vanguard draw '+sizes+' among '+rendered);
+}
+console.log('Vanguard hull, turret, barrel drawn');
+const required=[118,120,122,124,126];
 if(operation===2)required.push(36,37);
 if(atlas)required.push(78,80,82,84);
 if(atlas===6)required.push(38,62,104,105);

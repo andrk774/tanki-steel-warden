@@ -30,10 +30,12 @@ Shader "Steel Warden/Moving front" {
     // A single moving cloud layer, no procedural ridge passes.
     float density=noise2(d.xz*2.2/(h+.2)+_Time.y*float2(.017,.009));
     float cloud=smoothstep(.4,.82,density+_Cloud*.18);
-    float3 zenith=_Horizon.rgb*float3(.28,.53,.86);
+    float3 zenith=_Horizon.rgb*float3(.17,.36,.71);
     float3 skyTint=lerp(_Horizon.rgb,zenith,sqrt(h));
     skyTint=lerp(skyTint,_Horizon.rgb*1.35,cloud*saturate(h*5)*.6);
-    return fixed4(skyTint+float3(1,.82,.54)*smoothstep(.982,1.,sun)*(1.-cloud),1);
+    float ridge=noise2(d.xz*8)*.077+noise2(d.xz*31)*.04;
+    skyTint=lerp(_Horizon.rgb*.68,skyTint,smoothstep(ridge-.005,ridge+.003,h));
+    return fixed4(skyTint+float3(1,.69,.42)*(smoothstep(.983,1.,sun)+.23*pow(sun,17))*(1.-cloud),1);
     #else
     float2 uv=d.xz*2.8/(h+.14)+_Time.y*float2(.019,.008);
     float n=.56*noise2(uv)+.28*noise2(uv*2.12)+.16*noise2(uv*5.3+_Time.y*.02);

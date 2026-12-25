@@ -1,0 +1,28 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Steel Warden · Ангар 35</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091217;color:#eff6f8;font:15px system-ui;display:grid;height:100dvh;grid-template:64px 1fr / min(29vw,315px) 1fr}header,footer,.line{display:flex;align-items:center;gap:12px}header{grid-column:1/-1;border-bottom:1px solid #30444c;padding:0 4%;font-weight:900;letter-spacing:1px}b,small{color:#ffbe58}a{margin-left:auto;color:#101c22;background:#ffbe58;text-decoration:none;padding:10px 18px;border-radius:5px}aside{min-height:0;padding:15px;display:flex;flex-direction:column;gap:8px;background:#101e26}button,select,input{border:1px solid #334851;background:#14262f;border-radius:6px;font:inherit;color:inherit;padding:11px;cursor:pointer}button:hover,button:focus-visible{border-color:#ffc367}button[aria-pressed=true]{background:#ffbe58;color:#0b1920}button:disabled{opacity:.45}nav{overflow:auto;scrollbar-width:thin}nav button{text-align:left;width:100%;border:0;margin-bottom:4px}nav span{opacity:.65;font:13px monospace;margin-right:12px}main{position:relative;min-height:0;background:radial-gradient(ellipse at 50% 45%,#38515a,#101f27 67%,#0a141b);overflow:hidden}canvas{width:100%;height:100%;touch-action:none;cursor:grab;display:block}section,footer,#tip{position:absolute;left:5%;right:5%;pointer-events:none}section{top:5%}h1{font-size:clamp(24px,4vw,52px);margin:4px 0;line-height:1.1;letter-spacing:-.04em}small{letter-spacing:2px;font:bold 13px monospace}#info,#tip{color:#bbd1d7;font-size:13px}footer{bottom:4%;justify-content:center;gap:6px}footer button{pointer-events:auto}#tip{bottom:calc(4% + 54px);text-align:center}#status{position:absolute;top:48%;width:100%;text-align:center;pointer-events:none}
+@media(max-width:740px) and (orientation:portrait){body{grid-template:52px minmax(340px,1fr) 29vh / 100%}main{grid-row:2}aside{display:grid;grid-template:44px 1fr/1fr 1fr;padding:8px}nav{grid-column:1/-1}select,input{min-width:0}header{font-size:13px}}@media(max-width:900px){footer button{font-size:13px;padding:10px 7px;min-height:43px}footer{left:1%;right:1%;gap:3px}}@media(max-height:510px){body{grid-template-rows:44px 1fr}a{padding:5px 12px}#tip{display:none}h1{font-size:21px}section{top:2%}aside{padding:5px}footer{bottom:1%}}
+#quality{position:absolute;top:12px;right:12px;z-index:3;color:#abf2ed;background:#0a1d26e6;border:1px solid #50878f;border-radius:6px;padding:9px 12px;font:600 12px system-ui}
+header{background:#0a141f;border-color:#ffb537}aside{background:#0e1b29}main{background:radial-gradient(ellipse at 50% 45%,#425468,#142333 65%,#0a101c)}
+button,select,input{border-radius:3px;background:#172938;border-color:#385266}
+header a,button[aria-pressed=true]{background:#ffb537}
+header .studio{margin:0;background:none;color:#83d7ff;padding:0}
+@media(max-width:680px){header .studio{font-size:12px}header{gap:6px;padding:0 10px;font-size:12px;letter-spacing:0}header>a{padding:8px}}
+nav button{font-weight:600}
+nav button[aria-pressed=true]{box-shadow:inset 4px 0 #fff0ba}
+#quality{border-radius:3px;border-color:#3c6574}
+#quality[aria-pressed=true]{background:#13323b;color:#94e6ff}
+@media(max-width:740px){#quality{font-size:11px;top:8px;right:8px;padding:8px}#tip{font-size:11px}section{top:9px}h1{font-size:21px;margin-top:10px}#number{font-size:11px;letter-spacing:1px}#info{font-size:11px}header>a{white-space:nowrap}footer button{min-width:34px}}
+@media(max-height:475px){#info{font-size:10px}h1{margin-top:3px;font-size:18px}#number{font-size:10px}aside{padding:6px}aside button,aside select,aside input{font-size:12px;padding:8px}}
+@media(max-width:375px){header{font-size:10px}header>a{padding:6px}button{font-size:11px}#tip{max-width:92%;font-size:10px}}
+nav button{display:flex;align-items:center;min-height:44px}
+nav img{width:68px;height:46px;object-fit:contain;margin:-5px 9px -5px -5px;filter:drop-shadow(0 2px 3px #0007)}
+nav button[aria-pressed=true] img{filter:drop-shadow(0 2px 2px #3a28086b)}
+@media(max-width:915px){nav img{width:47px;height:35px}nav span{margin-right:8px}nav button{font-size:12px}}
+@media(max-width:640px) and (orientation:landscape){nav img{display:none}}
+</style>
+<header>STEEL WARDEN <b>/ 35</b><a href="../">К игре</a><a class="studio" href="../media/studio.html">3D-стенд</a></header>
+<aside><input id="query" placeholder="Найти модель" aria-label="Найти модель"><select id="group" aria-label="Раздел"><option>Все модели · 63</option><option>Корпуса</option><option>Башни</option><option>Босс</option><option>Здания</option><option>Объекты</option><option>Природа</option><option>Мастерская</option></select><nav></nav></aside>
+<main><button id="quality" title="Переключить детализацию">Детализация</button><canvas aria-label="Вращайте модель пальцем или мышью"></canvas><section><small id="number"></small><h1></h1><div id="info"></div></section><div id="status" role="status">Загрузка…</div>
+<div id="tip">Поворот пальцем · Масштаб двумя пальцами или колёсиком</div>
+<footer><button id="prev" aria-label="Назад">‹</button><button id="auto">Обзор</button><button id="scan">Сканер</button><button id="build">Сборка</button><button id="next" aria-label="Вперёд">›</button></footer></main><script defer src="viewer.js?v=35"></script></html>

@@ -37,10 +37,10 @@ namespace TankiIntegration
             weather.filterMode=FilterMode.Trilinear;
             atmosphereAssets.Add(contact);
             atmosphereAssets.Add(weather);
-            var mat=new Material(Resources.Load<Shader>("ZoneSurface"));
+            var mat=new Material(Resources.Load<Shader>(frontier==8||frontier==9?"ZoneSurface":"FrontierSurface"));
             mat.SetTexture("_Weather",weather);
             mat.SetTexture("_Contact",contact);
-            mat.SetFloat("_Plant",station?1:0);
+            if(frontier==8||frontier==9)mat.SetFloat("_Plant",station?1:0);
             return mat;
         }
 

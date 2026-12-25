@@ -223,7 +223,7 @@ namespace TankiIntegration
                         foreach(Transform cap in child)cap.gameObject.SetActive(false);
                         child.localRotation=Quaternion.identity;
                         child.localPosition+=Vector3.up*(radius-.335f);
-                        Replace(child,wheel);
+                        Forge27.RoadWheel(child,radius);
                         axles.Add(child);
                     }
                     else if(child.name=="Track shoe")Replace(child,link);
@@ -248,6 +248,10 @@ namespace TankiIntegration
                 if(old.name=="muzzle_point")continue;
                 old.name="Legacy "+old.name;
                 old.gameObject.SetActive(false);
+            }
+            if(Forge27.Index(ConceptSeries.WeaponBase(weapon))>=8){
+                Forge27.FrontGun(top,weapon,height,muzzle);
+                return;
             }
             if(!Forge27.Gun(top,weapon))Add(top,"Warden turret",turret,Vector3.zero);
             BorealTrim.AddOptic(top,.984f);

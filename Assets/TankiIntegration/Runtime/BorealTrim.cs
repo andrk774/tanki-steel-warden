@@ -32,6 +32,7 @@ namespace TankiIntegration
         {
             if (!trim) return false;
             var finish = renderer.sharedMaterial;
+            if (finish && finish.name=="Vanguard enamel") return true;
             if (finish == trim || (finish && finish.shader == trim.shader && finish.IsKeywordEnabled("TRIPO_COAT"))) return true;
             switch (renderer.name)
             {

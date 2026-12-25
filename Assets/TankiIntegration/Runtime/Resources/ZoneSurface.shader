@@ -10,7 +10,7 @@ Shader "Steel Warden/Zone" {
   CGPROGRAM
   #pragma surface surf Standard noforwardadd addshadow
   #pragma target 3.0
-  sampler2D _Weather, _Contact;
+  sampler2D _Weather, _Contact,_SWSlab,_SWCladding;
   half _Plant, _Wet;
   struct Input { float3 worldPos; float3 worldNormal; float4 color:COLOR; };
   void surf(Input IN,inout SurfaceOutputStandard o){
@@ -59,7 +59,11 @@ Shader "Steel Warden/Zone" {
     o.Metallic=_Plant*.26*(1-rust);
     o.Emission=c*IN.color.a*(1-damage)*.34;
    }
-   o.Albedo=saturate(c*(1-.34*wet));
+   half3 masonry=tex2D(_SWSlab,uv*.22).rgb;
+   half3 sheeting=tex2D(_SWCladding,uv*float2(.245,.285)).rgb;
+   half3 aggregate=lerp(masonry,sheeting,_Plant*(1-step(.65,n.y)));
+   c*=clamp(1+(aggregate.g-.53)*2,.44,1.52);
+   o.Albedo=saturate(c*half3(.97,1,1.08)*(1-.32*wet));
    o.Occlusion=.78+.22*m.r;
   }
   ENDCG

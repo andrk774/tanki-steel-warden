@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 
 namespace TankiIntegration {
     // Each source is decoded once. Only the mesh reference changes at distance.
-    public sealed class Forge27 : MonoBehaviour {
+    public sealed partial class Forge27 : MonoBehaviour {
         static readonly string[] sockets={"","Wasp","Hornet","Hunter","Viking","Dictator","Titan","Mammoth","Smoky","Twins","Railgun","Firebird","M65 Vulcan","T01","T02","T03","T04","T05"};
         static readonly Dictionary<int,Part> cache=new Dictionary<int,Part>();
         static Shader finish;
@@ -25,7 +25,7 @@ namespace TankiIntegration {
         bool foliage29;
         internal void Range29(float distanceSquared,float range){
             if(foliage29){
-                float limit=PilotControls.Busy?48:PilotControls.Target<=45?72:138;
+                float limit=PilotControls.Busy?39:PilotControls.Target<=45?58:138;
                 limit+=display29.enabled?5:-5;
                 bool show=distanceSquared<limit*limit;
                 if(display29.enabled!=show)display29.enabled=show;
@@ -70,6 +70,7 @@ namespace TankiIntegration {
                 if(id<=18)mat.EnableKeyword("STEEL_ARMOR");
                 mat.SetFloat("_CullMode",id>=53&&id<=58||id==52||id==47?0:2);
                 mat.SetFloat("_Metal",id<=18?1:0);
+                mat.SetFloat("_Material35",id>=53&&id<=58?2:id>=19&&id<=42?1:0);
                 mat.SetFloat("_Wind",id>=53&&id<=58?.09f:0);
                 mat.SetFloat("_Beacon",id==62?.12f:0);
                 p=new Part{paint=mat,near=Decode(r,path),far=Decode(r,path+" far"),horizon=Decode(r,path+" horizon")};
@@ -99,12 +100,15 @@ namespace TankiIntegration {
             return slot;
         }
         internal static bool Hull(Transform root,string name){
-            int id=Index(name);if(id<1||id>7)return false;
+            int id=Index(ConceptSeries.HullBase(name));if(id<1||id>7)return false;
             var socket=root.Find("mount_point");if(!socket)socket=root.Find("mount");
             float h=socket?socket.localPosition.y:1.56f;
             var belt=root.Find("Left track loop");
-            float width=belt?Mathf.Abs(belt.localPosition.x)*2+.48f:3.2f;
-            Attach(root,id,new Vector3(0,.54f,0),new Vector3(width,h-.49f,4.27f),0,0,"Warden hull");
+            float width=belt?Mathf.Abs(belt.localPosition.x)/1.455f:1;
+            float length=.813f+id*.0175f;
+            float z=socket?socket.localPosition.z:-.2f;
+            Casting(root,"Warden hull",id==6?"VanguardHeavy":id==3?"VanguardBody":"Steel35Hull"+id,
+                new Vector3(0,0,z+.273f*length),new Vector3(width,h/1.735f,length));
             return true;
         }
         internal static bool Gun(Transform top,string name){

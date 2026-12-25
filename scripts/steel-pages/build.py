@@ -14,9 +14,9 @@ for p in w.rglob('*'):
 for f in ['LICENSE','THIRD_PARTY_NOTICES.md']:shutil.copyfile(root/f,s/f)
 (s/'.nojekyll').touch()
 def edit(f,fun):(s/f).write_text(fun((w/f).read_text()))
-edit('index.html',lambda t:t.replace('<script src="pilot.js">','<script src="guest.js?v=33"></script><script src="pilot.js?v=33">').replace('briefing.js"','briefing.js?v=33"').replace('productVersion:"0.3.0"','productVersion:"33"').replace('landing.js"','landing.js?v=33"').replace('loading.css"','loading.css?v=33"').replace('productName:"Tanki Unity"','productName:"Steel Warden"'))
-edit('landing.js',lambda t:re.sub("    const script = document.createElement.*?script.src = 'auth.js';","""    const script = document.createElement('script'); script.src = 'auth.js?v=33';""",t).replace('ТАНКОВЫЕ БОИ · БРАУЗЕРНЫЙ ПРОТОТИП','STEEL WARDEN · V33 · GITHUB').replace('Собери свой танк. Освой полигон. Выходи на арену вместе с другом.','В комнатах выбери арену в разделе «Семь рубежей» или сразись с боссом в операции «Железный гигант».').replace('Для игры нужен аккаунт.','Гостевой режим без регистрации.').replace('0.3 ·','v33 ·').replace('Online battles for 2–8 players. Browse rooms, find a quick match or send a friend an invitation.','Open Rooms to choose an arena and time of day.').replace('You need an account to play.','Guest mode.'))
-auth=(w/'auth.js').read_text().replace("hangar.src='hangar.js'","hangar.src='hangar.js?v=33'").replace("lobby.src='lobby.js'","lobby.src='lobby.js?v=33'").splitlines()
+edit('index.html',lambda t:t.replace('interface.css"','interface.css?v=35"').replace('pilot.css"','pilot.css?v=35"').replace('<script src="pilot.js">','<script src="guest.js?v=35"></script><script src="pilot.js?v=35">').replace('briefing.js"','briefing.js?v=35"').replace('productVersion:"0.3.0"','productVersion:"35"').replace('landing.js"','landing.js?v=35"').replace('loading.css"','loading.css?v=35"').replace('productName:"Tanki Unity"','productName:"Steel Warden"'))
+edit('landing.js',lambda t:re.sub("    const script = document.createElement.*?script.src = 'auth.js';","""    const script = document.createElement('script'); script.src = 'auth.js?v=35';""",t).replace('ТАНКОВЫЕ БОИ · БРАУЗЕРНЫЙ ПРОТОТИП','STEEL WARDEN · V35 · WEBGL').replace('Собери свой танк. Освой полигон. Выходи на арену вместе с другом.','В комнатах выбери арену в разделе «Семь рубежей» или сразись с боссом в операции «Железный гигант».').replace('Для игры нужен аккаунт.','Гостевой режим без регистрации.').replace('0.3 ·','v35 ·').replace('Online battles for 2–8 players. Browse rooms, find a quick match or send a friend an invitation.','Open Rooms to choose an arena and time of day.').replace('You need an account to play.','Guest mode.'))
+auth=(w/'auth.js').read_text().replace("hangar.css'","hangar.css?v=35'").replace("lobby.css'","lobby.css?v=35'").replace("hangar.src='hangar.js'","hangar.src='hangar.js?v=35'").replace("lobby.src='lobby.js'","lobby.src='lobby.js?v=35'").splitlines()
 (s/'auth.js').write_text('\n'.join(l for l in auth[:17] if 'src=' not in l or 'hangar.js' in l or 'lobby.js' in l)+"""
 document.body.classList.add('in-game');
 window.wardenProfile=guestPilot;
@@ -38,8 +38,9 @@ shutil.copyfile(b/'arena-SandboxBattle.json',s/'sandbox.json')
 edit('briefing.js',lambda t:t.replace("if(map!==name){","if(map!==name){if(name==='SandboxBattle')window.dispatchEvent(new Event('warden-sandbox'));"))
 p=s/'landing.js'
 t=p.read_text()
-t=t.replace("script.src = 'auth.js'","script.src = 'auth.js?v=33'")
-t=t.replace("update:'v33 · Стальной фронт'", "catalog:'3D-каталог · 63',update:'v33 · Стальной фронт'").replace("update:'v33 · Steel Front'", "catalog:'3D gallery · 63',update:'v33 · Steel Front'")
+t=t.replace("landing.css'","landing.css?v=35'")
+t=t.replace("script.src = 'auth.js'","script.src = 'auth.js?v=35'")
+t=t.replace("update:'v35 · Полное графическое обновление'", "catalog:'3D-каталог · 63',update:'v35 · Полное графическое обновление'").replace("update:'v35 · Graphics Overhaul'", "catalog:'3D gallery · 63',update:'v35 · Graphics Overhaul'")
 t=t.replace('<a class="sw-text-button" href="#sw-footage">','<a class="sw-text-button" href="catalog/" data-copy="catalog"></a></div><div><a class="sw-text-button" href="#sw-footage">')
 for key,values in [('balance',['Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.','Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.']),('networkText',['В «Комнатах» выбери операцию и карту. В захвате флага побеждает команда, первой доставившая три флага.','Open Rooms and select an arena. Capture three flags or lead after three minutes.'])]:
  for v in values:

@@ -1,0 +1,20 @@
+'use strict';
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm');
+const test=require('node:test'),assert=require('node:assert/strict'),size=require('../size-webgl.cjs');
+test('Unity mobile download uses actual decoded size for data and wasm, preserving the fallback',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'sizes35-'));
+ t.after(()=>fs.rmSync(root,{force:true,recursive:true}));
+ const file=path.join(root,'game.loader.js');
+ fs.writeFileSync(file,'var l=function(e,t){if(!t)return 0;var t=e.headers.get("Content-Encoding");return t==="gzip"?400:100}');
+ for(const [suffix,n] of [['data',123],['wasm',345]])fs.writeFileSync(path.join(root,'game.'+suffix),Buffer.alloc(n));
+ size(root);const first=fs.readFileSync(file,'utf8');size(root);
+ assert.equal(fs.readFileSync(file,'utf8'),first);
+ const fn=vm.runInNewContext(first+';l');
+ const gzip={get:()=>'gzip'};
+ assert.equal(fn({url:'https://site/build/game.data?v=5',headers:gzip},true),123);
+ assert.equal(fn({url:'/game.wasm',headers:gzip},false),345);
+ assert.equal(fn({url:'/audio.ogg',headers:gzip},true),400);
+ assert.equal(fn({url:'/game.data.gz',headers:gzip},false),0);
+ fs.writeFileSync(path.join(root,'game.wasm'),Buffer.alloc(678));
+ size(root);assert.equal(vm.runInNewContext(fs.readFileSync(file,'utf8')+';l')({url:'/game.wasm'},false),678);
+});

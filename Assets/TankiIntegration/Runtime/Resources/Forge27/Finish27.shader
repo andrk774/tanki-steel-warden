@@ -6,6 +6,7 @@ Shader "Steel Warden/Forge27" {
   _isSkin("Custom",Float)=0
   _FinishColor("Enamel",Color)=(.42,.48,.43,1)
   _Metal("Metal",Float)=0
+  _Material35("Weathering profile",Float)=0
   _Wind("Sway",Float)=0
   _Beacon("Beacon",Float)=0
  }
@@ -21,18 +22,20 @@ Shader "Steel Warden/Forge27" {
    #pragma multi_compile_fog
    #include "UnityCG.cginc"
    #include "Lighting.cginc"
-   sampler2D _MainTex,_Skin;
+   sampler2D _MainTex,_Skin,_SWSlab,_SWAlloy;
+   half _Material35;
    half4 _FinishColor;
    half _isSkin,_Metal,_Wind,_Beacon;
    half _BattleWear,_Wreck,_SpawnShield;
    float4 _SteelFlash;
-   struct V {float4 pos:SV_POSITION;float2 uv:TEXCOORD0;half4 light:TEXCOORD1; half4 plate:TEXCOORD2; UNITY_FOG_COORDS(3)};
+   struct V {float4 pos:SV_POSITION;float2 uv:TEXCOORD0;half4 light:TEXCOORD1; half4 plate:TEXCOORD2; float3 dirtUV:TEXCOORD3; UNITY_FOG_COORDS(4)};
    V vert(appdata_full v) {
     V o;
     float3 w=mul(unity_ObjectToWorld,v.vertex).xyz;
     w.x+=_Wind*v.vertex.y*v.vertex.y*sin(w.x*.39+w.z*.25+_Time.y*1.75);
     o.pos=mul(UNITY_MATRIX_VP,float4(w,1));
     o.uv=v.texcoord.xy;
+    o.dirtUV=float3(v.texcoord.xy*2.7,v.vertex.y);
     float3 n=UnityObjectToWorldNormal(v.normal);
     float3 d=normalize(_WorldSpaceCameraPos.xyz-w);
     float3 l=normalize(_WorldSpaceLightPos0.xyz+float3(.001,.01,.001));
@@ -72,6 +75,20 @@ Shader "Steel Warden/Forge27" {
     i.light.rgb+=half3(.08,.52,.68)*_SpawnShield;
     #else
     a=saturate((a-.35)*1.09+.35);
+    #endif
+    half3 fleck=tex2D(_SWAlloy,i.dirtUV.xy).rgb;
+    half wear=clamp(.92+1.27*(fleck.g-.34),.54,1.39);
+    #ifdef STEEL_ARMOR
+     a=lerp(a*wear,half3(.36,.42,.46),smoothstep(.68,.94,fleck.b)*.52);
+    #else
+     half canopy=step(1.5,_Material35);
+     half foot=1-smoothstep(.02,.33,i.dirtUV.z);
+     half oxide=clamp(3.5*(fleck.r-fleck.b-.034),0,.48);
+     half3 stone=tex2D(_SWSlab,i.dirtUV.xy*.68).rgb;
+     half3 shell=a*lerp(wear,clamp(1.04+1.75*(stone.g-.53),.49,1.42),step(.5,_Material35));
+     shell=lerp(shell,half3(.19,.069,.024),oxide*(.36+.64*foot));
+     half3 leaf=a*half3(.81,1.09,.82)*(.77+.56*fleck.g);
+     a=lerp(shell,leaf,canopy)*(1-.28*foot);
     #endif
     fixed4 col=fixed4(a*i.light.rgb+i.light.a*half3(.94,.96,1),1);
     UNITY_APPLY_FOG(i.fogCoord,col);

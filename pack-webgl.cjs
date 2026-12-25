@@ -5,6 +5,7 @@ const { pipeline } = require('node:stream/promises');
 const { fixLoopPosition } = require('./fix-webgl-audio.cjs');
 async function pack() {
   const root = path.join(__dirname, 'Builds', fs.existsSync(path.join(__dirname,'Builds/WebGLStaging/index.html'))?'WebGLStaging':'WebGL', 'Build');
+  require('./size-webgl.cjs')(root);
   const files = fs.readdirSync(root).filter(name => /\.(data|wasm|js)$/.test(name));
   const report = [];
   for (const name of files) {

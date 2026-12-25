@@ -3,7 +3,7 @@
 /* Command room */
 .sw-lobby{padding:0 28px 24px;max-height:90dvh;border-color:#526560;border-radius:12px;background:#101b1c;box-shadow:0 24px 90px #000a;scrollbar-color:#647871 #172626}
 .sw-lobby::backdrop{background:rgba(4,10,13,.82)}
-.sw-lobby header{margin:0 -28px;padding:32px 28px;min-height:126px;background:linear-gradient(90deg,#0e191bf5,#10201d66 76%,#0e191b99),url(warden-arrival.jpg) center 48%/cover;border-bottom:2px solid #ee9d63}
+.sw-lobby header{margin:0 -28px;padding:32px 28px;min-height:126px;background:linear-gradient(90deg,#0e191bf5,#10201d66 76%,#0e191b99),url(media/vanguard.webp) center 48%/cover;border-bottom:2px solid #ee9d63}
 .sw-lobby h2{font-size:clamp(24px,4vw,36px);color:#fff;text-shadow:0 2px 8px #0009}
 .sw-lobby h3{letter-spacing:.02em;color:#f5f1e7;margin:20px 0 6px}
 .sw-lobby p{margin:9px 0 14px}

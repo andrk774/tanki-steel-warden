@@ -42,8 +42,8 @@ namespace TankiIntegration
                 return;
             }
             wardenTracks=body.GetComponentsInChildren<WardenTracks>();
-            if(PilotControls.Target<=45||BrowserGraphics.Level==0)
-                foreach(var belt in wardenTracks)belt.Pack29();
+            // One dynamic belt per side also replaces individual draw calls on desktop.
+            foreach(var belt in wardenTracks)belt.Pack29();
             if(wardenTracks.Length>0){ResetMotion();return;}
             var data=Resources.Load<TextAsset>("TrackGeometry/"+hullName);
             if(!data)throw new System.InvalidOperationException("Track geometry missing for "+hullName);

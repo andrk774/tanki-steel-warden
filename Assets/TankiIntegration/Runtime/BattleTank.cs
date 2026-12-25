@@ -289,9 +289,9 @@ namespace TankiIntegration
         void CameraDetail()
         {
             if(player||!battle||Time.time<nextDetail)return;
-            nextDetail=Time.time+.27f;
+            nextDetail=Time.time+(PilotControls.Busy?.36f:.27f);
             bool compact=PilotControls.Target<=45||BrowserGraphics.Level==0;
-            float range=PilotControls.Busy?9:compact?14:54;
+            float range=PilotControls.Busy?6.5f:compact?10:44;
             float d2=battle.ViewDistanceSquared(transform.position);
             float edge=range+(simplified?-2:2);
             bool reduce=d2>edge*edge;

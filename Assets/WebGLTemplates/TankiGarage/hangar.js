@@ -108,7 +108,7 @@
    row.querySelector('b').textContent=fmt(Math.round(v[id]*10)/10)+(id==='speed'?t(' м/с',' m/s'):'');
   }
   get('.orbit span').textContent=t('Вращайте танк мышью','Drag to rotate');
-  get('.version').textContent='v33 · '+t('Стальной фронт','Steel Front');
+  get('.version').textContent='v35 · '+t('Полное графическое обновление','Graphics Overhaul');
   labels();dock();
  }
  hu.addEventListener('click',e=>{
@@ -177,6 +177,9 @@
  const tools=element('div','bay-tools'),drawer=element('section','design-drawer');
  const styleBtn=button('atelier','',()=>openWorkshop()),viewBtn=button('studio','',()=>inspect());
  tools.append(styleBtn,viewBtn);get('.parts').append(tools);
+ const study=element('a','sw-workshop-link',t('3D-стенд','3D studio'));
+ study.href='media/studio.html';study.target='_blank';study.rel='noopener';
+ hu.querySelector('footer').prepend(study);
  drawer.hidden=true;drawer.setAttribute('role','dialog');drawer.setAttribute('aria-modal','true');hu.append(drawer);
  let returnFocus;
  let updateFinishes=null,draft=null,view=false,preview=false,edited='body',editTimer;

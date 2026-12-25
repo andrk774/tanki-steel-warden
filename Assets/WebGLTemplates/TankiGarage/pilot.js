@@ -63,19 +63,117 @@
  function pad(label,cls,move,end){
   const b=el('button',label,cls);overlay.append(b);
   let id=null;
+  const labelPair={drive:['Движение','Drive'],aim:['Прицел','Aim'],shoot:['Огонь','Fire']}[cls];
+  if(labelPair)b.setAttribute('aria-label',tr(...labelPair));
   b.onpointerdown=e=>{e.preventDefault();if(id!==null)return;id=e.pointerId;b.setPointerCapture(id);canvas()?.focus();move(e,b);};
   b.onpointermove=e=>{if(id===e.pointerId)move(e,b);};
-  b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{if(id===e.pointerId){id=null;end();}};
+  b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{if(id===e.pointerId){id=null;b.style.removeProperty('--stick-x');b.style.removeProperty('--stick-y');end();}};
  }
  const axis=(n,dead=pref.dead/100)=>Math.abs(n)<dead?0:Math.sign(n)*Math.min(1,(Math.abs(n)-dead)/(1-dead));
  function stick(e,b){
   const r=b.getBoundingClientRect();
-  return [axis((e.clientX-r.left)*2/r.width-1),axis(1-(e.clientY-r.top)*2/r.height)];
+  const x=axis((e.clientX-r.left)*2/r.width-1),y=axis(1-(e.clientY-r.top)*2/r.height);
+  const scale=72/Math.max(1,Math.hypot(x,y));
+  b.style.setProperty('--stick-x',Math.round(scale*x)+'%');
+  b.style.setProperty('--stick-y',Math.round(-scale*y)+'%');
+  return [x,y];
  }
  pad('↕ ↔','drive',(e,b)=>{[touch.turn,touch.drive]=stick(e,b);},()=>{touch.drive=touch.turn=0;});
  pad('◎','aim',(e,b)=>{[touch.x,touch.y]=stick(e,b);touch.aim=true;},()=>{});
  pad('✦','shoot',()=>touch.fire=true,()=>touch.fire=false);
  for(let i=0;i<4;i++)pad(String(i+1),'mod mod'+i,()=>tapped|=1<<i,()=>{});
+ // Instruments stay at screen resolution regardless of the 3D render scale.
+ const cockpit=el('section',null,'sw-instruments');
+ cockpit.hidden=true;
+ cockpit.innerHTML='<div class="sw-task"><b></b><span></span></div><time></time>'+
+  '<div class="sw-hull"><b></b><span></span><i></i><i></i></div>'+
+  '<div class="sw-reload"><b></b><span></span><i></i></div><div class="sw-slots"></div>';
+ document.body.append(cockpit);
+ const [objective,timer,hpBox,ammoBox,slots]=cockpit.children;
+ const slotNames=[
+  ['Мина-паук','Spider'],['Маскировка','Stealth'],['Неуязвимость','Immunity'],['Ремонт','Repair'],
+  ['Щит','Shield'],['Турбо','Turbo'],['Броня','Armor'],['Урон','Damage'],['Мина','Mine'],
+  ['Радар','Radar'],['ЭМИ','EMP'],['Барьер','Barrier'],['Турель','Turret'],['Магазин','Magazine'],
+  ['Ловушка','Trap'],['Стабилизатор','Stabilizer'],['Композит','Composite']
+ ];
+ const moduleMarks=[
+  'M7 9 3 5m14 4 4-4M6 12H2m16 0h4M7 16l-4 4m14-4 4 4M8 8h8l2 6-6 5-6-5Z',
+  'M3 3l18 18M9 6Q17 3 22 12l-3 4M5 8l-3 4q5 8 14 6m-6-8 4 4',
+  'M5 10V5l7-3 7 3v8q0 5-7 9l-7-6Zm4 2 2 2 4-5',
+  'M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z',
+  'M3 6l9-4 9 4-2 10-7 6-7-6ZM12 5v13',
+  'M4 5l7 7-7 7m9-14 7 7-7 7',
+  'M12 3 2 8l10 5 10-5ZM3 13l9 4 9-4M4 18l8 4 8-4',
+  'M8 13 16 4l5-1-1 5-9 8ZM5 12l7 7m-4-4-5 5m-1-2 3 3',
+  'M3 17h18M6 14a6 6 0 0 1 12 0M7 7 5 4m12 3 2-3m-7 1V2',
+  'M20 9a9 9 0 1 1-5-5M12 12l9-9M15 15a4 4 0 1 1-6-6',
+  'M14 2 5 14h6l-1 8 9-12h-6Z',
+  'M3 5h18v10H3ZM6 16v5m12-5v5M4 12l6-6m0 8 7-8m-1 8 4-4',
+  'M5 18h14l2 3H3ZM9 14l-3-4 3-4h6l3 4-3 4ZM15 7l6-4',
+  'M4 18V8l2-4 2 4v10Zm6 0V8l2-4 2 4v10Zm6 0V8l2-4 2 4v10ZM3 21h18',
+  'M3 6v13h18V6l-4 7-5-9-5 9Z',
+  'M6 3H3v4m15-4h3v4M6 21H3v-4m15 4h3v-4M2 12h6m8 0h6M12 8l4 4-4 4-4-4Z',
+  'M4 7l8-5 8 5v10l-8 5-8-5Zm0 0 8 5 8-5m-8 5v9'
+ ];
+ function mark(node,id){
+  if(node.dataset.module===String(id))return;
+  node.dataset.module=id;
+  const path=moduleMarks[id];
+  if(!path){node.style.removeProperty('--sw-mark');return;}
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none" d="'+path+'"/></svg>';
+  node.style.setProperty('--sw-mark','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');
+ }
+ const actionPads=Array.from(overlay.querySelectorAll('.mod'));
+ const moduleDials=actionPads.map((pad,i)=>{
+  const entry=el('div');entry.append(el('kbd'),el('span'),el('b'));slots.append(entry);
+  return [pad,entry];
+ });
+ function write(node,value){if(node.textContent!==value)node.textContent=value;}
+ function level(node,n,limit){
+  const percent=Math.min(100,Math.max(0,Math.round(100*n/Math.max(1,limit))))+'%';
+  if(node.style.getPropertyValue('--level')!==percent)node.style.setProperty('--level',percent);
+ }
+ let captureTask="";
+ function hideDials(){
+  if(cockpit.hidden)return;
+  cockpit.hidden=true;
+  for(const [pad,tile] of moduleDials){
+   tile.lastValue=undefined;
+   pad.classList.remove('recharging','boosted');delete pad.dataset.status;
+   pad.removeAttribute('aria-label');
+  }
+ }
+ window.addEventListener('tanki-scene',()=>{captureTask='';hideDials();});
+ window.wardenDials=(on,hp,max,shield,cap,reload,weapon,state,map,task,time,modules)=>{
+  if(!on){hideDials();return;}
+  if(cockpit.hidden)cockpit.hidden=false;
+  cockpit.classList.toggle('touch',pref.touch);
+  cockpit.classList.toggle('critical',hp<max*.27);
+  if(objective.hidden!==(on===2))objective.hidden=on===2;
+  write(objective.children[0],map);write(objective.children[1],captureTask||task);write(timer,time);
+  write(hpBox.children[0],tr('Броня ','Armor ')+hp+' / '+max);
+  write(hpBox.children[1],tr('Щит ','Shield ')+shield);
+  level(hpBox.children[2],hp,max);level(hpBox.children[3],shield,cap);
+  write(ammoBox.children[0],weapon);write(ammoBox.children[1],state);level(ammoBox.lastChild,reload,100);
+  modules.forEach((value,i)=>{
+   const [pad,tile]=moduleDials[i],id=value>>9,seconds=value&255,active=value>=0&&!!(value&256);
+   const key=pref.keys[5+i],locale=document.documentElement.lang;
+   if(tile.lastValue===value&&tile.lastKey===key&&tile.lastLocale===locale)return;
+   tile.lastValue=value;tile.lastKey=key;tile.lastLocale=locale;
+   const name=tr(...(slotNames[id]||['—','—']));
+   const status=seconds?seconds+tr('с','s'):'';
+   tile.hidden=value<0;
+   for(const node of [pad,tile]){
+    mark(node,value<0?-1:id);
+    node.classList.toggle('boosted',active);
+    node.classList.toggle('recharging',value>=0&&!active&&!!seconds);
+   }
+   if(pad.dataset.status!==status)pad.dataset.status=status;
+   pad.setAttribute('aria-label',name+' '+status);
+   write(tile.children[0],pref.keys[5+i].replace(/^(Digit|Key|Numpad)/,''));
+   write(tile.children[1],name);write(tile.children[2],status);
+  });
+ };
  window.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')touch.aim=false;});
  function save(){
   try{localStorage.setItem('warden.pilot.3',JSON.stringify(pref));}catch{notice.textContent=tr('Настройки действуют до закрытия вкладки','Settings apply to this tab only');}
@@ -396,6 +494,8 @@
   if(p.type==='welcome'){observer=!!p.observer;previous=jitter=rtt=last=0;window.wardenLastMap=p.map;}
   if(p.type==='pong')rtt=Math.round(now-p.sent);
   if(p.type!=='state')return;
+  captureTask=p.cup&&!p.cup.operation&&p.scores?.length===2?
+   tr('Захват флага','Capture the flag')+'   '+p.scores[0]+' – '+p.scores[1]+tr('   /   до 3','   /   first to 3'):'';
   commands(p);
   if(previous&&now-previous<1000)jitter=.9*jitter+.1*Math.abs(now-previous-50);
   previous=now;
@@ -403,6 +503,13 @@
   if(!last||now-last>=500){
    net.hidden=false;last=now;
    const fps=Math.round(window.wardenMetrics?.fps||0);
+   if(typeof guestPilot!=='undefined'){
+    net.hidden=!fps||new URLSearchParams(location.search).get('perf')==='1';
+    net.textContent=fps+' FPS';
+    net.classList.toggle('unstable',fps>0&&fps<pref.fps*.75);
+    net.title=tr('Кадры в секунду','Frames per second');
+    return;
+   }
    net.textContent=(fps?fps+' FPS  ·  ':'')+'RTT '+(rtt||'—')+' ms  ±'+Math.round(jitter)+' · #'+p.tick;
    net.classList.toggle('unstable',rtt>=180||jitter>=55||fps>0&&fps<pref.fps*.75);
    net.title=tr('Кадры в секунду, задержка и разброс интервалов','Frame rate, round trip and jitter');
@@ -472,7 +579,7 @@
 // measure browser stalls independently of Unity's 30/60 frame limiter.
 if(new URLSearchParams(location.search).get('perf')==='1'){
  const panel=document.createElement('output');
- panel.style.cssText='position:fixed;bottom:1px;left:50%;transform:translateX(-50%);background:#071b27ed;color:#94f9db;font:11px monospace;z-index:9999;padding:3px 6px;white-space:nowrap;pointer-events:none';
+ panel.style.cssText='position:fixed;bottom:max(17%,60px);left:50%;transform:translateX(-50%);background:#071b27ed;color:#94f9db;font:clamp(8px,1.3vw,11px) monospace;z-index:9999;padding:3px 6px;white-space:nowrap;pointer-events:none';
  document.body.append(panel);
  let last=0,updated=0;
  const samples=[];
