@@ -48,6 +48,14 @@
 4. Выполните `esbuild network/polar-server.cjs --bundle --platform=node --target=node22 --outfile=/path/to/package/server.cjs`. Скрипт `python3 scripts/steel-pages/package36.py /path/to/package /path/to/game.zip` добавит программы запуска и лицензию ws.
 5. Для проверки выполните `node scripts/steel-pages/test-guest.cjs /path/to/site`. Запустите собранный сервер без параметров и выполните `node tools/vanguard/qa/lan.cjs http://127.0.0.1:8090`. С установленными Chromium и Playwright проверьте сенсорное управление командой `node tools/vanguard/qa/touch.cjs http://127.0.0.1:8090/ /tmp/screens AuroraBattle GlacierBattle StationBattle`.
 
-SHA-256 архива Steel-Warden-v36-WebGL.zip
+[Скачать комплект WebGL и сервер](https://github.com/andrk774/tanki-steel-warden/archive/refs/heads/webgl-v36.zip). Распакуйте архив и откройте папку tanki-steel-warden-webgl-v36. В ней находятся Network.cmd, Start.cmd, сервер и папка site.
+
+После публикации ZIP с GitHub скачан и распакован для проверки. Все 441 файла побайтово совпадают с локальной поставкой. При повторном формировании ZIP службой GitHub сжатие может отличаться.
+
+SHA-256 проверенного ZIP с GitHub размером 116 205 748 байт
+
+`899b8337cded77fab68a6efd07fd5b5ea57b3ba54f2767ea7403bfd272a69ee0`
+
+SHA-256 локального архива Steel-Warden-v36-WebGL.zip
 
 `d2cedce0f2f4dc9259d06b76169d3122b861ab26b801b3c15a8b03c9369b946c`

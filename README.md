@@ -4,7 +4,7 @@
 
 **[Открыть 3D-каталог всех 63 моделей](https://andrk774.github.io/tanki-steel-warden/catalog/)** · [Код и проверка](tools/catalog31/README.md)
 
-[Скачать WebGL и сервер для игры по Wi-Fi](https://github.com/andrk774/tanki-steel-warden/releases/download/v36/Steel-Warden-v36-WebGL.zip) · [Сборка и результаты проверок](docs/POLAR_FRONT_V36.md)
+[Скачать WebGL и сервер для игры по Wi-Fi](https://github.com/andrk774/tanki-steel-warden/archive/refs/heads/webgl-v36.zip) · [Сборка и результаты проверок](docs/POLAR_FRONT_V36.md)
 
 **Полярный фронт.** Откройте «Комнаты» и выберите «Радар „Аврора“» или «Ледовая переправа». На радаре укрытия стоят вдоль полосы. На переправе к флагу ведут три моста. В ангаре доступны 13 корпусов и 11 пушек. На башне Т01 три огня показывают готовность следующего выстрела.
 
