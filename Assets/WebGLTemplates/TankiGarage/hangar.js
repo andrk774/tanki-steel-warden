@@ -158,6 +158,13 @@
   }
   operations.replaceChildren(heading,element('p','op-map',data.title+t('   /   Обычная сложность','   /   Normal difficulty')),cards,task,
    element('p','op-terms',t('Для награды нужны победа на сервере и 30 секунд активности.','Rewards require a server victory and 30 seconds of activity.')));
+  const freight=button('op-winter',t('Зимний рейс  ·  Литейная  /  Личная окраска «Иней»  →','Winter freight  ·  Foundry  /  Local Frost paint  →'),()=>{
+   operations.close();
+   $('#unity-canvas').focus();
+   window.unityInstance.SendMessage(window.tankiGarageTarget,'OnWinterFreight');
+  });
+  freight.style.cssText='width:100%;padding:12px 10px;color:#c6f7ff;background:#163649;border:1px solid #447b93;border-radius:6px;font-weight:700;cursor:pointer';
+  operations.append(freight);
   operations.showModal();
   async function refresh(){
    try{

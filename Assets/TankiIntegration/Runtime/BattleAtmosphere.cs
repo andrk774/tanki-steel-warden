@@ -673,15 +673,18 @@ namespace TankiIntegration
             }
             int side=playerTank.team==1?1:0;
             var ours=cup.flags[side];var theirs=cup.flags[1-side];
-            bool carrying=theirs.bearer==networkId;
-            bool defend=!string.IsNullOrEmpty(ours.bearer)||ours.reset>0;
+            bool carrying=!watching && !string.IsNullOrEmpty(networkId) && theirs.bearer==networkId;
+            bool defend=FlagAway(ours);
             Vector3 target=carrying?ours.home:defend?ours.pos:theirs.pos;
             Vector3 delta=target-playerTank.transform.position;
             float angle=Vector3.SignedAngle(Vector3.ProjectOnPlane(cameraRig.transform.forward,Vector3.up),Vector3.ProjectOnPlane(delta,Vector3.up),Vector3.up);
-            string task=carrying?(defend?"ЖДИТЕ ВОЗВРАТА":"НА БАЗУ"):defend?"ВЕРНИТЕ ФЛАГ":string.IsNullOrEmpty(theirs.bearer)?"ЗАХВАТИТЕ ФЛАГ":"СОПРОВОЖДАЙТЕ";
+            string task=FlagOrder(carrying,defend,!string.IsNullOrEmpty(theirs.bearer),GameLanguage.Current=="en");
             string arrow=Mathf.Abs(angle)<18?"↑":Mathf.Abs(angle)>153?"↓":angle>0?"→":"←";
-            HudPanel(new Rect(605,99,390,42),defend?Coral:Mint);
-            Text(arrow+"   "+task+"   "+Mathf.RoundToInt(delta.magnitude)+" м",619,104,365,31,smallStyle);
+            HudPanel(new Rect(665,99,395,42),defend?Coral:Mint);
+            if(carrying)HomeBadge(defend);
+            // While blocked, never point at a hidden bearer or invite a delivery at the empty base.
+            string hint=defend&&(carrying||!string.IsNullOrEmpty(ours.bearer))?task:arrow+"   "+task+"   "+Mathf.RoundToInt(delta.magnitude)+" м";
+            Text(hint,carrying?728:679,104,carrying?330:375,31,smallStyle);
             string note=cup.boost>0?(cup.drone==1?"Ремонт":cup.drone==2?"Ускорение":"Заряд щита")+"  "+Mathf.CeilToInt(cup.boost)+" с":
                 cup.gold!=null&&cup.gold.kind>0?"Золотой груз  ·  "+Mathf.RoundToInt(Vector3.Distance(playerTank.transform.position,cup.gold.p))+" м":"";
             if(note!="")Text(note,38,275,390,34,smallStyle);

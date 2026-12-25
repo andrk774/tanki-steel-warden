@@ -125,7 +125,7 @@ namespace TankiIntegration
             if(Mission==7)
             {
                 GUI.color=Color.white;
-                Text(WardenText("Четыре шага: движение, прицел, выстрел и модуль.\nБез противников и наград. Доступно обычному аккаунту.\nEsc — пауза и возвращение в ангар.","Four steps: movement, aim, fire and a module.\nNo enemies or rewards. Available to every account.\nEsc — pause and return to the garage."),466,418,660,124,smallStyle);return;
+                Text(WardenText("Движение, прицел, выстрел и модуль.\nПосле выстрела в Sandbox можно выбрать фланг.\nБез наград. Esc — пауза и выход в ангар.","Move, aim, fire and activate a module.\nAfter firing in Sandbox, try the optional flank drill.\nNo rewards. Esc pauses and opens the garage menu."),466,418,660,124,smallStyle);return;
             }
             if(Mission==4)
             {

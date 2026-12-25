@@ -28,6 +28,7 @@ namespace TankiIntegration
 
         void TrainingCheckpoint(int step)
         {
+            flanks=null;flankRequestUntil=0;
             trainingStep=step;trainingPosition=playerTank.transform.position;
             trainingAim=playerTank.turret.eulerAngles.y;trainingShots=shots;
             trainingModules=playerTank.module?playerTank.module.Activations:0;
@@ -35,6 +36,7 @@ namespace TankiIntegration
         void AdvanceTraining()
         {
             if(Mission!=7||!Running||networkActive)return;
+            if(flanks!=null){UpdateFlanks();return;}
             bool done=trainingStep==0?Vector3.Distance(trainingPosition,playerTank.transform.position)>=8:
                 trainingStep==1?Mathf.Abs(Mathf.DeltaAngle(trainingAim,playerTank.turret.eulerAngles.y))>=45:
                 trainingStep==2?shots>trainingShots:
@@ -54,6 +56,19 @@ namespace TankiIntegration
             string moduleKeys=PilotControls.Key(5)+" / "+PilotControls.Key(6)+" / "+PilotControls.Key(7)+" / "+PilotControls.Key(8);
             ru[3]="МОДУЛЬ · "+moduleKeys;en[3]="MODULE · "+moduleKeys;
             Paint(new Rect(435,155,820,120),new Color(.025f,.045f,.06f,.94f));
+            if(flanks!=null&&flanks.Length>0){
+                RenderFlanks();
+                return;
+            }
+            if(trainingStep==3 && !trainingDrill && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name=="SandboxBattle"){
+                if(Command(new Rect(951,165,289,46),WardenText("ВЫБОР ФЛАНГА","CHOOSE A FLANK"))){
+                    if(networkActive)ArenaSend("{\"type\":\"repeat-step\",\"step\":5}");
+                    else flanks=FindFlanks();
+                    flankRequestUntil=Time.unscaledTime+3;
+                }
+                if(Time.unscaledTime<flankRequestUntil)
+                    Text(WardenText("Попробуй с открытого места.","Try from an open area."),914,220,333,34,smallStyle);
+            }
             if(trainingDrill&&trainingStep==4){
                 Text(WardenText("СМЕНА УКРЫТИЯ","CHANGE COVER"),460,172,770,32);
                 string hint=coverStage==0?WardenText("Подъедь к стене ближе чем на 5 м.","Move within 5 m of a wall."):

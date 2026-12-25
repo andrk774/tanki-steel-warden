@@ -20,7 +20,7 @@ namespace TankiIntegration
     {
         void TryCatalogPart()
         {
-            BeginTrial(new TrialKit{hullA=info.chosenHull.Name,gunA=info.chosenTurret.Name,
+            BeginTrial(new TrialKit{hullA=(pinnedHull?pinnedHull:info.chosenHull).Name,gunA=(pinnedGun?pinnedGun:info.chosenTurret).Name,
                 hullB=previewHull.Name,gunB=previewTurret.Name,second=true});
         }
 

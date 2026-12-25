@@ -68,7 +68,7 @@ namespace TankiIntegration
                 t.Rotate(f.spin*dt);
             }
         }
-        sealed class Puff {public Transform t;public Renderer r;public Vector3 velocity;public Color color;public float age,life,size,growth,gravity;public bool smoke,flame;}
+        sealed class Puff {public Transform t;public Renderer r;public Vector3 velocity;public Color color;public float age,life,size,growth,gravity;public bool smoke,flame,localMuzzle;}
         sealed class Blast {public SpriteRenderer plume;public bool cheap;public LineRenderer ring;public Light light;public float age=10;public float floor;public Vector3 p;}
         readonly Blast[] blasts=new Blast[4];int nextBlast;
         sealed class Beam {public Vector3 start,end;public bool rail;public LineRenderer line;public float age,life,width;public Color color;}
@@ -268,7 +268,7 @@ namespace TankiIntegration
             if(index!=3 && PilotControls.Flash>0 && (owner==battle.playerTank||battle.ViewDistanceSquared(a)<324)){
                 afterglow=.115f;flashAt=a;
                 if(!PilotControls.Busy && index==0)
-                    Particle(a+forward*.25f,forward*2.6f+Vector3.up*.54f,new Color(.48f,.45f,.40f,.32f),.56f,.26f,1.24f,true);
+                    Particle(a+forward*.25f,forward*2.6f+Vector3.up*.54f,new Color(.48f,.45f,.40f,.32f),.56f,.26f,1.24f,true,localMuzzle:owner==battle.playerTank);
             }
             if(BrowserGraphics.Level>0 && PilotControls.Flash>0 && !PilotControls.Busy && (owner==battle.playerTank||muzzleTime<=0))
             {
@@ -505,10 +505,19 @@ namespace TankiIntegration
             float distant=Mathf.InverseLerp(18,92,range);
             PlayClip(clips[index],p,volume,1,index==5?3:1,Random.Range(.97f,1.03f)*(1-.13f*distant));
         }
-        void Particle(Vector3 p,Vector3 velocity,Color color,float life,float size,float growth,bool smoke=false,float gravity=0,bool flame=false)
+        public static float MuzzleOpacity(float alpha,float seconds,Vector3 viewport)
+        {
+            if(viewport.z<=0)return alpha;
+            float radius=Mathf.Max(Mathf.Abs(viewport.x-.5f)/.15f,Mathf.Abs(viewport.y-.5f)/.22f);
+            float strength=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.8f,1.25f,radius));
+            return Mathf.Lerp(alpha,Mathf.Min(alpha,.11f)*Mathf.Clamp01(1-seconds/.2f),strength);
+        }
+        void Particle(Vector3 p,Vector3 velocity,Color color,float life,float size,float growth,bool smoke=false,float gravity=0,bool flame=false,bool localMuzzle=false)
         {
             var puff=puffs[nextPuff++%puffs.Length];puff.age=0;puff.life=life;puff.size=size;puff.growth=growth;
+            puff.localMuzzle=localMuzzle;
             puff.flame=flame;puff.color=color;puff.velocity=velocity;puff.smoke=smoke;puff.gravity=gravity;puff.t.position=p;
+            if(localMuzzle && view)color.a=MuzzleOpacity(color.a,0,view.WorldToViewportPoint(p));
             puff.t.localScale=Vector3.one*size;block.SetColor("_Color",color);puff.r.SetPropertyBlock(block);puff.t.gameObject.SetActive(true);
         }
         void Update()
@@ -574,7 +583,9 @@ namespace TankiIntegration
                     }
                     c.a*=Mathf.SmoothStep(0,1,age*9);
                 }
-                c.a*=1-age;block.SetColor("_Color",c);p.r.SetPropertyBlock(block);
+                c.a*=1-age;
+                if(p.localMuzzle&&view)c.a=MuzzleOpacity(c.a,p.age,view.WorldToViewportPoint(p.t.position));
+                block.SetColor("_Color",c);p.r.SetPropertyBlock(block);
             }
             foreach(var b in beams)
             {

@@ -95,5 +95,16 @@ mergeInto(LibraryManager.library, {
   },
   ArenaSend: function(messagePtr) {var socket=window.tankiArena;if(socket && socket.readyState===1 && socket.bufferedAmount<4096)socket.send(UTF8ToString(messagePtr));},
   ArenaRetry: function() {if(window.wardenRetryNow)window.wardenRetryNow();},
-  ArenaClose: function() {window.wardenRetryNow=null;clearTimeout(window.wardenHandshake);clearTimeout(window.wardenLease);window.wardenEntry=null;window.tankiArenaGeneration=(window.tankiArenaGeneration||0)+1;clearTimeout(window.tankiReconnectTimer);var socket=window.tankiArena;window.tankiArena=null;if(socket){socket.onclose=null;socket.onmessage=null;socket.close();}}
+  ArenaClose: function() {
+    window.wardenRetryNow=null;
+    clearTimeout(window.wardenHandshake);
+    clearTimeout(window.wardenLease);
+    window.wardenEntry=null;
+    window.tankiArenaGeneration=(window.tankiArenaGeneration||0)+1;
+    clearTimeout(window.tankiReconnectTimer);
+    var socket=window.tankiArena;
+    window.tankiArena=null;
+    // A close without a status can reserve this seat for reconnection for 30 s.
+    if(socket){socket.onclose=null;socket.onmessage=null;socket.close(1000);}
+  }
 });

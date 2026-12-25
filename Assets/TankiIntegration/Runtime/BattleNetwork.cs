@@ -31,7 +31,7 @@ namespace TankiIntegration
         int countdown,votes,activeTime,requiredTime;
         float retryUntil;
         string disconnectedReason;
-        [System.Serializable] public class NetworkPacket {public CupFrame cup;public int rubble;public string contract;public bool drill,obstructed,rematch,voted;public float incomingYaw;public int nextSide,coverStage,votes,activeSeconds,requiredSeconds,tick;public bool warming;public int countdown;public RankProgress progress;public int trainingStep;public NetworkReward reward;public SupplyPacket[] drops;public SupplyPacket lastDrop;public string type,id,room,message,map,match;public int protocol;public bool started,finished,developer,practice,solo,victory,draw,teamBattle,closed;public int mercy;public int award,wave;public float hold;public Vector3 objective;public ControlPoint[] points;public float[] scores;public float remaining;public NetworkPlayer[] players;public NetworkShot[] shots;public NetworkBolt[] projectiles;public NetworkDevice[] devices;}
+        [System.Serializable] public class NetworkPacket {public CupFrame cup;public FlankPath[] flanks;public int rubble;public string contract;public bool drill,obstructed,rematch,voted;public float incomingYaw;public int nextSide,coverStage,votes,activeSeconds,requiredSeconds,tick;public bool warming;public int countdown;public RankProgress progress;public int trainingStep;public NetworkReward reward;public SupplyPacket[] drops;public SupplyPacket lastDrop;public string type,id,room,message,map,match;public int protocol;public bool started,finished,developer,practice,solo,victory,draw,teamBattle,closed;public int mercy;public int award,wave;public float hold;public Vector3 objective;public ControlPoint[] points;public float[] scores;public float remaining;public NetworkPlayer[] players;public NetworkShot[] shots;public NetworkBolt[] projectiles;public NetworkDevice[] devices;}
         [System.Serializable] class NetworkInput {public string type="input";public float drive,turn,aim,pitch;public bool fire;}
         readonly Dictionary<string,Transform> moduleDevices=new Dictionary<string,Transform>();
         readonly Dictionary<string,BattleTank> peers=new Dictionary<string,BattleTank>();
@@ -101,7 +101,11 @@ namespace TankiIntegration
             activeTime=packet.activeSeconds;requiredTime=packet.requiredSeconds;
             canRematch=packet.rematch;votes=packet.votes;voted=packet.voted;
             SyncRubble(packet.rubble);SyncSupplies(packet);
-            if(Mission==7){trainingStep=packet.trainingStep;if(trainingStep==4&&!trainingDrill&&packet.finished)TrainingCompleted();}
+            if(Mission==7){
+                flanks=packet.flanks;
+                trainingStep=packet.trainingStep;
+                if(trainingStep==4&&!trainingDrill&&packet.finished)TrainingCompleted();
+            }
             serverReward=packet.reward;warming=packet.warming;countdown=packet.countdown;battleRank=packet.progress;
             if(peers.Count!=packet.players.Length)Debug.Log("ARENA_PLAYERS: "+packet.players.Length);
             networkStarted=packet.started;networkFinished=packet.finished;remaining=packet.remaining;networkSolo=packet.solo;soloVictory=packet.victory;soloDraw=packet.draw;wave=packet.wave;holdProgress=packet.hold;SyncServerObjectives(packet);
@@ -270,7 +274,7 @@ namespace TankiIntegration
                 {
                     HudPanel(new Rect(527,164,546,82),Amber);
                     Text(WardenText("РАЗМИНКА","WARM-UP")+(countdown>0?"   ·   "+countdown:WardenText("   ·   Сбор игроков","   ·   Waiting")),552,168,500,40,titleStyle);
-                    Text(WardenText("Можно двигаться и стрелять. Урон отключён.","Drive and fire freely. Damage disabled."),552,210,508,30,smallStyle);
+                    Text(TerrainAdvice(),552,210,508,30,smallStyle);
                 }
                 if(battleRank!=null&&battleRank.level>0&&!watching&&Mission!=7)
                 {

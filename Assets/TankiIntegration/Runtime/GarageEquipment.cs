@@ -12,6 +12,12 @@ namespace TankiIntegration
         TankHull previewHull;
         TankTurret previewTurret;
         SkinCard previewSkin;
+        TankHull pinnedHull;
+        TankTurret pinnedGun;
+        SkinCard pinnedSkin;
+        bool viewPinned;
+        Text comparisonLabel, swapLabel;
+        Button pinKit,swapKit;
         int equipmentCategory; // 0 hulls, 1 turrets, 2 paints
         bool confirmingPurchase;
         Text balanceLabel, partTitle, partStats, partStatus, previewTitle, actionLabel;
@@ -40,6 +46,14 @@ namespace TankiIntegration
             previewTitle=Label(ui,"Preview name","",44,158,950,48,30,Color.white,FontStyle.Bold);
             Label(ui,"Preview hint","Перетаскивание — поворот · Колесо — приближение",46,211,900,24,14,muted);
             testDrive=Btn(ui,"Test drive",GameLanguage.Current=="en"?"TEST DRIVE A / B":"ИСПЫТАТЬ A / B",44,258,300,52,ink,TryCatalogPart);
+            bool english=GameLanguage.Current=="en";
+            pinKit=Btn(ui,"Pin A",english?"PIN AS A":"ЗАКРЕПИТЬ A",44,320,300,48,ink,PinKit);
+            swapKit=Btn(ui,"Show A or B","",44,377,300,48,ink,ToggleKit);
+            swapLabel=swapKit.GetComponentInChildren<Text>();
+            var comparison=Panel(ui,"Kit comparison",44,434,324,153,new Color(.02f,.04f,.07f,.92f));
+            comparisonLabel=Label(comparison.transform,"Changes","",12,6,300,141,15,Color.white);
+            comparisonLabel.supportRichText=true;
+            previewHull=info.chosenHull;previewTurret=info.chosenTurret;previewSkin=info.chosenSkin;
             var detail=Panel(ui,"Part details",1230,132,325,460,ink);detail.raycastTarget=true;
             Panel(detail.transform,"Accent",0,0,325,3,cyan);
             partTitle=Label(detail.transform,"Part name","",22,23,281,45,27,Color.white,FontStyle.Bold);
@@ -60,7 +74,7 @@ namespace TankiIntegration
             catalogScroll.viewport=viewport;catalogScroll.content=catalog;
             catalogScroll.horizontal=true;catalogScroll.vertical=false;
             catalogScroll.movementType=ScrollRect.MovementType.Clamped;catalogScroll.scrollSensitivity=35;
-            Label(tray.transform,"Catalog note","Слева — установленная деталь, справа — выбранная. Учитываются её улучшения, без эффектов модулей.\nКарточка меняет только предпросмотр. Для боя нажмите «Установить».",44,233,1200,42,12,muted);
+            Label(tray.transform,"Catalog note",english?"Compare against the installed part or pinned kit A. Module effects are excluded.\nOnly the selected part can be equipped.":"Сравнение с установленной деталью или закреплённой сборкой A. Эффекты модулей не учитываются.\nКнопка «Установить» применяет только выбранную деталь.",44,233,1200,42,12,muted);
             Btn(tray.transform,"Workshop","УЛУЧШЕНИЯ",1320,238,236,34,ink,UpgradeDialog);
             SwitchEquipmentTab(category);
         }
@@ -69,8 +83,11 @@ namespace TankiIntegration
         {
             testDrive.gameObject.SetActive(category!=2);
             equipmentCategory=category;confirmingPurchase=false;
-            previewHull=info.chosenHull;previewTurret=info.chosenTurret;previewSkin=info.chosenSkin;
-            foreach(Transform child in catalog) { child.gameObject.SetActive(false);Destroy(child.gameObject); }
+            viewPinned=false;
+            for(int i=catalog.childCount-1;i>=0;i--){
+                var child=catalog.GetChild(i).gameObject;
+                child.SetActive(false);ReleasePreviewObject(child);
+            }
             partCards.Clear();catalogItems.Clear();
             if(category==0) catalogItems.AddRange(info.tanksList.allHulls.Where(h=>h && h.prefabOfHull && h.modifications.Count>0).Distinct().Cast<Object>());
             else if(category==1) catalogItems.AddRange(info.tanksList.allTurrets.Where(t=>t && t.prefabOfTurret && t.modifications.Count>0).Distinct().Cast<Object>());
@@ -98,7 +115,7 @@ namespace TankiIntegration
             }
             catalog.sizeDelta=new Vector2(Mathf.Max(1512,catalogItems.Count*216-12),155);
             catalog.anchoredPosition=Vector2.zero;catalogScroll.StopMovement();
-            selectedPart=Mathf.Max(0,catalogItems.IndexOf(category==0?(Object)info.chosenHull:category==1?(Object)info.chosenTurret:info.chosenSkin));
+            selectedPart=Mathf.Max(0,catalogItems.IndexOf(category==0?(Object)previewHull:category==1?(Object)previewTurret:previewSkin));
             SelectPart(selectedPart);
         }
 
@@ -120,17 +137,62 @@ namespace TankiIntegration
         void SelectPart(int index)
         {
             if(catalogItems.Count==0)return;
+            viewPinned=false;
             selectedPart=Mathf.Clamp(index,0,catalogItems.Count-1);confirmingPurchase=false;
             if(equipmentCategory==0) previewHull=(TankHull)catalogItems[selectedPart];
             else if(equipmentCategory==1) previewTurret=(TankTurret)catalogItems[selectedPart];
             else previewSkin=(SkinCard)catalogItems[selectedPart];
             RefreshTank();RefreshEquipmentDetails();
-            EventSystem.current.SetSelectedGameObject(null);
+            if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
             float overflow=catalog.sizeDelta.x-catalogScroll.viewport.rect.width;
             if(overflow>0) catalogScroll.horizontalNormalizedPosition=Mathf.Clamp01((selectedPart*216-550)/overflow);
             Debug.Log("GARAGE_SELECTION: "+ItemName(catalogItems[selectedPart])+"; owned="+IsOwned(catalogItems[selectedPart]));
         }
 
+
+        void PinKit()
+        {
+            if(viewPinned)return;
+            pinnedHull=previewHull;pinnedGun=previewTurret;pinnedSkin=previewSkin;
+            confirmingPurchase=false;
+            RefreshTank();RefreshEquipmentDetails();
+        }
+
+        void ToggleKit()
+        {
+            if(!pinnedHull)return;
+            viewPinned=!viewPinned;confirmingPurchase=false;
+            RefreshTank();RefreshEquipmentDetails();
+        }
+
+        void ComparePreview()
+        {
+            bool en=GameLanguage.Current=="en";
+            swapKit.interactable=pinnedHull;
+            pinKit.interactable=!viewPinned;
+            swapLabel.text=(en?"SHOW ":"ПОКАЗАТЬ ")+(viewPinned?"B":"A");
+            if(!pinnedHull){
+                comparisonLabel.text=en?"Pin a tank, then pick another hull, turret or paint to compare.":"Закрепи сборку, затем выбери другой корпус, башню или окраску.";
+                return;
+            }
+            var h=viewPinned?pinnedHull:previewHull;
+            var g=viewPinned?pinnedGun:previewTurret;
+            previewTitle.text=(viewPinned?"A":"B")+"   /   "+h.Name.ToUpperInvariant()+" / "+g.Name.ToUpperInvariant();
+            string Change(Object a,Object b){
+                string name=ItemName(a);
+                return a==b?name:"<color=#ffcf70>"+name+" → "+ItemName(b)+"</color>";
+            }
+            comparisonLabel.text=(en?"PINNED A   →   PREVIEW B":"СБОРКА A   →   ВАРИАНТ B")+"\n"+
+                Change(pinnedHull,previewHull)+"\n"+Change(pinnedGun,previewTurret)+"\n"+
+                Change(pinnedSkin,previewSkin)+"\n"+(en?"Paint is cosmetic only.":"Окраска меняет только вид.");
+            if(viewPinned){
+                partTitle.text="A   /   "+ItemName(equipmentCategory==0?(Object)pinnedHull:equipmentCategory==1?(Object)pinnedGun:pinnedSkin);
+                partStatus.text=en?"Pinned preview":"Закреплённая сборка";
+                partStats.text=h.Name+"\n"+g.Name+"\n"+ItemName(pinnedSkin);
+                equipAction.interactable=false;
+                actionLabel.text=en?"PREVIEW ONLY":"ТОЛЬКО ПРОСМОТР";
+            }
+        }
 
         void RefreshEquipmentDetails()
         {
@@ -142,7 +204,7 @@ namespace TankiIntegration
             partStats.fontSize=14;partStats.supportRichText=true;
             if(item is TankHull h)
             {
-                var current=info.chosenHull.Name;
+                var current=(pinnedHull?pinnedHull:info.chosenHull).Name;
                 float Armor(string id)=>BattleRules.Armor(id)*BattleRules.ArmorMultiplier(id);
                 float Speed(string id)=>BattleRules.MoveSpeed(id)*BattleRules.SpeedMultiplier(id);
                 float Turn(string id)=>BattleRules.TurnSlow/Mathf.Sqrt(BattleMotion.Mass(id));
@@ -155,7 +217,7 @@ namespace TankiIntegration
             }
             else if(item is TankTurret t)
             {
-                var current=info.chosenTurret.Name;
+                var current=(pinnedGun?pinnedGun:info.chosenTurret).Name;
                 float Damage(string id)=>BattleRules.Damage(id)*BattleRules.DamageMultiplier(id);
                 partStats.text=Comparison(t.Name,current)
                     +Row("Урон",Damage(t.Name),Damage(current))
@@ -176,11 +238,12 @@ namespace TankiIntegration
                 state.color=IsInstalled(catalogItems[i])?cyan:muted;
             }
             balanceLabel.text=info.CurrencyProp.Amount.ToString("N0");
+            ComparePreview();
         }
 
         void ApplyEquipment()
         {
-            if(!equipmentRoot || catalogItems.Count==0)return;
+            if(!equipmentRoot || catalogItems.Count==0 || viewPinned)return;
             var item=catalogItems[selectedPart];if(IsInstalled(item))return;
             if(!IsOwned(item))
             {
@@ -253,6 +316,7 @@ namespace TankiIntegration
             if(!equipmentRoot)return;
             equipmentRoot.SetActive(false);Destroy(equipmentRoot);equipmentRoot=null;
             previewHull=null;previewTurret=null;previewSkin=null;confirmingPurchase=false;
+            pinnedHull=null;pinnedGun=null;pinnedSkin=null;viewPinned=false;
             partCards.Clear();catalogItems.Clear();mainContent.SetActive(true);
             activeHeaderTab.rectTransform.anchoredPosition=new Vector2(650,-78);
             activeHeaderTab.rectTransform.sizeDelta=new Vector2(300,3);
@@ -299,7 +363,7 @@ namespace TankiIntegration
             var texture=new RenderTexture(376,190,24,RenderTextureFormat.ARGB32);texture.name="Card "+ItemName(item);texture.Create();
             camera.targetTexture=texture;bool fog=RenderSettings.fog;
             try { RenderSettings.fog=false;camera.Render(); }
-            finally { RenderSettings.fog=fog;camera.targetTexture=null;stage.SetActive(false);lamp.SetActive(false);Destroy(stage);Destroy(lamp);Destroy(cameraObject); }
+            finally { RenderSettings.fog=fog;camera.targetTexture=null;stage.SetActive(false);lamp.SetActive(false);ReleasePreviewObject(stage);ReleasePreviewObject(lamp);ReleasePreviewObject(cameraObject); }
             owned.Add(texture);thumbnails[item]=texture;return texture;
         }
     }

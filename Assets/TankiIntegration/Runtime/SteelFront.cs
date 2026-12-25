@@ -119,7 +119,22 @@ namespace TankiIntegration
                     for(int x=Mathf.Max(0,Mathf.FloorToInt(b.min.x+66));x<Mathf.Min(width,b.max.x+66);x++)
                         pixels[z*width+x]=tint;
             }
+            // One texel per metre. Match both marked turn pads on the middle crossing.
+            if(frontier==Frontiers.Index("BreakwaterBattle")){
+                for(int side=-1;side<=1;side+=2){
+                    for(int distance=6;distance<17;distance++){
+                        int column=width/2+(side<0?-1-distance:distance);
+                        for(int z=-5;z<5;z++){
+                            bool outline=z==-5||z==4||distance==16;
+                            bool dash=distance%4<2&&(z==-2||z==1);
+                            if(outline||dash)pixels[(height/2+z)*width+column]=
+                                dash?new Color32(255,225,137,255):new Color32(135,238,246,235);
+                        }
+                    }
+                }
+            }
             tacticalPlate=new Texture2D(width,height,TextureFormat.RGBA32,false);
+            if(frontier==Frontiers.Index("BreakwaterBattle"))tacticalPlate.filterMode=FilterMode.Point;
             tacticalPlate.wrapMode=TextureWrapMode.Clamp;
             tacticalPlate.SetPixels32(pixels);
             tacticalPlate.Apply(false,true);

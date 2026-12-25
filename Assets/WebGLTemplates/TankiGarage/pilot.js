@@ -379,6 +379,9 @@
   if(kind==='training'){
    caption.textContent=tr('Упражнения','Drills');
    if(p.drill)tools.append(btn(tr('Вернуться к уроку','Back to lesson'),()=>send({type:'repeat-step',step:-1})));
+   if(p.map==='SandboxBattle' && p.trainingStep===3 && !p.drill){
+    tools.append(btn(tr('Выбор фланга','Choose a flank'),()=>send({type:'repeat-step',step:5})));
+   }
    [tr('Движение','Drive'),tr('Наведение','Aim'),tr('Выстрел','Fire'),tr('Модуль','Module'),tr('Смена укрытия','Change cover')].forEach((name,i)=>{
     if(i<=p.trainingStep||i===4){
      const b=btn(name,()=>send({type:'repeat-step',step:i}));b.disabled=p.drill;tools.append(b);
