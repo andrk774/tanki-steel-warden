@@ -21,7 +21,7 @@
 .pilot-panel img,.pilot-panel canvas{width:100%;height:auto;display:block;margin-bottom:5px}
 .pilot-net,.pilot-alert{position:fixed;z-index:90;pointer-events:none;font:600 12px/1.4 monospace;color:#b2ecff;background:#081524d9;border-radius:5px;padding:4px 8px;top:33%;right:max(10px,env(safe-area-inset-right))}
 .pilot-alert{top:28%;right:50%;transform:translateX(50%);color:#ffcf83;text-align:center;font-size:15px}
-.pilot-touch{position:fixed;inset:0;z-index:88;pointer-events:none;--pad:clamp(68px,calc(22vmin * var(--size)),170px);--edge:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));--bottom:max(12vmin,env(safe-area-inset-bottom))}
+.pilot-touch{position:fixed;inset:0;z-index:88;pointer-events:none;--pad:clamp(68px,calc(22vmin * var(--size,1)),170px);--edge:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));--bottom:max(12vmin,env(safe-area-inset-bottom))}
 .pilot-touch button{position:absolute;bottom:var(--bottom);width:var(--pad);height:var(--pad);border-radius:50%;background:#092035ad;border:2px solid #a9e9ff8a;color:#def7ff;pointer-events:auto;touch-action:none;user-select:none;font:bold 19px system-ui}
 .pilot-touch button:active{background:#197492bd}
 .pilot-touch .drive,.pilot-touch.left .aim{left:var(--edge);right:auto}
@@ -73,7 +73,7 @@ body.in-game .pilot-panel .pilot-swap{position:absolute;top:50%;left:50%;transfo
 body.in-game .pilot-panel .pilot-swap:hover{color:var(--b);border-color:var(--b)}
 .pilot-stage{
  position:relative;display:flex;grid-column:1/-1;isolation:isolate;overflow:hidden;border-radius:6px;
- background:linear-gradient(0deg,#04090cba,transparent 24%,#040a10b0 100%),url('warden-arrival.jpg') 50% 46%/cover;
+ background:linear-gradient(0deg,#04090cba,transparent 24%,#040a10b0 100%),url('media/vanguard.webp') 50% 46%/cover;
  border:1px solid #46606a;height:clamp(210px,29vh,310px)
 }
 .pilot-stage:before,.pilot-stage:after{content:"";position:absolute;inset:0;z-index:-1}
@@ -144,3 +144,92 @@ body.in-game .pilot-panel .pilot-swap:hover{color:var(--b);border-color:var(--b)
 
 /* Leave the convoy objective visible under the tactical radar. */
 body[data-tanki-scene="ChernobylBattle"] .pilot-net{top:41%;font-size:clamp(9px,2.6vh,12px);padding:2px 5px}
+
+/* Glass-free instrument faces. No full-screen filters in a running match. */
+.sw-instruments{position:fixed;inset:0;z-index:83;pointer-events:none;--signal:#71dcff;--gold:#ffb741;--inset:max(1.5vw,env(safe-area-inset-left),env(safe-area-inset-right));font:600 clamp(10px,1.04vw,18px)/1.15 Arial,sans-serif;color:white;font-variant-numeric:tabular-nums;text-transform:uppercase;letter-spacing:.04em}
+.sw-instruments>div,.sw-instruments time{position:absolute;box-sizing:border-box}
+.sw-instruments :is(.sw-task,.sw-hull,.sw-reload,time){
+ background:linear-gradient(115deg,#07101df5,#0c1d2aec);
+ box-shadow:0 2px 8px #0005,inset 0 1px #fff2;border-left:3px solid var(--signal);
+ padding:.6em .95em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis
+}
+.sw-instruments .sw-task{left:var(--inset);top:2.35%;width:29.3%;height:7.8vh;display:flex;flex-direction:column;justify-content:center;gap:.26em}
+.sw-instruments .sw-task[hidden],.sw-instruments[hidden],.sw-slots div[hidden]{display:none}
+.sw-task b,.sw-task span,.sw-slots span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sw-instruments .sw-task span{color:#c0d4e1;font-size:.91em;letter-spacing:0;text-transform:none}
+.sw-instruments time{top:2.35%;height:6.55%;display:flex;align-items:center;justify-content:center;left:50%;transform:translateX(-50%);width:11%;font:bold clamp(15px,2.22vw,36px)/1 Arial,sans-serif;border:0;border-bottom:2px solid var(--gold);padding:0;letter-spacing:.03em;clip-path:polygon(0 0,100% 0,95% 100%,5% 100%)}
+.sw-instruments .sw-hull,.sw-instruments .sw-reload{bottom:max(2.35%,env(safe-area-inset-bottom));width:24%;padding:.95em;line-height:1.4}
+.sw-hull{left:var(--inset);border-left-color:var(--gold)!important}
+.sw-reload{right:var(--inset)}
+.sw-hull b,.sw-reload b{font-weight:800;letter-spacing:.035em}
+.sw-hull span,.sw-reload span{float:right;color:var(--signal);font-size:.91em;line-height:1.6}
+.sw-instruments i{display:block;background:linear-gradient(90deg,var(--signal) var(--level,100%),#7598b441 0);height:.32em;margin-top:.37em}
+.sw-instruments .sw-hull i:first-of-type{height:.53em;--signal:var(--gold);mask-image:repeating-linear-gradient(90deg,black 0 9.4%,transparent 9.4% 10%)}
+.sw-instruments.critical{--gold:#ff5942}
+.sw-instruments .sw-reload i{height:.53em;margin-top:1.05em}
+.sw-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4em;width:46%;left:27%;bottom:2.35%}
+.sw-slots>div{position:relative;display:flex;gap:.32em;align-items:center;background:#071320e8;border-bottom:2px solid var(--signal);font-size:.85em;min-height:3.9em;padding:0 .48em;color:#eef6fa}
+.sw-slots kbd{background:#253b49;border:1px solid #55707e;padding:.28em .45em;border-radius:3px;color:white}
+.sw-slots b{color:var(--gold);margin-left:auto}
+.sw-instruments.touch .sw-slots{display:none}
+.sw-slots .boosted,.pilot-touch .mod.boosted{border-color:#59fda0;color:#93ffc2}
+.sw-slots .recharging,.pilot-touch .mod.recharging{color:#96a6af;border-color:#73818e}
+.pilot-touch .mod{border-radius:8px;border:1px solid #8fa2ae;background:#091624e8;border-bottom:3px solid #85ddfc}
+.pilot-touch .mod[data-status]:not([data-status=""]){font-size:0}
+.pilot-touch .mod:after{content:attr(data-status);font-size:13px}
+.pilot-touch .drive,.pilot-touch .aim{background:radial-gradient(circle,#a1ddf42e 28%,#9dd2ea69 29% 31%,#04142180 32% 65%,#89aabd87 66%);border:1px solid #bdddeb9e;text-shadow:0 1px 4px #05141b}
+.pilot-touch .shoot{background:#e48721e6;box-shadow:0 0 0 3px #0005,inset 0 0 0 3px #7d30096b;color:white;border-color:#ffce77}
+.pilot-touch button:active{background:#2475a9d9}
+.pilot-touch .shoot:active{background:#ffbf52}
+@media(max-height:540px){
+ .sw-instruments .sw-task{padding:.34em .6em;gap:.03em}
+ .sw-instruments .sw-hull,.sw-instruments .sw-reload{padding:.55em .68em;width:26%;bottom:max(1.2vh,env(safe-area-inset-bottom))}
+ .sw-instruments .sw-reload{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center}
+ .sw-instruments .sw-reload i{width:100%}
+ .sw-instruments .sw-reload span{font-size:.83em}
+ .sw-slots{width:44%;left:28%;gap:2px}
+ .sw-slots>div{padding:0 .22em;font-size:8px}
+ .pilot-touch{--bottom:max(13vmin,env(safe-area-inset-bottom))}
+}
+@media(max-width:620px){
+ .sw-instruments .sw-task{width:31%;font-size:9px}
+ .sw-instruments .sw-reload span,.sw-instruments .sw-hull span{display:none}
+ .sw-instruments time{width:14%;font-size:13px}
+ .sw-instruments .sw-reload,.sw-instruments .sw-hull{width:calc(48% - 94px);font-size:9px;padding:.5em}
+ .sw-instruments .sw-reload i{margin-top:.6em}
+}
+
+.pilot-touch .mod[data-module]:not([data-module="-1"]){font-size:0;color:var(--signal,#95e7ff)}
+.pilot-touch .mod[data-module]:not([data-module="-1"])[data-status=""]::before,
+.sw-slots>div[data-module]:not([data-module="-1"])::before{
+ content:"";display:block;flex:none;width:22px;height:22px;background:currentColor;
+ -webkit-mask:var(--sw-mark) center/contain no-repeat;mask:var(--sw-mark) center/contain no-repeat
+}
+.sw-slots>div[data-module]::before{order:-1;width:1.35em;height:1.35em;color:#94dbf7}
+.pilot-touch .mod.boosted[data-module]{color:#93ffc2}
+.pilot-touch .mod.recharging[data-module]{color:#c9d5df}
+@media(max-width:1100px){.sw-slots>div[data-module]:not([data-module="-1"])::before{display:none}}
+
+.pilot-touch .mod[data-module]::before{position:absolute;inset:0;margin:auto}
+/* Touch sticks. Move only the inner disc, keeping the hit target stationary. */
+.pilot-touch :is(.drive,.aim,.shoot){font-size:0;line-height:1}
+.pilot-touch :is(.drive,.aim){
+ border:1px solid #9aebffbc;
+ background:radial-gradient(circle,#0c21397a 51%,#131f2d9c 53%,#0c1523ca 67%,#85c9e388 68%,#132438d9 71%);
+ box-shadow:0 3px 9px #0004,inset 0 0 0 3px #162838b3
+}
+.pilot-touch :is(.drive,.aim)::before{
+ content:"";position:absolute;inset:29%;border-radius:50%;
+ border:1px solid #b2e2ffba;box-shadow:0 2px 5px #0008,inset 0 0 0 2px #10263f66;
+ background:linear-gradient(#71b1cde3,#254960ef);
+ transform:translate(var(--stick-x,0%),var(--stick-y,0%))
+}
+.pilot-touch :is(.drive,.aim)::after,.pilot-touch .shoot::after{
+ position:absolute;inset:0;margin:auto;content:"";width:24%;height:24%;background:center/contain no-repeat;
+ transform:translate(calc(1.75 * var(--stick-x,0%)),calc(1.75 * var(--stick-y,0%)))
+}
+.pilot-touch .drive::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M12 1 22 21 12 16 2 21Z'/%3E%3C/svg%3E")}
+.pilot-touch .aim::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='white' stroke-width='2.3' fill='none'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M12 0v8m0 8v8M0 12h8m8 0h8'/%3E%3C/svg%3E")}
+.pilot-touch .shoot::after{width:52%;height:52%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='white'%3E%3Cpath d='M12 12Q21 3 29 3Q29 11 20 20ZM4 20l6-6 8 8-6 6Zm3 6 4 4-2 2-8-8 2-2Z'/%3E%3C/svg%3E")}
+.pilot-touch .shoot:active::after{transform:scale(.82)}
+body .pilot-touch .mod[data-module]:not([data-module="-1"])::before{width:22px;height:22px}

@@ -241,3 +241,39 @@ body.in-game dialog.sw-store #shop-status:empty{margin:0}
  body.in-game dialog.sw-store>button{padding:8px 12px!important;margin-top:9px!important}
  body.in-game dialog.sw-store .offer svg{width:36px}
 }
+
+/* Shared hangar and deployment instruments */
+:root{
+ --sw-surface:#111e2c;--sw-line:#415667;--sw-type:#f4f7fb;--sw-dim:#bacbdb;
+ --sw-action:#ffb537;--sw-signal:#71dbff;
+ --sw-sheet:linear-gradient(125deg,#1b3042,#0b1622 48%,#09111b)
+}
+body.in-game dialog,body.in-game .sw-lobby,.pilot-panel{border-radius:4px;box-shadow:0 20px 80px #000b,inset 0 2px var(--sw-action)}
+body.in-game .sw-lobby header{background:linear-gradient(90deg,#06101cfa,#0b1a2766),url(media/vanguard.webp) center 52%/cover}
+body.in-game .sw-lobby .flag-cup{background:#081320;border:1px solid #385169;border-radius:3px}
+body.in-game .sw-lobby .flag-grid button{border-radius:3px;border-color:#4a6276}
+body.in-game .sw-lobby .flag-grid button[data-steel]{--y:0%;background:linear-gradient(0deg,#060e19 0%,#06101ca6 32%,transparent 96%),url(media/sectors.webp) center var(--y)/100% 303%;min-height:clamp(98px,13.8vw,180px);transition:border-color .2s}
+body.in-game .sw-lobby .flag-grid button[data-steel] img{visibility:hidden}
+body.in-game .sw-lobby .flag-grid button[data-steel=BreakwaterBattle]{--y:50%}
+body.in-game .sw-lobby .flag-grid button[data-steel=MesaBattle]{--y:100%}
+body.in-game .sw-lobby .flag-grid button[data-steel]:is(:hover,:focus-visible){border-color:var(--sw-action);filter:brightness(1.18)}
+body.in-game .sw-lobby .flag-grid strong{font-size:clamp(14px,1.4vw,19px)}
+body.in-game .sw-lobby .flag-grid small{color:#ffc45c;font-size:12px}
+body.in-game .sw-lobby .sw-enter{background:var(--sw-action);color:#071627;font-weight:800}
+body.in-game .sw-lobby .flag-cup h3:before{background:var(--sw-action)}
+#sw-deploy[data-arena=StationBattle]{--strip:0%}
+#sw-deploy[data-arena=BreakwaterBattle]{--strip:50%}
+#sw-deploy[data-arena=MesaBattle]{--strip:100%}
+#sw-deploy:is([data-arena=StationBattle],[data-arena=BreakwaterBattle],[data-arena=MesaBattle]):before{
+ background:linear-gradient(0deg,#040c17 0%,transparent 52%),linear-gradient(90deg,#040d1bf2,transparent 81%),url(media/sectors.webp) center var(--strip)/max(100vw,202vh) max(151.5vw,303vh) no-repeat}
+@media(max-height:550px){
+ body.in-game .sw-lobby header{min-height:62px;padding-top:9px;padding-bottom:9px}
+ body.in-game .sw-lobby .flag-cup{padding:10px;margin:7px 0}
+ body.in-game .sw-lobby h2{font-size:23px}
+ body.in-game .sw-lobby .flag-grid button[data-steel]{min-height:98px}
+}
+/* Preserve contrast on touch devices without blurring the live WebGL surface. */
+@media(pointer:coarse),(max-width:900px){
+ body.in-game dialog:not(.sw-gallery)::backdrop{background:#030911dc;backdrop-filter:none}
+ body #steel-hangar .gauges,.pilot-stage:before{backdrop-filter:none}
+}

@@ -2,6 +2,8 @@
  'use strict';
  const en=()=>document.documentElement.lang==='en';
  const sectors={
+  AuroraBattle:[18,'Радар «Аврора»','Aurora Array','Обходи ангары со стороны антенн. Перед ледовой полосой сбрось скорость.','Flank the hangars near the dishes. Slow down on approach to the ice.'],
+  GlacierBattle:[19,'Ледовая переправа','Glacier Crossing','Береги флаг на мосту. Обратный маршрут проложи через соседнюю переправу.','Cover the flag on the bridge. Take another crossing on the way back.'],
   StationBattle:[15,'Северная станция','North Station','На мокрых рельсах тормози заранее. Заходи к депо через боковые проезды.','Brake early on wet rails. Flank the depot via the service roads.'],
   BreakwaterBattle:[16,'Ледовый порт','Ice Harbor','На мостах скользко. Снижай скорость до въезда и прикрывай центральный пролёт.','Slow down before the icy bridges. Cover the middle span.'],
   MesaBattle:[17,'Медный каньон','Copper Canyon','В песке на флангах гусеницы буксуют. Используй скалы, чтобы разорвать линию огня.','Expect track slip on the sandy flanks. Break line of sight behind the ridges.'],
@@ -95,7 +97,7 @@
   if(restarting)return;
   if(!Object.hasOwn(sectors,name)||progress<0){hide();return;}
   if(map!==name){if(name==='SandboxBattle')window.dispatchEvent(new Event('warden-sandbox'));
-   map=name;last=-1;plan={map,room:room||"",mission:mission??-1,trial,squad:window.wardenEntry?.room};panel.style.setProperty('--scene',sectors[name][0]>=5?'url("media/'+name+'-terrain.png")':'url("sector-'+sectors[name][0]+'.jpg")');
+   map=name;panel.dataset.arena=name;last=-1;plan={map,room:room||"",mission:mission??-1,trial,squad:window.wardenEntry?.room};panel.style.setProperty('--scene',sectors[name][0]>=5?'url("media/'+name+'-terrain.png")':'url("sector-'+sectors[name][0]+'.jpg")');
    label();panel.hidden=false;document.body.classList.add('sw-loading-map');
   }
   const pct=Number.isFinite(progress)?Math.min(100,Math.round(progress*100)):0;

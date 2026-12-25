@@ -108,7 +108,7 @@
    row.querySelector('b').textContent=fmt(Math.round(v[id]*10)/10)+(id==='speed'?t(' м/с',' m/s'):'');
   }
   get('.orbit span').textContent=t('Вращайте танк мышью','Drag to rotate');
-  get('.version').textContent='v33 · '+t('Стальной фронт','Steel Front');
+  get('.version').textContent='v36 · '+t('Полярный фронт','Polar Front');
   labels();dock();
  }
  hu.addEventListener('click',e=>{
@@ -158,6 +158,13 @@
   }
   operations.replaceChildren(heading,element('p','op-map',data.title+t('   /   Обычная сложность','   /   Normal difficulty')),cards,task,
    element('p','op-terms',t('Для награды нужны победа на сервере и 30 секунд активности.','Rewards require a server victory and 30 seconds of activity.')));
+  const freight=button('op-winter',t('Зимний рейс  ·  Литейная  /  Личная окраска «Иней»  →','Winter freight  ·  Foundry  /  Local Frost paint  →'),()=>{
+   operations.close();
+   $('#unity-canvas').focus();
+   window.unityInstance.SendMessage(window.tankiGarageTarget,'OnWinterFreight');
+  });
+  freight.style.cssText='width:100%;padding:12px 10px;color:#c6f7ff;background:#163649;border:1px solid #447b93;border-radius:6px;font-weight:700;cursor:pointer';
+  operations.append(freight);
   operations.showModal();
   async function refresh(){
    try{
@@ -177,6 +184,9 @@
  const tools=element('div','bay-tools'),drawer=element('section','design-drawer');
  const styleBtn=button('atelier','',()=>openWorkshop()),viewBtn=button('studio','',()=>inspect());
  tools.append(styleBtn,viewBtn);get('.parts').append(tools);
+ const study=element('a','sw-workshop-link',t('3D-стенд','3D studio'));
+ study.href='media/studio.html';study.target='_blank';study.rel='noopener';
+ hu.querySelector('footer').prepend(study);
  drawer.hidden=true;drawer.setAttribute('role','dialog');drawer.setAttribute('aria-modal','true');hu.append(drawer);
  let returnFocus;
  let updateFinishes=null,draft=null,view=false,preview=false,edited='body',editTimer;

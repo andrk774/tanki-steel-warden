@@ -1,4 +1,4 @@
-const guestPilot={"rank": {"level": 1, "ru": "\u041a\u0443\u0440\u0441\u0430\u043d\u0442", "en": "Cadet", "xp": 0, "start": 0, "next": 100}, "assists": 0, "captures": 0, "trainingCompleted": true, "id": "guest-v21", "career": {"battles": 0, "wins": 0, "kills": 0, "deaths": 0}, "avatar": 1, "beta": false, "league": 0, "rating": 0, "name": "\u0413\u043e\u0441\u0442\u044c", "role": "player", "bannedUntil": 0, "mutedUntil": 0, "balance": 0, "tankcoins": 0, "premiumUntil": 0, "cosmetics": [], "containers": {"paint": 0}, "availablePaints": [], "paintOdds": [], "revision": 0, "inventory": ["Wasp", "Smoky", "Titan"], "upgrades": [], "loadout": {"hull": "Titan", "gun": "Smoky", "paint": ""}, "modules": {"levels": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "blueprints": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "slots": [0, 7, 3, 5, 15, 16]}, "lastSeen": "2026-12-22T04:43:04.776Z", "online": true};
+const guestPilot={"rank": {"level": 1, "ru": "\u041a\u0443\u0440\u0441\u0430\u043d\u0442", "en": "Cadet", "xp": 0, "start": 0, "next": 100}, "assists": 0, "captures": 0, "trainingCompleted": true, "id": "guest-v36", "career": {"battles": 0, "wins": 0, "kills": 0, "deaths": 0}, "avatar": 1, "beta": false, "league": 0, "rating": 0, "name": "\u0413\u043e\u0441\u0442\u044c", "role": "player", "bannedUntil": 0, "mutedUntil": 0, "balance": 0, "tankcoins": 0, "premiumUntil": 0, "cosmetics": [], "containers": {"paint": 0}, "availablePaints": [], "paintOdds": [], "revision": 0, "inventory": ["Wasp", "Hornet", "Hunter", "Viking", "Dictator", "Titan", "Mammoth", "H01", "H02", "H03", "H04", "H05", "H06", "Smoky", "Twins", "Railgun", "Firebird", "M65 Vulcan", "T01", "T02", "T03", "T04", "T05", "T06"], "upgrades": [], "loadout": {"hull": "Titan", "gun": "T01", "paint": ""}, "modules": {"levels": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "blueprints": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "slots": [0, 7, 3, 5, 15, 16]}, "lastSeen": "2026-12-22T04:43:04.776Z", "online": true},guestParts={"hull": ["Wasp", "Hornet", "Hunter", "Viking", "Dictator", "Titan", "Mammoth", "H01", "H02", "H03", "H04", "H05", "H06"], "gun": ["Smoky", "Twins", "Railgun", "Firebird", "M65 Vulcan", "T01", "T02", "T03", "T04", "T05", "T06"]};
 (()=>{const factories={"./arena.cjs":function(module,require){
 'use strict';
 const cup=require('./cup.cjs');
@@ -127,7 +127,7 @@ function attachArena(server,options={}){
     return;
    }
    if(m.type==='developer'&&player){const result=developer.command(ws.account,room,player,m,maps.get(room.map).map,now);send(ws,{type:'developer-result',...result});return;}
-   if(m.type==='repeat-step'&&player&&room.solo===7){training.repeat(room,player,m.step);return;}
+   if(m.type==='repeat-step'&&player&&room.solo===7){training.repeat(room,player,m.step,contextFor(room).map);return;}
    if(m.type==='module'&&player&&Number.isInteger(m.slot)&&m.slot>=0&&m.slot<4){const id=player.moduleSlots?.[m.slot];
     if(contextFor(room).sim.activate(room,player,m.slot))player.moduleActivations=(player.moduleActivations||0)+1;
     else{
@@ -265,6 +265,8 @@ const {award}=require('./progression.cjs');
 const iron=require('./iron.cjs');
 const atlas=require('./atlas.cjs');
 const sectors={
+ AuroraBattle:{title:'Радар «Аврора»',base:[36,0],cover:[[17,-6,5,3],[46,7,4,3],[17,33,5,3]],grid:true},
+ GlacierBattle:{title:'Ледовая переправа',base:[36,0],cover:[[20,5,5,3],[43,-7,4,3],[19,29,5,4]],grid:true},
  StationBattle:{title:'Северная станция',base:[36,0],cover:[[21,6,4,3],[38,-6,3,3],[17,31,6,3]],grid:true},
  BreakwaterBattle:{title:'Ледовый порт',base:[36,0],cover:[[18,-5,4,3],[38,9,3,4],[30,-33,6,3]],grid:true},
  MesaBattle:{title:'Медный каньон',base:[36,0],cover:[[21,-6,4,3],[43,6,4,3],[20,-27,4,3]],grid:true},
@@ -794,7 +796,7 @@ function groundGrip(map,x){
  if(map==='StationBattle')return .72+.28*clamp((a-2)/3,0,1);
  if(map==='MesaBattle')return 1-.34*clamp((a-34)/9,0,1);
  if(map==='BreakwaterBattle')return .55+.32*clamp((a-10)/4,0,1);
- if(map==='PolarBattle')return .55+.32*clamp((a-10)/4,0,1);
+ if(map==='PolarBattle'||map==='AuroraBattle'||map==='GlacierBattle')return .55+.32*clamp((a-10)/4,0,1);
  if(map==='PripyatBattle'||map==='ChernobylBattle')return 1-.27*clamp((a-28)/4,0,1);
  return 1;
 }
@@ -1022,6 +1024,7 @@ function createSimulation(data,map,rules){
  function packet(room,viewer){
   const preview=viewer&&viewer.hp>0&&!viewer.bot?muzzle(viewer):null;
   return {rubble:room.rubble||0,obstructed:!!(preview&&clearance(preview)),nextSide:preview?.side||0,
+   flanks:room.training?.flanks,
    incomingYaw:viewer?.incomingYaw||0,drill:!!room.drill,coverStage:room.training?.firingPosition?2:room.training?.cover?1:0,warming:!!room.warming,countdown:Math.max(0,Math.ceil((room.countdown||0)-1e-7)),progress:progression.packet(room,viewer),trainingStep:room.training?.step??-1,reward:room.rewardResults?.get(viewer?.id),type:'state',protocol:2,teamBattle:!!room.teamBattle,closed:!!room.closed,mercy:room.mercyAt?Math.max(0,Math.ceil(room.mercyAt-room.elapsed)):0,drops:require('./supply-drops.cjs').packet(room),lastDrop:viewer?.lastDrop,map:room.map,started:room.started,finished:room.finished,remaining:Math.max(0,(room.limit||180)-room.elapsed),solo:room.solo!==undefined,contract:room.contract,victory:!!room.victory,award:viewer?.award||room.award||0,wave:room.wave||1,hold:room.hold||0,objective:room.objective,points:room.points,scores:room.scores,draw:!!room.draw,devices:(room.devices||[]).map(d=>({id:d.id,kind:d.kind,x:d.x,y:d.y,z:d.z})),players:[...room.players.values()].filter(p=>!viewer||p===viewer||!modules.active(p,1,room.elapsed)||modules.active(viewer,9,room.elapsed)).map(p=>({...Object.fromEntries(['id','name','hull','gun','team','x','y','z','yaw','aim','pitch','hp','maxHP','shield','maxShield','maxSpeed','speed','kills','assists','captures','deaths','respawn','charge','warp'].map(k=>[k,p[k]])),bearing:p.incomingYaw||0,engine:p.engineUntil>room.elapsed,track:p.trackUntil>room.elapsed,jammed:p.hp>0&&p.jamUntil>room.elapsed,glance:p.glance||0,droneSeconds:p.hp>0&&p.droneUntil>room.elapsed?p.droneUntil-room.elapsed:undefined,protection:p.hp>0?Math.max(0,(p.protectedUntil||0)-room.elapsed):0,reloadProgress:p===viewer?clamp(1-p.cooldown/(p.reloadDuration||1),0,1):undefined,moduleSlots:p===viewer?p.moduleSlots:undefined,moduleCooldowns:p===viewer?p.moduleSlots?.slice(0,4).map(id=>Math.max(0,(p.moduleReady?.[id]||0)-room.elapsed)):undefined,moduleActive:p===viewer?p.moduleSlots?.slice(0,4).map(id=>Math.max(0,(p.moduleEnds?.[id]||0)-room.elapsed)):undefined})),shots:room.shots,projectiles:room.projectiles.map(b=>({id:b.id,position:b.position}))};}
  return {captureSites:name=>points.captureSites(map,name),visiblePoint,spawn,tick,packet,trace,damage,hulls,weapons,muzzleHeight:p=>{const l=layouts.get(p.hull+'|'+p.gun);return p.y+(l.pivot.y+l.muzzle.y)*(p.scale||1);},activate:abilities.activate};
 }
@@ -1245,6 +1248,8 @@ const radius=8, goal=100;
 const {destination}=require('./developer.cjs');
 // World metres, ordered west to east. The same anchors are used in offline BattleTeams.
 const layouts={
+ AuroraBattle:[[-32,1],[0,0],[32,-1]],
+ GlacierBattle:[[-32,-2],[0,0],[32,2]],
  SandboxBattle:[[-24,10],[0,0],[30,-8]],
  FoundryBattle:[[-30,12],[0,0],[30,12]],
  PolarBattle:[[-32,0],[0,0],[32,0]],
@@ -1815,7 +1820,7 @@ module.exports={vote,canRepeat,finish};
 "./matchmaking.cjs":function(module,require){
 'use strict';
 const {randomUUID,randomBytes}=require('node:crypto');
-const MAPS=['SandboxBattle','FoundryBattle','QuarryBattle','PolarBattle','RuinsBattle','ForestBattle','VolcanoBattle','PortBattle','NeonBattle','HeliosBattle','LockBattle','PripyatBattle','ChernobylBattle','StationBattle','BreakwaterBattle','MesaBattle'];
+const MAPS=['SandboxBattle','FoundryBattle','QuarryBattle','PolarBattle','RuinsBattle','ForestBattle','VolcanoBattle','PortBattle','NeonBattle','HeliosBattle','LockBattle','PripyatBattle','ChernobylBattle','StationBattle','BreakwaterBattle','MesaBattle','AuroraBattle','GlacierBattle'];
 const capacity=4, reserveMs=45000, expandMs=8000;
 function league(p){return Math.min(3,Math.floor((p?.rating||0)/100));}
 function participant(rooms,id){
@@ -1969,9 +1974,46 @@ function checkpoint(room,p,step){
   room.training={step,x:p.x,z:p.z,aim:p.aim,shots:p.shotsFired||0,modules:p.moduleActivations||0};
 }
 function install(room,p){room.started=true;room.limit=600;room.difficulty=0;p.team=0;checkpoint(room,p,0);}
+// Plan two short, driveable legs using the same terrain query as real movement.
+function fork(p,map){
+ if(!map?.move)return;
+ const leg=(start,angle,n)=>{
+   const x=Math.sin(angle),z=Math.cos(angle);
+   let at=start;
+   for(let i=0;i<n;i++){
+     const next=map.move(at,x,z,false);
+     if(!next||Math.hypot(next.x-at.x-x,next.z-at.z-z)>.05)return;
+     at=next;
+   }
+   return {x:at.x,y:at.y,z:at.z};
+ };
+ for(const n of [9,6]){
+  for(const turn of [0,1,-1,2,-2,3,-3,4]){
+   const heading=p.yaw+turn*Math.PI/4;
+   const paths=[];
+   for(const side of [-1,1]){
+    const gate=leg(p,heading+side*Math.PI/4,n);
+    const ring=gate&&leg(gate,heading,n);
+    if(ring)paths.push({gate,ring});
+   }
+   if(paths.length===2)return paths;
+  }
+ }
+}
 function advance(room,p,map){
   if(room.finished||!p||!room.training)return;
   const t=room.training;
+  if(room.drill&&t.step===5){
+    const inside=q=>Math.abs(p.y-q.y)<2&&Math.hypot(p.x-q.x,p.z-q.z)<=3;
+    if(t.flanks.length===2){
+      const chosen=t.flanks.find(path=>inside(path.gate));
+      if(chosen)t.flanks=[chosen];
+    }else if(inside(t.flanks[0].ring)){
+      room.drill=false;
+      checkpoint(room,p,room.returnStep);
+    }
+    return;
+  }
   if(t.step===4&&!t.cover){
     t.shots=p.shotsFired||0;
     for(let i=0;i<8;i++){
@@ -1999,11 +2041,22 @@ function advance(room,p,map){
 module.exports={install,advance};
 
 // A drill cannot advance the mandatory training checkpoints.
-function repeat(room,p,step){
+function repeat(room,p,step,map){
  if(step===-1&&room.drill&&!room.finished){
    room.drill=false;checkpoint(room,p,room.returnStep);return;
  }
- if(room.finished||room.drill||!Number.isInteger(step)||step<0||step>4||step>room.training.step&&step!==4)return;
+ if(room.finished||room.drill||!Number.isInteger(step)||step<0||step>5)return;
+ if(step===5){
+   if(room.map!=='SandboxBattle'||room.training.step!==3)return;
+   const flanks=fork(p,map);
+   if(!flanks)return;
+   room.returnStep=3;
+   room.drill=true;
+   checkpoint(room,p,5);
+   room.training.flanks=flanks;
+   return;
+ }
+ if(step>room.training.step&&step!==4)return;
  room.returnStep=room.training.step;
  room.drill=true;
  checkpoint(room,p,step);
@@ -2151,14 +2204,14 @@ async function json(path){
  return res.json();
 }
 function arena(){
- return loading??=json('maps.json?v=33').then(maps=>{
+ return loading??=json('maps.json?v=36').then(maps=>{
   records=maps;
   return require('./arena.cjs').attachArena(new Bus(),{base:'/',maps,rules:maps.rules,lazyMaps:true,
    onRoundEnd:detail=>window.dispatchEvent(new CustomEvent('warden-round-end',{detail}))});
  }).catch(e=>{loading=null;throw e});
 }
 function sandbox(){
- return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=33')]).then(([,data])=>{
+ return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=36')]).then(([,data])=>{
   records.SandboxBattle=data;
  }).catch(e=>{sandboxLoad=null;throw e});
 }
@@ -2168,6 +2221,14 @@ const respond=(data,status=200)=>new Response(JSON.stringify(data),{status,heade
 window.fetch=async (input,opts={})=>{
  const path=new URL(input.url||input,location.href).pathname;
  if(path==='/auth/me'||path==='/player/sync')return respond(guestPilot);
+ if(path==='/player/action'){
+  const {category,item,revision}=JSON.parse(opts.body||'{}');
+  if(revision!==guestPilot.revision||!Object.hasOwn(guestParts,category)||!guestParts[category].includes(item))
+   return respond({error:'В гостевой игре доступны корпуса и пушки'},400);
+  guestPilot.loadout[category]=item;
+  guestPilot.revision++;
+  return respond(guestPilot);
+ }
  if(path==='/operations/today')return respond(require('./solo.cjs').contractAt());
  if(path==='/player/lobby'){
   const sim=await arena();

@@ -3,45 +3,45 @@
   let opened = false;
   const copy = {
     ru: {
-      catalog:'3D-каталог · 63',update:'v33 · Стальной фронт',balance: 'Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.',
+      studio:'Осмотр в 3D',catalog:'3D-каталог · 63',update:'v36 · Полярный фронт',balance: 'Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.',
       modes: 'Режимы', garage: 'Твой танк', footage: 'Кадры игры', play: 'Играть',
-      eyebrow: 'V33   /   СТАЛЬНОЙ ФРОНТ',
-      intro: 'Прорвись через депо Северной станции, удержи мосты Ледового порта и обойди противника в Медном каньоне.',
+      eyebrow: 'V36  /  ПОЛЯРНЫЙ ФРОНТ',
+      intro: 'Пройди через «Аврору» и удержи Ледовую переправу. Три огня на башне — орудие готово.',
       watch: 'Смотреть обзор', note: 'Гостевой режим без регистрации. Управляй касанием или с клавиатуры.',
-      scene: '01 / ПОЛИГОН SANDBOX', sceneNote: 'Реальный кадр локальной WebGL-сборки',
+      scene: '01 / СЕВЕРНАЯ СТАНЦИЯ', sceneNote: 'Реальный кадр локальной WebGL-сборки',
       modesTitle: 'У каждого боя — своя задача.', modesIntro: 'Начни с обучения, затем выбирай операцию и сложность.',
       operations: ['Зачистка', 'Три волны', 'Оборона', 'Командный бой', 'Захват точек'],
       descriptions: ['Уничтожь три танка противника за пять минут.', 'Отрази три волны. Между ними — короткий ремонт.', 'Удерживай базу 90 секунд и не подпускай противников.', 'Сражайся с ботами в командах 3 на 3. Цель — 10 уничтожений.', 'Захватывай A, B и C. Удерживай точки, чтобы набрать 100 очков.'],
       network: 'Захват флага · 10 на 10', networkText: 'В «Комнатах» выбери операцию и карту. В захвате флага побеждает команда, первой доставившая три флага.',
-      garageTitle: 'Твоя сборка. Твой характер.', garageText: 'Лёгкий корпус или запас брони? Скорострельность или мощный выстрел? Сравни характеристики, выбери башню и дополни танк модулями.',
-      garageCaption: '02 / АНГАР · Реальный кадр прототипа', garageAction: 'Войти в ангар',
-      footageTitle: 'Из ангара — в бой.', footageText: 'Короткий обзор из настоящих снимков прототипа.',
-      montage: 'В этом ролике собраны скриншоты локальной WebGL-сборки от 15 декабря 2026 года.',
+      garageTitle: 'Собери свой танк', garageText: 'Лёгкий корпус или запас брони? Скорострельность или мощный выстрел? Сравни характеристики, выбери башню и дополни танк модулями.',
+      garageCaption: '02 / АНГАР · Steel Warden v36', garageAction: 'Войти в ангар',
+      footageTitle: 'Из ангара — в бой.', footageText: 'Северная станция и ещё две арены «Стального фронта».',
+      montage: '14 секунд · Снимки из игры Steel Warden v35.',
       videoFallback: 'Ваш браузер не поддерживает видео.', download: 'Открыть MP4',
       finalTitle: 'Первый выезд начинается здесь.', finalText: 'Движение, прицеливание, стрельба и модули — шаг за шагом.',
       footer: 'Самостоятельный прототип в разработке. Не официальный клиент Tanki Online или Tanki X.',
       error: 'Не удалось загрузить вход в игру.', retry: 'Повторить',
-      screenshotAlt: 'Бой танка на полигоне Sandbox', garageAlt: 'Танк в ангаре Steel Warden', languages: 'Язык', skip: 'К режимам игры',
+      screenshotAlt: 'Бой танка на Северной станции', garageAlt: 'Танк в ангаре Steel Warden', languages: 'Язык', skip: 'К режимам игры',
     },
     en: {
-      catalog:'3D gallery · 63',update:'v33 · Steel Front',balance: 'Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.',
+      studio:'View in 3D',catalog:'3D gallery · 63',update:'v36 · Polar Front',balance: 'Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.',
       modes: 'Modes', garage: 'Your tank', footage: 'Game footage', play: 'Play',
-      eyebrow: 'V33   /   STEEL FRONT',
-      intro: 'Break through North Station, hold the bridges at Ice Harbor and outflank the enemy in Copper Canyon.',
+      eyebrow: 'V36  /  POLAR FRONT',
+      intro: 'Secure the Aurora Array and hold Glacier Crossing. Three lights mean your gun is ready.',
       watch: 'Watch overview', note: 'No account required. Touch controls or keyboard and mouse.',
-      scene: '01 / SANDBOX ARENA', sceneNote: 'Actual frame from a local WebGL build',
+      scene: '01 / NORTH STATION', sceneNote: 'Actual frame from a local WebGL build',
       modesTitle: 'Every battle has a purpose.', modesIntro: 'Start with training, then choose your operation and difficulty.',
       operations: ['Elimination', 'Three waves', 'Base defence', 'Team battle', 'Control points'],
       descriptions: ['Destroy three enemy tanks in five minutes.', 'Survive three waves with a short repair between them.', 'Hold the base for 90 seconds and keep enemies outside.', 'Fight bots in teams of three. Reach 10 eliminations.', 'Capture A, B and C. Hold them to reach 100 points.'],
       network: 'Share the arena', networkText: 'Open Rooms and select an arena. Capture three flags or lead after three minutes.',
-      garageTitle: 'Your build. Your signature.', garageText: 'A light hull or more armour? Rapid fire or a heavy shot? Compare equipment, choose a turret and complete your tank with modules.',
-      garageCaption: '02 / GARAGE · Actual prototype frame', garageAction: 'Build your tank',
-      footageTitle: 'From the garage to the arena.', footageText: 'A short overview made from actual prototype screenshots.',
-      montage: 'A montage of screenshots from the local WebGL build captured on December 15, 2026.',
+      garageTitle: 'Build your tank', garageText: 'A light hull or more armour? Rapid fire or a heavy shot? Compare equipment, choose a turret and complete your tank with modules.',
+      garageCaption: '02 / GARAGE · Steel Warden v36', garageAction: 'Build your tank',
+      footageTitle: 'From the garage to the arena.', footageText: 'North Station and two more Steel Front arenas.',
+      montage: '14 seconds · Screenshots from Steel Warden v35.',
       videoFallback: 'Your browser does not support video.', download: 'Open MP4',
       finalTitle: 'Your first sortie starts here.', finalText: 'Movement, aiming, firing and modules — one step at a time.',
       footer: 'Independent prototype in development. Not an official Tanki Online or Tanki X client.',
-      error: 'Could not load sign-in.', retry: 'Try again', screenshotAlt: 'Tank battle in the Sandbox arena', garageAlt: 'Tank in the Steel Warden garage', languages: 'Language', skip: 'Skip to game modes',
+      error: 'Could not load sign-in.', retry: 'Try again', screenshotAlt: 'Tank battle at North Station', garageAlt: 'Tank in the Steel Warden garage', languages: 'Language', skip: 'Skip to game modes',
     },
   };
   let language = 'ru';
@@ -49,20 +49,20 @@
   const background = ['unity-canvas', 'unity-loading-bar'].map(id => document.getElementById(id)).filter(Boolean);
   const restoreBackground = background.map(el => ({el, inert: el.inert, hidden: el.getAttribute('aria-hidden')}));
   background.forEach(el => { el.inert = true; el.setAttribute('aria-hidden', 'true'); });
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'landing.css'; document.head.append(css);
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'landing.css?v=36'; document.head.append(css);
   const page = document.createElement('main'); page.id = 'tanki-landing';
   page.innerHTML = `
     <a class="sw-skip" href="#sw-modes" data-copy="skip"></a>
-    <header class="sw-header"><a class="sw-brand" href="#sw-home" aria-label="Steel Warden"><span class="sw-emblem" aria-hidden="true">W</span><span>STEEL<br>WARDEN</span></a>
+    <header class="sw-header"><a class="sw-brand" href="#sw-home" aria-label="Steel Warden"><svg class="sw-mark" aria-hidden="true" viewBox="0 0 48 42"><path fill="currentColor" d="M0 3h10l10 17 4-7 4 7L38 3h10L28 38l-4-7-4 7zM15 3h18l-5 8h-8z"/></svg><span>STEEL<br>WARDEN</span></a>
       <nav class="sw-nav"><a href="#sw-modes" data-copy="modes"></a><a href="#sw-garage" data-copy="garage"></a><a href="#sw-footage" data-copy="footage"></a></nav>
       <div class="sw-languages"><button type="button" data-lang="ru">RU</button><button type="button" data-lang="en">EN</button></div>
     </header>
     <section class="sw-hero sw-wrap" id="sw-home"><div class="sw-hero-copy"><p class="sw-kicker" data-copy="eyebrow"></p><h1>STEEL<br><span>WARDEN</span></h1><p class="sw-intro" data-copy="intro"></p>
       <div class="sw-actions"><button class="sw-button" type="button" data-play><span data-copy="play"></span><span class="sw-arrow" aria-hidden="true"></span></button><a class="sw-text-button" href="catalog/" data-copy="catalog"></a></div><div><a class="sw-text-button" href="#sw-footage"><span aria-hidden="true">▷</span> <span data-copy="watch"></span></a></div><p class="sw-note" data-copy="note"></p></div>
-      <img class="sw-cover" src="warden-arrival.jpg" alt="" fetchpriority="high">
+      <img class="sw-cover" src="media/vanguard.webp?v=36" alt="" fetchpriority="high">
     </section>
-    <section class="sw-section sw-wrap" id="sw-modes" tabindex="-1"><div class="sw-section-heading"><p class="sw-kicker">01 / <span data-copy="modes"></span></p><h2 data-copy="modesTitle"></h2><p data-copy="modesIntro"></p></div>      <figure class="sw-hero-frame"><img src="media/sandbox.png" width="1366" height="768" data-alt="screenshotAlt" loading="lazy"><figcaption><b data-copy="scene"></b><span data-copy="sceneNote"></span></figcaption><span class="sw-cross" aria-hidden="true">+</span></figure><div class="sw-mode-grid"></div><div class="sw-network"><span class="sw-network-mark" aria-hidden="true">↗↗</span><div><h3 data-copy="network"></h3><p data-copy="networkText"></p></div><button class="sw-button sw-small" type="button" data-play data-copy="play"></button></div></section>
-    <section class="sw-garage sw-wrap sw-section" id="sw-garage"><figure><img src="media/garage.png" width="1366" height="768" loading="lazy" data-alt="garageAlt"><figcaption data-copy="garageCaption"></figcaption></figure><div><p class="sw-kicker">02 / <span data-copy="garage"></span></p><h2 data-copy="garageTitle"></h2><p data-copy="garageText"></p><button class="sw-button" type="button" data-play data-copy="garageAction"></button></div></section>
+    <section class="sw-section sw-wrap" id="sw-modes" tabindex="-1"><div class="sw-section-heading"><p class="sw-kicker">01 / <span data-copy="modes"></span></p><h2 data-copy="modesTitle"></h2><p data-copy="modesIntro"></p></div>      <figure class="sw-hero-frame"><img src="media/sandbox.png" width="1280" height="720" data-alt="screenshotAlt" loading="lazy"><figcaption><b data-copy="scene"></b><span data-copy="sceneNote"></span></figcaption><span class="sw-cross" aria-hidden="true">+</span></figure><div class="sw-mode-grid"></div><div class="sw-network"><span class="sw-network-mark" aria-hidden="true">↗↗</span><div><h3 data-copy="network"></h3><p data-copy="networkText"></p></div><button class="sw-button sw-small" type="button" data-play data-copy="play"></button></div></section>
+    <section class="sw-garage sw-wrap sw-section" id="sw-garage"><figure><img src="media/garage.png" width="1280" height="720" loading="lazy" data-alt="garageAlt"><figcaption data-copy="garageCaption"></figcaption></figure><div><p class="sw-kicker">02 / <span data-copy="garage"></span></p><h2 data-copy="garageTitle"></h2><p data-copy="garageText"></p><button class="sw-button" type="button" data-play data-copy="garageAction"></button><a href="media/studio.html" class="sw-studio" data-copy="studio"></a></div></section>
     <section class="sw-section sw-wrap" id="sw-footage"><p class="sw-kicker">03 / <span data-copy="footage"></span></p><h2 data-copy="footageTitle"></h2><p data-copy="footageText"></p><video controls playsinline preload="none" poster="media/sandbox.png" aria-describedby="sw-montage"><source src="media/overview.mp4" type="video/mp4"><span data-copy="videoFallback"></span></video><div class="sw-video-caption"><p id="sw-montage" data-copy="montage"></p><a href="media/overview.mp4" data-copy="download"></a></div></section>
     <section class="sw-final sw-wrap"><p class="sw-kicker">STEEL WARDEN</p><h2 data-copy="finalTitle"></h2><p data-copy="finalText"></p><button type="button" class="sw-button" data-play data-copy="play"></button><p class="sw-load-error" role="alert" hidden></p></section>
     <section class="sw-wrap"><h2 data-copy="update"></h2><p data-copy="balance"></p></section>
@@ -82,7 +82,7 @@
     if (opened) return; opened = true;
     page.querySelector('video').pause();
     page.querySelectorAll('[data-play]').forEach(el => { el.disabled = true; });
-    const script = document.createElement('script'); script.src = 'auth.js?v=33';
+    const script = document.createElement('script'); script.src = 'auth.js?v=36';
     script.onload = () => { restoreBackground.forEach(({el, inert, hidden}) => { el.inert = inert; if(hidden === null)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden', hidden); }); document.dispatchEvent(new Event('tanki-landing-close')); page.remove(); };
     script.onerror = () => { opened = false; script.remove(); const error = page.querySelector('.sw-load-error'); error.hidden = false; error.textContent = copy[language].error + ' ' + copy[language].retry; page.querySelectorAll('[data-play]').forEach(el => { el.disabled = false; }); error.scrollIntoView({ block: 'center' }); };
     document.body.append(script);

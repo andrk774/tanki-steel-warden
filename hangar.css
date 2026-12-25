@@ -239,3 +239,21 @@ body #steel-hangar .wd-modes .wd-contract{color:#ffbf70;border-color:#c58b46}
  .op-grid b{font-size:12px}
  .op-task{display:grid;font-size:14px;gap:2px}
 }
+
+body #steel-hangar{background:linear-gradient(90deg,#040c18b8,transparent 34%,transparent 68%,#030c16bd),linear-gradient(0deg,#020910c9,transparent 28%,transparent 83%,#03081285)}
+body #steel-hangar header,body #steel-hangar footer{background:linear-gradient(90deg,#080f1bee,#142434dc,#080f1bf7);border-color:#58708180}
+body #steel-hangar .wordmark{letter-spacing:-.025em}
+body #steel-hangar .wordmark svg{color:#ffb537}
+body.in-game #steel-hangar .parts>button,body #steel-hangar .gauges,body #steel-hangar .map{
+ border:1px solid #8dc0e445;border-radius:3px;background-color:#0c1623db;box-shadow:0 6px 14px #0003
+}
+body.in-game #steel-hangar .parts>button{background:linear-gradient(110deg,#162838f7,#07121de8);border-left:3px solid #7dd6f5}
+body.in-game #steel-hangar .parts>button:hover{background:linear-gradient(120deg,#404743,#131d25);border-left-color:#ffb537}
+body.in-game #steel-hangar .parts button small{font-weight:800;color:#a7c9dc;letter-spacing:.1em}
+body.in-game #steel-hangar .parts button svg.equipment-art{filter:drop-shadow(0 2px 3px #0008)}
+body.in-game #steel-hangar [data-action=play]{background:linear-gradient(110deg,#ffcd6e,#ffa422);color:#071823;letter-spacing:.07em;border:0;border-radius:0;box-shadow:inset 0 1px #ffe2b4;clip-path:polygon(0 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%)}
+body.in-game #steel-hangar :is(.bay-tools,.wd-modes) button{background:#0a1725ed;border:1px solid #7396ab85;border-radius:3px}
+body.in-game #steel-hangar .design-drawer{background:linear-gradient(135deg,#102637f7,#06111dfc);border-radius:4px;border-top:2px solid #ffb537}
+body #steel-hangar .sw-workshop-link{color:#ffc15a;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:.45em .78em;border:1px solid #ffc0556e;pointer-events:auto;font-weight:bold;letter-spacing:.035em;border-radius:3px;background:#071421}
+body #steel-hangar .sw-workshop-link:hover{background:#322814}
+@media(max-height:520px){body #steel-hangar .sw-workshop-link{position:absolute;left:2.3%;font-size:10px}}
