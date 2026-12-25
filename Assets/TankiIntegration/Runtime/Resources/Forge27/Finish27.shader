@@ -41,6 +41,11 @@ Shader "Steel Warden/Forge27" {
     float3 l=normalize(_WorldSpaceLightPos0.xyz+float3(.001,.01,.001));
     half ambient=lerp(1,v.color.r,v.color.a);
     o.plate=v.color;
+    // Exposure to snowfall on upward faces. Do this once per vertex.
+    o.dirtUV.z=v.vertex.y;
+    #ifndef STEEL_ARMOR
+     o.plate.g=saturate(1.62*n.y-.31+v.vertex.y*.28);
+    #endif
     o.plate.rgb*=.94+.06*sin(v.vertex.z*97+v.vertex.x*33);
     half sun=saturate(dot(l,n));
     o.light.rgb=(half3(.30,.34,.40)+.15*n.y+_LightColor0.rgb*(.14+.72*sun))*ambient;
@@ -68,6 +73,7 @@ Shader "Steel Warden/Forge27" {
     a=lerp(i.plate.rgb,a,i.plate.a);
     half3 tint=lerp(_FinishColor.rgb*2,tex2D(_Skin,i.uv*2).rgb*1.8,_isSkin);
     a=saturate((a-.33)*1.13+.33);
+    a=lerp(a,half3(.75,.86,.92)*(.48+a.g),.43*(1-_isSkin));
     a*=lerp(half3(1,1,1),tint,_Metal*(.28+.42*_isSkin));
     half dirt=saturate(_BattleWear*(1.17-a.g)+_Wreck);
     a=lerp(a,half3(.112,.073,.052)+a*.13,dirt*.88);
@@ -89,6 +95,8 @@ Shader "Steel Warden/Forge27" {
      shell=lerp(shell,half3(.19,.069,.024),oxide*(.36+.64*foot));
      half3 leaf=a*half3(.81,1.09,.82)*(.77+.56*fleck.g);
      a=lerp(shell,leaf,canopy)*(1-.28*foot);
+     half frost=i.plate.g*saturate(.46+stone.g-oxide);
+     a=lerp(a*half3(.83,.93,1.07),half3(.72,.85,.94)*(.8+.36*stone.g),frost);
     #endif
     fixed4 col=fixed4(a*i.light.rgb+i.light.a*half3(.94,.96,1),1);
     UNITY_APPLY_FOG(i.fogCoord,col);

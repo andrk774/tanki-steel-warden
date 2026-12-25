@@ -27,13 +27,13 @@ async function join(map){
 }
 (async()=>{
  assert.equal(await join('ChernobylBattle'),'ChernobylBattle');
- for(const n of ['StationBattle','MesaBattle','BreakwaterBattle']) assert.equal(await join(n),n);
+ for(const n of ['AuroraBattle','GlacierBattle','StationBattle','MesaBattle','BreakwaterBattle']) assert.equal(await join(n),n);
  assert.deepEqual(loads,['maps.json']);
  await assert.rejects(join('SandboxBattle'),/Sandbox unavailable/);
  assert.equal(await join('SandboxBattle'),'SandboxBattle');
  assert.equal(await join('SandboxBattle'),'SandboxBattle');
  assert.deepEqual(loads,['maps.json','sandbox.json','sandbox.json']);
- for(const key of [1,2,3,4,5,11,12,13,14,15,16,17,'StationBattle','BreakwaterBattle','MesaBattle']){
+ for(const key of [1,2,3,4,5,11,12,13,14,15,16,17,'AuroraBattle','GlacierBattle','StationBattle','BreakwaterBattle','MesaBattle']){
   const steel=typeof key==='string';
   const operation=key>10?0:key,atlas=key>10?key-10:0;
   const map=steel?key:atlas?'HeliosBattle':'ChernobylBattle';

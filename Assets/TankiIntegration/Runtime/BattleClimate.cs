@@ -48,9 +48,9 @@ namespace TankiIntegration
             flakes.transform.rotation=Quaternion.Euler(90,0,0);
             flakes.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
             var main=flakes.main;main.startLifetime=5;main.startSpeed=3;main.startSize=new ParticleSystem.MinMaxCurve(.028f,.07f);
-            main.simulationSpace=ParticleSystemSimulationSpace.World;main.maxParticles=700;
-            var shape=flakes.shape;shape.shapeType=ParticleSystemShapeType.Box;shape.scale=new Vector3(42,42,1);
-            var emission=flakes.emission;emission.rateOverTime=135;
+            main.simulationSpace=ParticleSystemSimulationSpace.World;main.maxParticles=CompactFront?108:420;
+            var shape=flakes.shape;shape.shapeType=ParticleSystemShapeType.Box;shape.scale=CompactFront?new Vector3(24,24,1):new Vector3(42,42,1);
+            var emission=flakes.emission;emission.rateOverTime=CompactFront?21:84;
             snowflakes=new Material(Shader.Find("Sprites/Default"));
             snowMask=new Texture2D(16,16,TextureFormat.RGBA32,false);
             for(int y=0;y<16;y++)for(int x=0;x<16;x++){

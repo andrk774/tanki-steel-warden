@@ -6,7 +6,7 @@ const {source}=require('../scripts/spawns.cjs');
 const {geometry}=require('../network/geometry.cjs');
 const {captureSites}=require('../network/control-points.cjs');
 
-const lines={PolarBattle:0,RuinsBattle:3,ForestBattle:-3,VolcanoBattle:0,PortBattle:1,NeonBattle:-3,HeliosBattle:2,LockBattle:-2,PripyatBattle:1,ChernobylBattle:-1,StationBattle:2,BreakwaterBattle:-2,MesaBattle:1};
+const lines={AuroraBattle:-1,GlacierBattle:2,PolarBattle:0,RuinsBattle:3,ForestBattle:-3,VolcanoBattle:0,PortBattle:1,NeonBattle:-3,HeliosBattle:2,LockBattle:-2,PripyatBattle:1,ChernobylBattle:-1,StationBattle:2,BreakwaterBattle:-2,MesaBattle:1};
 for(const [name,z] of Object.entries(lines)){
  test(name+' has eight starts, clear objectives and a continuous central lane',()=>{
   assert(MAPS.includes(name));
@@ -16,7 +16,7 @@ for(const [name,z] of Object.entries(lines)){
   const sites=captureSites(map,name);
   assert.deepEqual(sites.map(p=>[p.x,p.z]),[[-32,-z||0],[0,0],[32,z]]);
   for(let x=-32;x<=32;x++)assert.notEqual(map.floor(x,0,0),null,name+' at x='+x);
-  if(['ForestBattle','VolcanoBattle','LockBattle','ChernobylBattle','BreakwaterBattle'].includes(name)){
+  if(['GlacierBattle','ForestBattle','VolcanoBattle','LockBattle','ChernobylBattle','BreakwaterBattle'].includes(name)){
    for(const lane of name==='LockBattle'?[-43,-19,0,19,43]:[-32,0,32]){
     let p={x:-9,y:0,z:lane};
     for(let k=0;k<36;k++)p=map.move(p,.5,0);

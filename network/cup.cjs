@@ -5,6 +5,8 @@ const {award}=require('./progression.cjs');
 const iron=require('./iron.cjs');
 const atlas=require('./atlas.cjs');
 const sectors={
+ AuroraBattle:{title:'Радар «Аврора»',base:[36,0],cover:[[17,-6,5,3],[46,7,4,3],[17,33,5,3]],grid:true},
+ GlacierBattle:{title:'Ледовая переправа',base:[36,0],cover:[[20,5,5,3],[43,-7,4,3],[19,29,5,4]],grid:true},
  StationBattle:{title:'Северная станция',base:[36,0],cover:[[21,6,4,3],[38,-6,3,3],[17,31,6,3]],grid:true},
  BreakwaterBattle:{title:'Ледовый порт',base:[36,0],cover:[[18,-5,4,3],[38,9,3,4],[30,-33,6,3]],grid:true},
  MesaBattle:{title:'Медный каньон',base:[36,0],cover:[[21,-6,4,3],[43,6,4,3],[20,-27,4,3]],grid:true},

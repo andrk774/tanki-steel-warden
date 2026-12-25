@@ -111,7 +111,7 @@ namespace TankiIntegration
             float sign=Mathf.Sign(tank.chassis.ForwardSpeed);
             float speed=Mathf.Clamp01(Mathf.Abs(tank.chassis.ForwardSpeed)/Mathf.Max(1,tank.speed));
             float slip=1-tank.battle.GroundGrip(transform.position.x);
-            bool snow=gameObject.scene.name=="PolarBattle";
+            bool snow=gameObject.scene.name=="PolarBattle" || Frontiers.Index(gameObject.scene.name)>=13;
             for(int side=-1;side<=1;side+=2){
                 var origin=transform.TransformPoint(new Vector3(side*1.25f,.2f,-sign*1.7f));
                 var velocity=Vector3.up*(.2f+.45f*speed)-transform.forward*(sign*speed)+transform.right*(side*.26f);

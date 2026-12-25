@@ -11,8 +11,8 @@ namespace TankiIntegration {
         static readonly Dictionary<int,Part> cache=new Dictionary<int,Part>();
         static Shader finish;
         static readonly Color32[] panel={
-            new Color32(0,0,0,0),new Color32(77,84,74,0),new Color32(25,29,31,0),
-            new Color32(154,151,131,0),new Color32(96,103,85,0),new Color32(65,69,63,0),
+            new Color32(0,0,0,0),new Color32(176,203,222,0),new Color32(25,29,31,0),
+            new Color32(154,151,131,0),new Color32(205,222,234,0),new Color32(51,68,80,0),
             new Color32(58,196,224,0)
         };
         sealed class Part {
@@ -25,7 +25,7 @@ namespace TankiIntegration {
         bool foliage29;
         internal void Range29(float distanceSquared,float range){
             if(foliage29){
-                float limit=PilotControls.Busy?39:PilotControls.Target<=45?58:138;
+                float limit=PilotControls.Busy?32:PilotControls.Target<=45?50:138;
                 limit+=display29.enabled?5:-5;
                 bool show=distanceSquared<limit*limit;
                 if(display29.enabled!=show)display29.enabled=show;

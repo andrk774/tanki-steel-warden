@@ -159,7 +159,7 @@ namespace TankiIntegration
                     }
                 }
                 tank.GetComponent<Collider>().enabled=!tank.dead;
-                if(p.id==networkId){networkReloadProgress=Mathf.Clamp01(p.reloadProgress);if(p.kills>kills&&replay)replay.Mark();kills=p.kills;assists=p.assists;if(playerTank.module)playerTank.module.NetworkState(p.moduleSlots,p.moduleCooldowns,p.moduleActive);}
+                if(p.id==networkId){networkReloadProgress=tank.serverCharge=Mathf.Clamp01(p.reloadProgress);if(p.kills>kills&&replay)replay.Mark();kills=p.kills;assists=p.assists;if(playerTank.module)playerTank.module.NetworkState(p.moduleSlots,p.moduleCooldowns,p.moduleActive);}
             }
             foreach(string id in peers.Keys.Where(id=>!packet.players.Any(p=>p.id==id)).ToArray())
             {if(peers[id]!=playerTank){bots.Remove(peers[id]);Destroy(peers[id].gameObject);}peers.Remove(id);targets.Remove(id);history.Remove(id);networkWarps.Remove(id);}

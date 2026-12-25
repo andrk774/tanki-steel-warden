@@ -3,10 +3,10 @@
   let opened = false;
   const copy = {
     ru: {
-      studio:'Осмотр в 3D',update:'v35 · Полное графическое обновление',balance:'Перед боем проверь оснащение. Для награды в сетевом матче нужны 60 секунд активности и активный соперник. В одиночной операции — победа и 30 секунд активности. Обучение и закрытые бои без наград.',
+      studio:'Осмотр в 3D',update:'v36 · Полярный фронт',balance:'Перед боем проверь оснащение. Для награды в сетевом матче нужны 60 секунд активности и активный соперник. В одиночной операции — победа и 30 секунд активности. Обучение и закрытые бои без наград.',
       modes: 'Режимы', garage: 'Твой танк', footage: 'Кадры игры', play: 'Играть',
-      eyebrow: 'V35  /  ГРАФИКА И ТЕКСТУРЫ',
-      intro: 'Прорвись через депо Северной станции. Захвати флаг и вернись на базу.',
+      eyebrow: 'V36  /  ПОЛЯРНЫЙ ФРОНТ',
+      intro: 'Пройди через «Аврору» и удержи Ледовую переправу. Три огня на башне — орудие готово.',
       watch: 'Смотреть обзор', note: 'Для игры нужен аккаунт. Управляй касанием или с клавиатуры.',
       scene: '01 / СЕВЕРНАЯ СТАНЦИЯ', sceneNote: 'Реальный кадр локальной WebGL-сборки',
       modesTitle: 'У каждого боя — своя задача.', modesIntro: 'Начни с обучения, затем выбирай операцию и сложность.',
@@ -14,7 +14,7 @@
       descriptions: ['Уничтожь три танка противника за пять минут.', 'Отрази три волны. Между ними — короткий ремонт.', 'Удерживай базу 90 секунд и не подпускай противников.', 'Сражайся с ботами в командах 3 на 3. Цель — 10 уничтожений.', 'Захватывай A, B и C. Удерживай точки, чтобы набрать 100 очков.'],
       network: 'Вместе на одной арене', networkText: 'Сетевой бой на 2–8 игроков. Выбирай комнату, находи быстрый бой или отправляй другу приглашение.',
       garageTitle: 'Собери свой танк', garageText: 'Лёгкий корпус или запас брони? Скорострельность или мощный выстрел? Сравни характеристики, выбери башню и дополни танк модулями.',
-      garageCaption: '02 / АНГАР · Steel Warden v35', garageAction: 'Собрать свой танк',
+      garageCaption: '02 / АНГАР · Steel Warden v36', garageAction: 'Собрать свой танк',
       footageTitle: 'Из ангара — в бой.', footageText: 'Северная станция и ещё две арены «Стального фронта».',
       montage: '14 секунд · Снимки из игры Steel Warden v35.',
       videoFallback: 'Ваш браузер не поддерживает видео.', download: 'Открыть MP4',
@@ -24,10 +24,10 @@
       screenshotAlt: 'Бой танка на Северной станции', garageAlt: 'Танк в ангаре Steel Warden', languages: 'Язык', skip: 'К режимам игры',
     },
     en: {
-      studio:'View in 3D',update:'v35 · Graphics Overhaul',balance:'Check your loadout. Multiplayer rewards require 60 active seconds and an active opponent. Solo rewards require a win and 30 active seconds. No rewards in training or private games.',
+      studio:'View in 3D',update:'v36 · Polar Front',balance:'Check your loadout. Multiplayer rewards require 60 active seconds and an active opponent. Solo rewards require a win and 30 active seconds. No rewards in training or private games.',
       modes: 'Modes', garage: 'Your tank', footage: 'Game footage', play: 'Play',
-      eyebrow: 'V35  /  GRAPHICS OVERHAUL',
-      intro: 'Break through the depot at North Station. Take their flag and get back to base.',
+      eyebrow: 'V36  /  POLAR FRONT',
+      intro: 'Secure the Aurora Array and hold Glacier Crossing. Three lights mean your gun is ready.',
       watch: 'Watch overview', note: 'An account is required. Touch controls or keyboard and mouse.',
       scene: '01 / NORTH STATION', sceneNote: 'Actual frame from a local WebGL build',
       modesTitle: 'Every battle has a purpose.', modesIntro: 'Start with training, then choose your operation and difficulty.',
@@ -35,7 +35,7 @@
       descriptions: ['Destroy three enemy tanks in five minutes.', 'Survive three waves with a short repair between them.', 'Hold the base for 90 seconds and keep enemies outside.', 'Fight bots in teams of three. Reach 10 eliminations.', 'Capture A, B and C. Hold them to reach 100 points.'],
       network: 'Share the arena', networkText: 'Online battles for 2–8 players. Browse rooms, find a quick match or send a friend an invitation.',
       garageTitle: 'Build your tank', garageText: 'A light hull or more armour? Rapid fire or a heavy shot? Compare equipment, choose a turret and complete your tank with modules.',
-      garageCaption: '02 / GARAGE · Steel Warden v35', garageAction: 'Build your tank',
+      garageCaption: '02 / GARAGE · Steel Warden v36', garageAction: 'Build your tank',
       footageTitle: 'From the garage to the arena.', footageText: 'North Station and two more Steel Front arenas.',
       montage: '14 seconds · Screenshots from Steel Warden v35.',
       videoFallback: 'Your browser does not support video.', download: 'Open MP4',
@@ -59,7 +59,7 @@
     </header>
     <section class="sw-hero sw-wrap" id="sw-home"><div class="sw-hero-copy"><p class="sw-kicker" data-copy="eyebrow"></p><h1>STEEL<br><span>WARDEN</span></h1><p class="sw-intro" data-copy="intro"></p>
       <div class="sw-actions"><button class="sw-button" type="button" data-play><span data-copy="play"></span><span class="sw-arrow" aria-hidden="true"></span></button><a class="sw-text-button" href="#sw-footage"><span aria-hidden="true">▷</span> <span data-copy="watch"></span></a></div><p class="sw-note" data-copy="note"></p></div>
-      <img class="sw-cover" src="media/vanguard.webp?v=35" alt="" fetchpriority="high">
+      <img class="sw-cover" src="media/vanguard.webp?v=36" alt="" fetchpriority="high">
     </section>
     <section class="sw-section sw-wrap" id="sw-modes" tabindex="-1"><div class="sw-section-heading"><p class="sw-kicker">01 / <span data-copy="modes"></span></p><h2 data-copy="modesTitle"></h2><p data-copy="modesIntro"></p></div>      <figure class="sw-hero-frame"><img src="media/sandbox.png" width="1280" height="720" data-alt="screenshotAlt" loading="lazy"><figcaption><b data-copy="scene"></b><span data-copy="sceneNote"></span></figcaption><span class="sw-cross" aria-hidden="true">+</span></figure><div class="sw-mode-grid"></div><div class="sw-network"><span class="sw-network-mark" aria-hidden="true">↗↗</span><div><h3 data-copy="network"></h3><p data-copy="networkText"></p></div><button class="sw-button sw-small" type="button" data-play data-copy="play"></button></div></section>
     <section class="sw-garage sw-wrap sw-section" id="sw-garage"><figure><img src="media/garage.png" width="1280" height="720" loading="lazy" data-alt="garageAlt"><figcaption data-copy="garageCaption"></figcaption></figure><div><p class="sw-kicker">02 / <span data-copy="garage"></span></p><h2 data-copy="garageTitle"></h2><p data-copy="garageText"></p><button class="sw-button" type="button" data-play data-copy="garageAction"></button><a href="media/studio.html" class="sw-studio" data-copy="studio"></a></div></section>

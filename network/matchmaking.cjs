@@ -1,6 +1,6 @@
 'use strict';
 const {randomUUID,randomBytes}=require('node:crypto');
-const MAPS=['SandboxBattle','FoundryBattle','QuarryBattle','PolarBattle','RuinsBattle','ForestBattle','VolcanoBattle','PortBattle','NeonBattle','HeliosBattle','LockBattle','PripyatBattle','ChernobylBattle','StationBattle','BreakwaterBattle','MesaBattle'];
+const MAPS=['SandboxBattle','FoundryBattle','QuarryBattle','PolarBattle','RuinsBattle','ForestBattle','VolcanoBattle','PortBattle','NeonBattle','HeliosBattle','LockBattle','PripyatBattle','ChernobylBattle','StationBattle','BreakwaterBattle','MesaBattle','AuroraBattle','GlacierBattle'];
 const capacity=4, reserveMs=45000, expandMs=8000;
 function league(p){return Math.min(3,Math.floor((p?.rating||0)/100));}
 function participant(rooms,id){

@@ -29,7 +29,11 @@ namespace TankiIntegration.Editor
             // Breakwater: a lock, three crossings and a recessed central approach.
             new[]{19,20,12,9,6, 39,22,11,12,8, 45,-18,14,8,5, 24,-18,9,18,4, 54,7,5,6,3, 11,-9,7,6,3},
             // Mesa: segmented ridges, a broad saddle and two dog-leg cuts.
-            new[]{35,-20,25,8,8, 14,11,10,10,4, 25,25,8,14,6, 49,19,11,15,10, 12,-24,8,16,5, 49,-8,12,5,3, 31,11,9,6,3}
+            new[]{35,-20,25,8,8, 14,11,10,10,4, 25,25,8,14,6, 49,19,11,15,10, 12,-24,8,16,5, 49,-8,12,5,3, 31,11,9,6,3},
+            // Aurora radar: parallel instrument sheds and a staggered open approach.
+            new[]{15,20,9,16,6, 37,23,19,8,9, 49,-14,9,15,7, 19,-17,13,8,4, 28,9,8,5,3, 8,-32,7,11,5, 41,-7,5,4,3},
+            // Glacier relay: three bridges, transverse depots and a protected turn.
+            new[]{21,-21,17,7,7, 16,14,7,11,4, 41,16,16,9,6, 51,-22,7,13,10, 26,-8,9,4,3, 53,8,6,5,3}
         };
 
         public static void Install()
@@ -52,7 +56,7 @@ namespace TankiIntegration.Editor
                 g.transform.SetParent(root);g.transform.position=new Vector3(x,bottom+h*.5f,z);
                 g.AddComponent<BoxCollider>().size=new Vector3(w,h,d);
             }
-            bool channel=i==2||i==3||i==7||i==9||i==11;
+            bool channel=i==2||i==3||i==7||i==9||i==11||i==14;
             if(!channel)Block("Ground",0,0,132,116,2,-2);
             foreach(int s in new[]{-1,1}){
                 Block("Perimeter",65*s,0,2,116,2);

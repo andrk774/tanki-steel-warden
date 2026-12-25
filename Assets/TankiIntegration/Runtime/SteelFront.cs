@@ -15,6 +15,27 @@ namespace TankiIntegration
             Color steel=FrontTint(0x273239), rust=FrontTint(0x9d492e), snow=FrontTint(0xc5d8df);
             void Part(float x,float y,float z,float a,float b,float c,Color tint,float tilt=0)
                 =>art.Box(new Vector3(at.x+x,y,at.z+z),new Vector3(a,b,c),tint,0,tilt);
+            if(theme>=13){
+                // Insulated research huts and freight vaults. The foundation fills the cover collider.
+                bool radio=theme==13;
+                Color trim=radio?FrontTint(0xe38933):FrontTint(0xb63523);
+                Part(0,h*.5f,0,w,h,d,skin);
+                Part(0,.36f,0,w+.14f,.72f,d+.14f,steel);
+                Part(0,h-.45f,0,w+.09f,.34f,d+.09f,trim);
+                Part(0,h+.07f,0,w+.27f,.2f,d+.27f,snow);
+                for(int side=-1;side<=1;side+=2){
+                    float edge=side*(d*.5f+.055f);
+                    Part(0,h*.42f,edge,w*.58f,h*.77f,.11f,steel);
+                    Part(0,h*.69f,edge*1.013f,w*.51f,.27f,.15f,light);
+                    for(int j=-1;j<=1;j++)Part(j*w*.18f,.42f,edge*1.017f,w*.067f,.26f,.2f,trim,-27);
+                    Part(w*.5f*side,h*.67f,0,.1f,.51f,d*.9f,FrontTint(0x102635));
+                    for(int j=-2;j<=2;j++){
+                        Part(w*.5f*side,h*.52f,d*j*.21f,.21f,h,.17f,steel);
+                        if(j<2)Part((w*.5f+.073f)*side,h*.68f,d*(j+.5f)*.21f,.06f,.24f,d*.16f,light);
+                    }
+                }
+                return;
+            }
             if(theme==12){
                 // Sedimentary shelves with contrasting strata and surveying marks.
                 int bands=CompactFront?5:8;
@@ -78,6 +99,24 @@ namespace TankiIntegration
                 => art.Box(new Vector3(x,y,z),new Vector3(w,h,d),tint,0,angle);
             var dark=FrontTint(0x28323b);
             var rng=new System.Random(330+theme);
+            if(theme>=13){
+                // Keep decorative towers, dishes and gantries beyond the collision boundary.
+                for(int side=-1;side<=1;side+=2){
+                    int x=side*38,z=side*67;
+                    if(theme==13){
+                        B(x,6,z,5,12,5,dark);
+                        B(x,11,z,8,.55f,8,light);
+                        art.Lathe(new Vector3(x,12,z),1.7f,9,4.5f,16,skin,FrontTint(0xd9ecfa));
+                        art.Lathe(new Vector3(x,16.5f,z),9,9,.32f,16,FrontTint(0xcde6fc),FrontTint(0xcde6fc));
+                        B(x,17,z,.35f,10,.35f,dark);B(x,22,z,.84f,1,.84f,light);
+                    }else{
+                        for(int j=-1;j<=1;j+=2)B(x+j*9,9,z,1.4f,18,2.6f,skin);
+                        B(x,18,z,31,1.8f,3,FrontTint(0xc74d29));
+                        B(x-5,14,z,.16f,7,.16f,dark);B(x-5,10,z,7,3,3,skin);
+                        B(x+11,19,z,3,.67f,3,light);
+                    }
+                }
+            }
             if(theme==10){
                 NorthStation(art);
                 // Pairs of rail heads, sleepers and catenary portals.
@@ -114,7 +153,7 @@ namespace TankiIntegration
                 if(theme==12){
                     art.Lathe(new Vector3(x,-4,z),21,11,h,7,FrontTint(0x703a2b),skin);
                     art.Lathe(new Vector3(x,h-4,z),12,11,2,7,FrontTint(0xe5a16d),skin);
-                }else if(theme==11){
+                }else if(theme==11||theme>=13){
                     art.Lathe(new Vector3(x,-3,z),24,7,h*.68f,6,skin,FrontTint(0xb6cfd8));
                     art.Lathe(new Vector3(x,h*.68f-3,z),7,.5f,h*.32f,6,FrontTint(0xe4f3fa),FrontTint(0xbacedf));
                 }else if(j%3==0){

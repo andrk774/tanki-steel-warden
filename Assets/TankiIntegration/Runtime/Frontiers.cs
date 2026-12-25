@@ -4,12 +4,12 @@ namespace TankiIntegration
 {
     public static class Frontiers
     {
-        public static readonly string[] Names={"PolarBattle","RuinsBattle","ForestBattle","VolcanoBattle","PortBattle","NeonBattle","HeliosBattle","LockBattle","PripyatBattle","ChernobylBattle","StationBattle","BreakwaterBattle","MesaBattle"};
-        static readonly string[] Titles={"ПОЛЯРНАЯ БАЗА","МЁРТВЫЙ ГОРОД","ЛЕСНОЙ РУБЕЖ","ВУЛКАН","ПОРТ","НЕОНОВЫЙ МЕГАПОЛИС","ГЕЛИОС","ШЛЮЗ","ПРИПЯТЬ","ЧЕРНОБЫЛЬ","СЕВЕРНАЯ СТАНЦИЯ","ЛЕДОВЫЙ ПОРТ","МЕДНЫЙ КАНЬОН"};
+        public static readonly string[] Names={"PolarBattle","RuinsBattle","ForestBattle","VolcanoBattle","PortBattle","NeonBattle","HeliosBattle","LockBattle","PripyatBattle","ChernobylBattle","StationBattle","BreakwaterBattle","MesaBattle","AuroraBattle","GlacierBattle"};
+        static readonly string[] Titles={"ПОЛЯРНАЯ БАЗА","МЁРТВЫЙ ГОРОД","ЛЕСНОЙ РУБЕЖ","ВУЛКАН","ПОРТ","НЕОНОВЫЙ МЕГАПОЛИС","ГЕЛИОС","ШЛЮЗ","ПРИПЯТЬ","ЧЕРНОБЫЛЬ","СЕВЕРНАЯ СТАНЦИЯ","ЛЕДОВЫЙ ПОРТ","МЕДНЫЙ КАНЬОН","РАДАР «АВРОРА»","ЛЕДОВАЯ ПЕРЕПРАВА"};
         public static int Index(string scene)=>System.Array.IndexOf(Names,scene);
         public static string Title(string scene)=>Titles[Index(scene)];
         public static Vector3[] Points(int i){
-            var p=new Vector3(32,0,new[]{0,3,-3,0,1,-3,2,-2,1,-1,2,-2,1}[i]);
+            var p=new Vector3(32,0,new[]{0,3,-3,0,1,-3,2,-2,1,-1,2,-2,1,-1,2}[i]);
             return new[]{-p,Vector3.zero,p};
         }
     }
@@ -51,13 +51,22 @@ namespace TankiIntegration
                 cameraRig.backgroundColor=RenderSettings.fogColor=solar?
                     new Color(.93f,.65f,.42f):new Color(.39f,.55f,.66f);
             }
-            if(frontier>=10){
+            if(frontier>=10 && frontier<=12){
                 bool frost=frontier==11,mesa=frontier==12;
                 sun.transform.rotation=Quaternion.Euler(mesa?28:frost?39:21,frost?134:-62,0);
                 sun.color=frost?new Color(.87f,.94f,1):new Color(1,.78f,.55f);
                 sun.intensity=frost?1.14f:1.52f;
                 cameraRig.backgroundColor=RenderSettings.fogColor=frost?new Color(.59f,.74f,.83f):
                     mesa?new Color(.86f,.66f,.51f):new Color(.53f,.57f,.57f);
+            }
+            if(frontier>=13){
+                ApplyClimate("winter",sun);
+                bool blueHour=frontier==13;
+                sun.transform.rotation=Quaternion.Euler(blueHour?17:39,blueHour?-55:122,0);
+                sun.color=blueHour?new Color(1,.69f,.46f):new Color(.82f,.92f,1);
+                sun.intensity=blueHour?1.32f:1.18f;
+                cameraRig.backgroundColor=RenderSettings.fogColor=blueHour?
+                    new Color(.24f,.39f,.57f):new Color(.66f,.82f,.92f);
             }
             RenderSettings.fogStartDistance=frontier>=8?22:52;
             RenderSettings.fogEndDistance=frontier==2?138:frontier>=8?157:205;
@@ -67,9 +76,9 @@ namespace TankiIntegration
             var art=new FieldArt.Parts();
             var rng=new System.Random(180+i);
             Color C(int rgb,float glow=0)=>new Color((rgb>>16)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f,glow);
-            var ground=C(new[]{0xb5d5ec,0x48403b,0x374d22,0x231c21,0x46515b,0x0e1120,0x99633e,0x344956,0x474b3a,0x3a4143,0x303e4b,0x90b3c5,0xbb693b}[i]);
-            var skin=C(new[]{0x406078,0x716457,0x47452c,0x30232b,0x17485a,0x171832,0x503529,0x24495c,0xa49d85,0x777b77,0x415465,0x25445c,0x9e492c}[i]);
-            var light=C(new[]{0xff7321,0xffb34d,0xb8ce52,0xff4106,0xffad21,0x12d9ff,0x5ee3ff,0xffb232,0xeeba38,0xff6926,0xffb13c,0x44e8f4,0xffc161}[i],.65f);
+            var ground=C(new[]{0xb5d5ec,0x48403b,0x374d22,0x231c21,0x46515b,0x0e1120,0x99633e,0x344956,0x474b3a,0x3a4143,0x303e4b,0x90b3c5,0xbb693b,0xb1c9db,0xd8e9f2}[i]);
+            var skin=C(new[]{0x406078,0x716457,0x47452c,0x30232b,0x17485a,0x171832,0x503529,0x24495c,0xa49d85,0x777b77,0x415465,0x25445c,0x9e492c,0x254568,0x427087}[i]);
+            var light=C(new[]{0xff7321,0xffb34d,0xb8ce52,0xff4106,0xffad21,0x12d9ff,0x5ee3ff,0xffb232,0xeeba38,0xff6926,0xffb13c,0x44e8f4,0xffc161,0xff942c,0x42e7ff}[i],.65f);
             var ink=C(0x0b121b);
             void B(float x,float y,float z,float w,float h,float d,Color c,float yaw=0,float roll=0)
                 =>art.Box(new Vector3(x,y,z),new Vector3(w,h,d),c,yaw,roll);
@@ -202,7 +211,7 @@ namespace TankiIntegration
                     if(i==3)B(x,h*.22f,z,w+.09f,.11f,d+.09f,light);
                 }
             }
-            if(i==2||i==3||i==7||i==9||i==11){
+            if(i==2||i==3||i==7||i==9||i==11||i==14){
                 B(0,-.65f,0,12,.4f,116,i!=3?C(0x196981):C(0xff3003,1));
                 if(i!=9)for(int j=0;j<170;j++)B(rng.Next(-5,6),-.43f,rng.Next(-55,56),rng.Next(1,3),.02f,.12f,
                     i!=3?C(0x66adc2):C(0xff9804,1),rng.Next(-24,25));
@@ -351,8 +360,8 @@ namespace TankiIntegration
             var mat=ZoneMaterial(terrain,i==9);
             if(i==10)mat.SetFloat("_Station",1);
             if(i==12)mat.SetFloat("_Sand",1);
-            if(i==0||i==11)mat.SetFloat("_IceLane",1);
-            mat.SetFloat("_Wet",i==10?.8f:i==11?.42f:i==5?1:i==9?.77f:i==8?.55f:i==7?.38f:i==0?.55f:0);
+            if(i==0||i==11||i>=13)mat.SetFloat("_IceLane",1);
+            mat.SetFloat("_Wet",i>=13?.36f:i==10?.8f:i==11?.42f:i==5?1:i==9?.77f:i==8?.55f:i==7?.38f:i==0?.55f:0);
             atmosphereAssets.Add(mat);mesh.sharedMaterial=mat;
         }
         // North skyline only. Keep the entire silhouette beyond the arena perimeter.

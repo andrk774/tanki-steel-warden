@@ -50,7 +50,7 @@ namespace TankiIntegration {
     void Tick27(){
         if(Time.time>=nextDetail27){
             nextDetail27=Time.time+.32f;
-            float range=PilotControls.Busy?16:PilotControls.Target<=45?26:56;
+            float range=PilotControls.Busy?13:PilotControls.Target<=45?22:56;
             foreach(var item in scenery27)if(item&&item.gameObject.activeInHierarchy)
                 {
                     float d=ViewDistanceSquared(item.transform.position);

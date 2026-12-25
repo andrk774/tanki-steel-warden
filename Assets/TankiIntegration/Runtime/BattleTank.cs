@@ -139,6 +139,7 @@ namespace TankiIntegration
             if(!bodyModel && !fitted)BorealTrim.Fit(hull, hullName, false);
             if(!gunModel && !fittedGun)BorealTrim.Fit(topPart, gunName, true);
             armor=visual.GetComponentsInChildren<Renderer>();
+            chargeParts=armor.Where(r=>r.name=="Warden turret"||r.name=="Cannon barrel").ToArray();
             fittings=armor.Where(r=>r is MeshRenderer && r.bounds.size.sqrMagnitude<(PilotControls.Target==30?.72f:.32f)).ToArray();properties=new MaterialPropertyBlock();
             foreach(var r in armor)
             {
@@ -288,7 +289,14 @@ namespace TankiIntegration
         bool simplified,remote28;
         void CameraDetail()
         {
-            if(player||!battle||Time.time<nextDetail)return;
+            if(!battle||Time.time<nextDetail)return;
+            if(player){
+                nextDetail=Time.time+.36f;
+                if(forgeSlots==null)forgeSlots=GetComponentsInChildren<Forge27>();
+                bool economy=PilotControls.Target<=45 && PilotControls.Busy;
+                foreach(var part in forgeSlots)if(part)part.Detail(economy);
+                return;
+            }
             nextDetail=Time.time+(PilotControls.Busy?.36f:.27f);
             bool compact=PilotControls.Target<=45||BrowserGraphics.Level==0;
             float range=PilotControls.Busy?6.5f:compact?10:44;
@@ -400,7 +408,24 @@ namespace TankiIntegration
             top.localRotation=seatedRotation*Quaternion.Euler(83*t*PilotControls.Motion,152*t*PilotControls.Motion,32*t*PilotControls.Motion);
         }
         bool wreck;
-        int wearStep=-1;
+        int wearStep=-1, lastCharge=-1;
+        Renderer[] chargeParts;
+        static readonly int ChargeId=Shader.PropertyToID("_Charge36");
+        internal float serverCharge=1;
+        void Signals()
+        {
+            if(!player || chargeParts==null)return;
+            float progress=networked?serverCharge:1-(nextShot-Time.time)/Mathf.Max(.01f,Reload);
+            int stage=dead?0:Mathf.Clamp(Mathf.FloorToInt(3*progress),0,3);
+            if(lastCharge==stage)return;
+            lastCharge=stage;
+            foreach(var part in chargeParts){
+                if(!part)continue;
+                part.GetPropertyBlock(properties);
+                properties.SetFloat(ChargeId,stage);
+                part.SetPropertyBlock(properties);
+            }
+        }
         static readonly int WearId=Shader.PropertyToID("_BattleWear");
         float lastGlow;
         LineRenderer guard;
@@ -442,7 +467,7 @@ namespace TankiIntegration
         void LateUpdate()
         {
             if(!turret)return;
-            CameraDetail();ThrowTurret();UpdateFinish();
+            CameraDetail();ThrowTurret();UpdateFinish();Signals();
             if(!networked && !dead && battle.Running)
             {
                 Vector3 aim=aimPoint-turret.position;

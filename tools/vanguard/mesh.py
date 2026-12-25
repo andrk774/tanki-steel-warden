@@ -186,7 +186,7 @@ def tank(detail):
     return parts+[heavy]
 
 dst=Path(__file__).resolve().parents[2]/"Assets/TankiIntegration/Runtime/Resources"
-palette={'olive':'7a845f','iron':'34434d','steel':'74828f','dark':'1b222a','rubber':'10121b','gold':'ffaf25','cyan':'68ecff','blue':'267391','red':'ff5228'}
+palette={'olive':'cadce5','iron':'263b51','steel':'7895aa','dark':'1b222a','rubber':'10121b','gold':'ff9925','cyan':'44ebff','blue':'267391','red':'ff5228'}
 lods=[tank(l) for l in range(3)]
 for name,ix in [('VanguardBody',0),('VanguardTurret',1),('VanguardBarrel',2),('VanguardHeavy',0)]:
  with (dst/(name+'.bytes')).open('wb') as file:

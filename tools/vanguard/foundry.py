@@ -219,6 +219,10 @@ def tank(detail):
         if not lod:
             for j in range(6):
                 drum('steel',(-.52+(j%2)*.57,-.64+(j//2)*.21,tall+.106),2,.024,.023,6)
+        # The three faces carry separate vertex tags. They share the turret draw call.
+        box('dark',0,tail-.077,.56,.88,.172,.255)
+        for slot in range(3):
+            box('signal'+str(slot),(slot-1)*.271,tail-.173,.56,.215,.04,.145)
         if family==0 and not export: continue
         group=defaultdict(list)
         kits['Bore'+str(index)]=(group,(0,.765,2.164))
@@ -286,7 +290,8 @@ def tank(detail):
     return kits
 
 dst=Path(__file__).resolve().parents[2]/"Assets/TankiIntegration/Runtime/Resources"
-palette={'olive':'7a845f','iron':'34434d','steel':'74828f','dark':'1b222a','rubber':'10121b','gold':'ffaf25','cyan':'68ecff','blue':'267391','red':'ff5228'}
+palette={'olive':'cadce5','iron':'263b51','steel':'7895aa','dark':'1b222a','rubber':'10121b','gold':'ff9925','cyan':'44ebff','blue':'267391','red':'ff5228'}
+palette.update({'signal'+str(i):'36dffd' for i in range(3)})
 sets=[tank(i) for i in range(3)]
 packs={key:[variant[key] for variant in sets] for key in sets[0]}
 for label,levels in packs.items():
@@ -301,7 +306,7 @@ for label,levels in packs.items():
      p=a[:,[0,2,1]][:,:,[0,2,1]]
      n=np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0])
      n/=np.linalg.norm(n,axis=1,keepdims=True)
-     rgba=list(bytes.fromhex(palette[c]))+[{'olive':255,'gold':170,'cyan':85,'red':85}.get(c,0)]
+     rgba=list(bytes.fromhex(palette[c]))+[{'olive':255,'gold':170,'cyan':85,'red':85,'signal0':16,'signal1':30,'signal2':44}.get(c,0)]
      batch.append(np.c_[p.reshape(-1,3),n.repeat(3,0),np.tile(rgba,(len(n)*3,1))])
    v,i=np.unique(np.concatenate(batch).round(6),axis=0,return_inverse=True)
    print(label,len(v),i.size//3)

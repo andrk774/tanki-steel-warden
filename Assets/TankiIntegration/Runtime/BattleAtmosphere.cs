@@ -370,7 +370,7 @@ namespace TankiIntegration
             float a=Mathf.Abs(x);
             if(frontier==10)return Mathf.Lerp(.72f,1,Mathf.Clamp01((a-2)/3));
             if(frontier==12)return Mathf.Lerp(1,.66f,Mathf.Clamp01((a-34)/9));
-            if(frontier==0||frontier==11)return Mathf.Lerp(.55f,.87f,Mathf.Clamp01((a-10)/4));
+            if(frontier==0||frontier==11||frontier>=13)return Mathf.Lerp(.55f,.87f,Mathf.Clamp01((a-10)/4));
             if(frontier==8||frontier==9)return Mathf.Lerp(1,.73f,Mathf.Clamp01((a-28)/4));
             return 1;
         }
@@ -687,7 +687,7 @@ namespace TankiIntegration
             if(note!="")Text(note,38,275,390,34,smallStyle);
         }
         internal float ViewDistanceSquared(Vector3 p)=>cameraRig?(cameraRig.transform.position-p).sqrMagnitude:0;
-        internal Color PrintColor=>frontier==0?new Color(.23f,.37f,.51f,.59f):
+        internal Color PrintColor=>frontier==0||frontier>=13?new Color(.23f,.37f,.51f,.59f):
             frontier==8||frontier==9?new Color(.075f,.048f,.027f,.8f):new Color(.26f,.145f,.057f,.57f);
         float radiation;
         Color ambientBase;
@@ -774,7 +774,7 @@ namespace TankiIntegration
                 var wind=showers.velocityOverLifetime;
                 wind.enabled=true;wind.space=ParticleSystemSimulationSpace.World;
                 wind.x=Drift.x*2+cloud*2;wind.z=Drift.z*2;
-                var e=showers.emission;e.rateOverTime=(cup!=null&&frontier==6?0:PilotControls.Busy?65:320)*Mathf.InverseLerp(.43f,1,cloud);
+                var e=showers.emission;e.rateOverTime=(frontier>=13||cup!=null&&frontier==6?0:PilotControls.Busy?65:320)*Mathf.InverseLerp(.43f,1,cloud);
                 if(cup!=null&&cup.atlas>0)showers.transform.position=playerTank.transform.position+Vector3.up*16;
                 if(cup!=null&&frontier<0){var sand=showers.main;sand.startColor=new Color(.9f,.56f,.21f,.5f);sand.startSpeed=3;wind.x=12;}}
             if(snowfall){var e=snowfall.emission;e.rateOverTime=(55+cloud*82)*(PilotControls.Busy?.3f:1);}

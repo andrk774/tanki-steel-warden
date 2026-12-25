@@ -1,5 +1,6 @@
 Shader "Steel Warden/Vanguard" {
  Properties {
+  _Charge36("Charge indicators",Float)=3
   _Skin("Livery",2D)="white"{}
   _isSkin("Livery active",Float)=0
   _Series("Finish number",Float)=0
@@ -20,7 +21,7 @@ Shader "Steel Warden/Vanguard" {
    #include "Lighting.cginc"
    sampler2D _Skin,_SWLacquer,_SWAlloy;
    half4 _FinishColor,_StripeColor,_LensColor,_PaintColor;
-   half _WardenThermal;
+   half _WardenThermal, _Charge36;
    half _Series,_isSkin,_BattleWear,_Wreck,_SpawnShield;
    float4 _SteelFlash;
    struct V {
@@ -46,6 +47,14 @@ Shader "Steel Warden/Vanguard" {
     float3 a=abs(v.normal);
     o.surfaceUV=(a.y>.64?v.vertex.xz:a.z>a.x?v.vertex.xy:v.vertex.zy)*.56;
     o.paint=v.color;
+    // Transmit lamp charge from the vertex stage, no animated point lights.
+    half tag=v.color.a*255;
+    if(tag>10 && tag<50){
+     half ready=step(tag,14*_Charge36+3);
+     o.paint.rgb=lerp(half3(.075,.12,.16),half3(.06,.93,1),ready);
+     o.paint.a=.333;
+    }
+    if(tag>210)o.paint.rgb*=.79+.21*saturate(n.y+.22);
     UNITY_TRANSFER_FOG(o,o.pos);
     return o;
    }
@@ -73,6 +82,7 @@ Shader "Steel Warden/Vanguard" {
     half dirt=saturate(_BattleWear*.8+_Wreck);
     half3 rgb=base*i.lit.rgb+half3(.65,.83,1)*i.lit.a*(.28+.35*armor+.24*chip)*(.58+alloy.g);
     rgb=lerp(rgb,lerp(base,_LensColor.rgb,step(.45,base.b))*1.69,lamp);
+    rgb+=half3(.65,.21,.035)*stripe*saturate(1-_Charge36*.5);
     rgb=lerp(rgb,half3(.024,.019,.016)+rgb*.14,dirt);
     rgb=lerp(rgb,half3(.98,.3,.08)*(1-.82*_Wreck),_WardenThermal);
     rgb+=half3(.02,.29,.43)*_SpawnShield;

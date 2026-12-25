@@ -4,6 +4,8 @@ const radius=8, goal=100;
 const {destination}=require('./developer.cjs');
 // World metres, ordered west to east. The same anchors are used in offline BattleTeams.
 const layouts={
+ AuroraBattle:[[-32,1],[0,0],[32,-1]],
+ GlacierBattle:[[-32,-2],[0,0],[32,2]],
  SandboxBattle:[[-24,10],[0,0],[30,-8]],
  FoundryBattle:[[-30,12],[0,0],[30,12]],
  PolarBattle:[[-32,0],[0,0],[32,0]],

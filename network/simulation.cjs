@@ -19,7 +19,7 @@ function groundGrip(map,x){
  if(map==='StationBattle')return .72+.28*clamp((a-2)/3,0,1);
  if(map==='MesaBattle')return 1-.34*clamp((a-34)/9,0,1);
  if(map==='BreakwaterBattle')return .55+.32*clamp((a-10)/4,0,1);
- if(map==='PolarBattle')return .55+.32*clamp((a-10)/4,0,1);
+ if(map==='PolarBattle'||map==='AuroraBattle'||map==='GlacierBattle')return .55+.32*clamp((a-10)/4,0,1);
  if(map==='PripyatBattle'||map==='ChernobylBattle')return 1-.27*clamp((a-28)/4,0,1);
  return 1;
 }

@@ -1,8 +1,8 @@
 (() => {
   'use strict';
   const text=(ru,en)=>document.documentElement.lang==='en'?en:ru;
-  const maps={StationBattle:()=>text('Северная станция','North Station'),BreakwaterBattle:()=>text('Ледовый порт','Ice Harbor'),MesaBattle:()=>text('Медный каньон','Copper Canyon'),SandboxBattle:'Sandbox',FoundryBattle:()=>text('Литейная','Foundry'),QuarryBattle:()=>text('Карьер','Quarry'),HeliosBattle:()=>text('Гелиос','Helios'),LockBattle:()=>text('Шлюз','Lock'),PripyatBattle:()=>text('Припять','Pripyat'),ChernobylBattle:()=>text('Чернобыль','Chernobyl'),NeonBattle:()=>text('Неоновый мегаполис','Neon Metropolis'),PortBattle:()=>text('Порт','Port'),VolcanoBattle:()=>text('Вулкан','Volcano'),ForestBattle:()=>text('Лесной рубеж','Forest Line'),RuinsBattle:()=>text('Мёртвый город','Dead City'),PolarBattle:()=>text('Полярная база','Polar Base')};
-  const sectors={StationBattle:15,BreakwaterBattle:16,MesaBattle:17,ChernobylBattle:14,PripyatBattle:13,LockBattle:12,HeliosBattle:11,NeonBattle:10,PortBattle:9,VolcanoBattle:8,ForestBattle:7,RuinsBattle:6,PolarBattle:5,SandboxBattle:3,FoundryBattle:1,QuarryBattle:2};
+  const maps={AuroraBattle:()=>text('Радар «Аврора»','Aurora Array'),GlacierBattle:()=>text('Ледовая переправа','Glacier Crossing'),StationBattle:()=>text('Северная станция','North Station'),BreakwaterBattle:()=>text('Ледовый порт','Ice Harbor'),MesaBattle:()=>text('Медный каньон','Copper Canyon'),SandboxBattle:'Sandbox',FoundryBattle:()=>text('Литейная','Foundry'),QuarryBattle:()=>text('Карьер','Quarry'),HeliosBattle:()=>text('Гелиос','Helios'),LockBattle:()=>text('Шлюз','Lock'),PripyatBattle:()=>text('Припять','Pripyat'),ChernobylBattle:()=>text('Чернобыль','Chernobyl'),NeonBattle:()=>text('Неоновый мегаполис','Neon Metropolis'),PortBattle:()=>text('Порт','Port'),VolcanoBattle:()=>text('Вулкан','Volcano'),ForestBattle:()=>text('Лесной рубеж','Forest Line'),RuinsBattle:()=>text('Мёртвый город','Dead City'),PolarBattle:()=>text('Полярная база','Polar Base')};
+  const sectors={AuroraBattle:18,GlacierBattle:19,StationBattle:15,BreakwaterBattle:16,MesaBattle:17,ChernobylBattle:14,PripyatBattle:13,LockBattle:12,HeliosBattle:11,NeonBattle:10,PortBattle:9,VolcanoBattle:8,ForestBattle:7,RuinsBattle:6,PolarBattle:5,SandboxBattle:3,FoundryBattle:1,QuarryBattle:2};
   function roomArt(id){
     const image=el('img',null,'sw-room-art');
     image.alt='';image.width=102;image.height=62;
@@ -57,6 +57,8 @@
       BreakwaterBattle:[text('Три переправы','Three crossings'),text('На мостах скользко. Снижай скорость до въезда и прикрывай центральный пролёт.','Slow down before the icy bridges. Cover the middle span.')],
       MesaBattle:[text('Каменные гряды','Rocky ridges'),text('В песке на флангах гусеницы буксуют. Используй скалы, чтобы разорвать линию огня.','Expect track slip on the sandy flanks. Break line of sight behind the ridges.')],
       SandboxBattle:[text('Разные высоты','Split levels'),text('Западный фланг выше восточного. Перед выстрелом с A проверь склон к C.','The west flank rises above the east. Check the slope from A toward C before firing.')],
+      AuroraBattle:[text('Под антеннами','Under the dishes'),text('Используй низкие укрытия вдоль ледовой полосы.','Move between low covers along the ice.')],
+      GlacierBattle:[text('Переход','Split route'),text('Меняй берег по одному из трёх мостов.','Use the three bridges to change banks.')],
       FoundryBattle:[text('Северная дуга','Northern arc'),text('Обе крайние точки на севере. Держи B на возвышении, пока союзник обходит фланг.','Both outer points are north. Hold the elevated B while an ally flanks.')],
       PolarBattle:[text('Ледовая полоса','Ice strip'),text('Прячься за ангарами и прикрывай ледовую полосу.','Use the hangars to cover the ice strip.')],
       RuinsBattle:[text('Разбитые кварталы','Broken blocks'),text('Уходи из-под огня с проспекта во дворы.','Leave the avenue for cover in the courtyards.')],
@@ -184,6 +186,8 @@
   }
   const fronts=el('div',null,'flag-grid');
   for(const [id,ru,en] of [
+    ['AuroraBattle','Радар и ангары','Radar & hangars'],
+    ['GlacierBattle','Промёрзший канал','Frozen canal'],
     ['StationBattle','Депо и пути','Depot & rails'],
     ['BreakwaterBattle','Три моста','Three bridges'],
     ['MesaBattle','Песчаные склоны','Sandy slopes']
@@ -192,7 +196,7 @@
     btn.append(roomArt(id),el('strong',mapName(id)),el('small',text(ru,en)+'  →'));
     btn.onclick=()=>call({action:'cup',map:id});fronts.append(btn);
   }
-  cupBox.append(el('h3',text('Стальной фронт  ·  10 на 10','Steel Front  ·  10 vs 10')),
+  cupBox.append(el('h3',text('Полярный фронт  ·  10 на 10','Polar Front  ·  10 vs 10')),
     el('p',text('Доставьте три флага на свою базу. На льду и мокрых рельсах тормозите заранее.',
       'Return three flags to base. Brake early on ice and wet rails.')),fronts);
   fronts.style.marginBottom='22px';
