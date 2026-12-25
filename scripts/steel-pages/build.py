@@ -7,7 +7,7 @@ s=Path(sys.argv[1]);b=root/'Builds';w=b/'WebGL';n=root/'network'
 if not s.is_absolute() or any(p.name!='.git' for p in s.iterdir()):raise RuntimeError('Expected empty isolated checkout')
 active=re.search('release-[a-f0-9]{16}',(w/'index.html').read_text())[0]
 for p in w.rglob('*'):
- if p.is_dir() or p.relative_to(w).parts[0]=='landing' or p.suffix in ['.br','.gz','.gif'] or p.name in ['friends.js','chat.js','support.js','squad.js','referrals.js','tankcoins.js']:continue
+ if p.is_dir() or p.relative_to(w).parts[0]=='landing' or p.suffix in ['.meta','.br','.gz','.gif'] or p.name in ['friends.js','chat.js','support.js','squad.js','referrals.js','tankcoins.js']:continue
  q=s/p.relative_to(w);q.parent.mkdir(exist_ok=True,parents=True)
  if q.relative_to(s).parts[0].startswith('release-') and q.relative_to(s).parts[0]!=active:continue
  shutil.copyfile(p,q)
@@ -56,8 +56,7 @@ p.write_text(t.replace('An account is required.','No account required.').replace
 lobby=(w/'lobby.js').read_text()
 lobby=lobby[:lobby.index('    if(data.privateMatch)content')]+lobby[lobby.index('    if(!data.reservation||data.rooms'):]
 lobby=lobby[:lobby.index("    content.append(el('h3',text('Пригласить друга")]+lobby[lobby.index("    selected.dataset.key='seat'"):]
-lobby=lobby.replace("Сетевой бой','Online battle","Сетевая игра · '+guestPilot.name,'Network · '+guestPilot.name+'")
-lobby=lobby.replace("guestPilot.name+''","guestPilot.name")
+lobby=lobby.replace("text('Сетевой бой','Online battle')","text('Сетевая игра','Network')+' · '+guestPilot.name")
 (s/'lan-lobby.js').write_text(lobby)
 lan=(s/'landing.js').read_text()
 lan=lan.replace('В этой версии доступны одиночные операции и бои с ботами.', 'Подключите друзей по адресу сервера и выберите одну карту в комнатах.')
