@@ -32,7 +32,7 @@ function enamel(lacquer,alloy){
     diffuseColor.rgb=mix(diffuseColor.rgb*clamp(.37+1.57*steel,.37,1.6),paint,step(.84,swUV.z));
   `).replace('#include <emissivemap_fragment>',`
     #include <emissivemap_fragment>
-    totalEmissiveRadiance+=diffuseColor.rgb*2.6*step(.24,swUV.z)*(1.-step(.47,swUV.z));
+    totalEmissiveRadiance+=diffuseColor.rgb*2.6*step(.04,swUV.z)*(1.-step(.47,swUV.z));
   `)
  }
  return mat

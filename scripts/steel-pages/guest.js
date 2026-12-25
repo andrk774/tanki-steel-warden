@@ -35,6 +35,14 @@ const respond=(data,status=200)=>new Response(JSON.stringify(data),{status,heade
 window.fetch=async (input,opts={})=>{
  const path=new URL(input.url||input,location.href).pathname;
  if(path==='/auth/me'||path==='/player/sync')return respond(guestPilot);
+ if(path==='/player/action'){
+  const {category,item,revision}=JSON.parse(opts.body||'{}');
+  if(revision!==guestPilot.revision||!Object.hasOwn(guestParts,category)||!guestParts[category].includes(item))
+   return respond({error:'В гостевой игре доступны корпуса и пушки'},400);
+  guestPilot.loadout[category]=item;
+  guestPilot.revision++;
+  return respond(guestPilot);
+ }
  if(path==='/operations/today')return respond(require('./solo.cjs').contractAt());
  if(path==='/player/lobby'){
   const sim=await arena();

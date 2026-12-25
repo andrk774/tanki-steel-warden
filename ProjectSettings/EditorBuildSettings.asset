@@ -68,4 +68,10 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/MesaBattle.unity
     guid: 67cc0e1638cc677728d34dac2c682e09
+  - enabled: 1
+    path: Assets/Scenes/AuroraBattle.unity
+    guid: c0952dd8d278c3ec4bef8f69986ebbaa
+  - enabled: 1
+    path: Assets/Scenes/GlacierBattle.unity
+    guid: 93e7b1138798569738f9840dbcbe9d6a
   m_configObjects: {}

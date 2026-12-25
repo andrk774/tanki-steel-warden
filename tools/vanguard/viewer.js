@@ -127,15 +127,18 @@ async function load(i,k,scale,dy){
  const grit=await tile(i<=18||i>58?'Alloy':i<=38?'Cladding':'Slab')
  mat.onBeforeCompile=shader=>{
   shader.uniforms.grit={value:grit}
-  shader.vertexShader='varying vec2 wearUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+  shader.vertexShader='varying vec2 wearUV; varying float snow36;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    vec3 a=abs(normal);vec3 p=position*2.65;
+   snow36=clamp(1.62*normal.y-.31+position.y*.28,0.,1.);
    wearUV=a.y>.64?p.xz:a.z>a.x?p.xy:p.zy;
   `)
-  shader.fragmentShader='varying vec2 wearUV;uniform sampler2D grit;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+  shader.fragmentShader='varying vec2 wearUV; varying float snow36;uniform sampler2D grit;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
    vec3 detail=texture2D(grit,wearUV).rgb;
    diffuseColor.rgb*=clamp(1.+(detail-${i>38&&i<=58?'.55':'.38'})*1.38,.48,1.54);
+   float frost=snow36*clamp(.45+detail.g,0.,1.);
+   diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.82,.93,1.06),vec3(.60,.76,.89)*(.58+.58*detail.g),frost);
   `)
  }
  mat.customProgramCacheKey=()=>i>38&&i<=58?'slab':'steel'

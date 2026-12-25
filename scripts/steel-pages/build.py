@@ -24,7 +24,11 @@ window.dispatchEvent(new CustomEvent('tanki-profile',{detail:guestPilot}));
 window.startTanki();
 })();""")
 edit('lobby.js',lambda t:t.replace('Обычный бой — 2–8 игроков. Захват флага — 10 на 10. Бронь места на 2 минуты.','Выберите арену или операцию, затем нажмите «Войти в бой».').replace('Standard rooms seat 2–8 players. Capture the flag is 10 vs 10. Seats are held for two minutes.','Select a mission or a CTF arena and enter the battle.').replace('header,server,intro,controls,cupBox,guide,preview,status,content','header,intro,cupBox,guide,status,content').replace('Сетевой бой','Бой с ботами').replace('Network battle','Bot battle'))
-p=json.load(open('profile.json'));p.update(name='Гость',id='guest-v21',trainingCompleted=True,online=True)
+p=json.load(open('profile.json'))
+hulls=['Wasp','Hornet','Hunter','Viking','Dictator','Titan','Mammoth']+['H%02d'%i for i in range(1,7)]
+guns=['Smoky','Twins','Railgun','Firebird','M65 Vulcan']+['T%02d'%i for i in range(1,7)]
+p.update(name='Гость',id='guest-v36',trainingCompleted=True,online=True,inventory=hulls+guns,
+         loadout=dict(hull='Titan',gun='T01',paint=''))
 mods={}
 def add(f):
  if f in mods:return
@@ -32,7 +36,7 @@ def add(f):
  mods[f]=t
  for dep in re.findall(r"""require\(['"]\./([^'"]+)""",t):add(dep)
 add('arena.cjs')
-(s/'guest.js').write_text('const guestPilot='+json.dumps(p)+';\n(()=>{const factories={'+',\n'.join(json.dumps('./'+k)+':function(module,require){\n'+t+'\n}' for k,t in mods.items())+'};\n'+Path('guest.js').read_text()+'\n})();')
+(s/'guest.js').write_text('const guestPilot='+json.dumps(p)+',guestParts='+json.dumps(dict(hull=hulls,gun=guns))+';\n(()=>{const factories={'+',\n'.join(json.dumps('./'+k)+':function(module,require){\n'+t+'\n}' for k,t in mods.items())+'};\n'+Path('guest.js').read_text()+'\n})();')
 (s/'maps.json').write_text('{'+','.join(json.dumps(f.stem[6:])+':'+f.read_text() for f in sorted(b.glob('arena-*Battle.json')) if f.name!='arena-SandboxBattle.json')+',"rules":'+(b/'arena-rules.json').read_text()+'}')
 shutil.copyfile(b/'arena-SandboxBattle.json',s/'sandbox.json')
 edit('briefing.js',lambda t:t.replace("if(map!==name){","if(map!==name){if(name==='SandboxBattle')window.dispatchEvent(new Event('warden-sandbox'));"))
@@ -47,6 +51,20 @@ for key,values in [('balance',['Играйте без регистрации. В
   t=re.sub(key+r""":\s*'[^']*'""",key+'TEMP: '+repr(v),t,count=1)
  t=t.replace(key+'TEMP',key)
 p.write_text(t.replace('An account is required.','No account required.').replace('Build your tank. Learn the ropes. Enter the arena with a friend.','Open Rooms in the hangar to play capture the flag with 20 bots.').replace('Вместе на одной арене','Захват флага · 10 на 10').replace('Собрать свой танк','Войти в ангар'))
+# The network launcher serves these two entry points only on the dedicated origin.
+# Remove social/account tabs. Keep actual room lists and reservations.
+lobby=(w/'lobby.js').read_text()
+lobby=lobby[:lobby.index('    if(data.privateMatch)content')]+lobby[lobby.index('    if(!data.reservation||data.rooms'):]
+lobby=lobby[:lobby.index("    content.append(el('h3',text('Пригласить друга")]+lobby[lobby.index("    selected.dataset.key='seat'"):]
+lobby=lobby.replace("Сетевой бой','Online battle","Сетевая игра · '+guestPilot.name,'Network · '+guestPilot.name+'")
+lobby=lobby.replace("guestPilot.name+''","guestPilot.name")
+(s/'lan-lobby.js').write_text(lobby)
+lan=(s/'landing.js').read_text()
+lan=lan.replace('В этой версии доступны одиночные операции и бои с ботами.', 'Подключите друзей по адресу сервера и выберите одну карту в комнатах.')
+lan=lan.replace('Guest sessions support solo missions and bot battles.', 'Join the same server and select the same arena to play with friends.')
+lan=lan.replace('Гостевой режим без регистрации.', 'Сетевая игра без регистрации.').replace('No account required.', 'Network play. No account required.')
+lan=lan.replace('Захват флага · 10 на 10','Сетевая игра · захват флага')
+(s/'lan-landing.js').write_text(lan)
 p=s/'lobby.js';t=p.read_text();p.write_text(t[:t.index('    if(data.privateMatch)content')]+t[t.index("    selected.dataset.key='seat'"):])
 with (s/'lobby.css').open('w') as out:out.write((w/'lobby.css').read_text()+'\n.flag-cup details,#steel-hangar .wallet .coins{display:none!important}\n')
 

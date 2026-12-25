@@ -9,7 +9,7 @@ const {chromium}=require('playwright'),assert=require('assert/strict');
  await p.goto(process.argv[2]+'catalog/');
  await p.waitForFunction(()=>document.querySelectorAll('nav button').length===63);
  await p.waitForFunction(()=>!document.querySelector('#status').textContent);
- await p.waitForTimeout(650);
+ await p.waitForTimeout(2100);
  await p.screenshot({path:'catalog-phone.png'});
  const n=await p.evaluate(async()=>{
   const elements=Array.from(document.querySelectorAll('nav button'));
