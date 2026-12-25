@@ -9,6 +9,8 @@ namespace TankiIntegration
         static readonly Dictionary<string, Mesh> shells = new Dictionary<string, Mesh>();
         static Material trim, rim, link;
 
+        internal static Material Coachwork => Ready() ? trim : null;
+
         static bool Ready()
         {
             if (trim && rim && link) return true;
@@ -29,6 +31,8 @@ namespace TankiIntegration
         public static bool FinishGear(Renderer renderer)
         {
             if (!trim) return false;
+            var finish = renderer.sharedMaterial;
+            if (finish == trim || (finish && finish.shader == trim.shader && finish.IsKeywordEnabled("TRIPO_COAT"))) return true;
             switch (renderer.name)
             {
                 case "Track shoe":
@@ -46,37 +50,42 @@ namespace TankiIntegration
             }
         }
 
-        public static void Fit(Transform root, string id, bool turret)
+        public static void Fit(Transform root, string id, bool turret, bool platesOnly=false)
         {
             if (!Ready()) return;
-            if (!shells.TryGetValue(id, out var mesh) || !mesh)
+            string key=platesOnly?id+" plates":id;
+            if (!shells.TryGetValue(key, out var mesh) || !mesh)
             {
                 var builder = new Shell();
-                if (turret) builder.Tower(id, root);
+                if (platesOnly) builder.Plates(root);
+                else if (turret) builder.Tower(id, root);
                 else builder.Body(id, root);
-                mesh = builder.Finish(id);
+                mesh = builder.Finish(key);
                 if (!mesh) return;
-                shells[id] = mesh;
+                shells[key] = mesh;
             }
             var go = new GameObject("Boreal bodywork", typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(root,false);
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
             go.GetComponent<MeshRenderer>().sharedMaterial = trim;
             if (turret && root.parent && root.parent.name!="Thumbnail stage")
+                AddOptic(root,1.065f);
+        }
+
+        internal static void AddOptic(Transform root,float height)
+        {
+            if (!shells.TryGetValue("Sensor",out var scan) || !scan)
             {
-                if (!shells.TryGetValue("Sensor",out var scan) || !scan)
-                {
-                    var unit=new Shell();
-                    unit.Beacon();
-                    shells["Sensor"]=scan=unit.Finish("Sensor");
-                }
-                var optic=new GameObject("Survey optic",typeof(MeshFilter),typeof(MeshRenderer));
-                optic.transform.SetParent(root,false);
-                optic.transform.localPosition=new Vector3(.43f,1.065f,-.26f);
-                optic.GetComponent<MeshFilter>().sharedMesh=scan;
-                optic.GetComponent<MeshRenderer>().sharedMaterial=trim;
-                optic.AddComponent<SurveyOptic>();
+                var unit=new Shell();
+                unit.Beacon();
+                shells["Sensor"]=scan=unit.Finish("Sensor");
             }
+            var optic=new GameObject("Survey optic",typeof(MeshFilter),typeof(MeshRenderer));
+            optic.transform.SetParent(root,false);
+            optic.transform.localPosition=new Vector3(.43f,height,-.26f);
+            optic.GetComponent<MeshFilter>().sharedMesh=scan;
+            optic.GetComponent<MeshRenderer>().sharedMaterial=trim;
+            optic.AddComponent<SurveyOptic>();
         }
 
         enum FinishType { Paint, Iron, Edge, Amber, Cyan, Tail, Grille, Hatch, Number, Sticker, Crest }
@@ -148,6 +157,25 @@ namespace TankiIntegration
             {
                 shell.Pod(new Vector3(x*side,y,z),new Vector3(w,h,d),type,.18f,tilt*side);
             }
+            // Small registration plates sit on the Blender skirts, below the bevel.
+            public void Plates(Transform root)
+            {
+                var track=root.Find("Right track loop");
+                if (!track) return;
+                foreach(int side in Sides)
+                {
+                    float x=side*(Mathf.Abs(track.localPosition.x)+.477f);
+                    foreach(int pos in new[]{-1,0,1})
+                    {
+                        var center=new Vector3(x,1.09f,pos*1.11f);
+                        float width=pos==0?.51f:.23f;
+                        Pod(center,new Vector3(.052f,.194f,width+.04f),Iron,.02f);
+                        Face(center+Vector3.right*(side*.028f),width,.18f,
+                            pos==0?FinishType.Number:pos==1?FinishType.Crest:FinishType.Sticker,90*side);
+                    }
+                }
+            }
+
             void HullForm(string id,float x,float length)
             {
                 foreach (int side in Sides)

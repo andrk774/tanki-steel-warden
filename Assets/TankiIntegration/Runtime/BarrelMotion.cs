@@ -92,7 +92,7 @@ namespace TankiIntegration
             pivot=new Vector3(0,tip.y,Mathf.Min(.72f,tip.z*.4f));
             left=Slide(turret,"Gun slide");
             if(twin)right=Slide(turret,"Right gun slide");
-            if(!workshop && name=="Smoky" && battle.SeparateSmoky(turret,left))return;
+            if(!workshop && name=="Smoky" && !turret.Find("Warden turret") && battle.SeparateSmoky(turret,left))return;
             Vector3 center=Vector3.zero;
             int count=0;
             for(int i=turret.childCount-1;i>=0;i--)

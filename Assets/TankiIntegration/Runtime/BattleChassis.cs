@@ -28,6 +28,7 @@ namespace TankiIntegration
         public float LeftTravel {get;private set;}
         public float RightTravel {get;private set;}
         public Vector3 GroundNormal {get;private set;}=Vector3.up;
+        internal float RideDeflection=>Mathf.Max(Mathf.Abs(pitchSpring.Position),Mathf.Abs(rollSpring.Position));
         public float Pitch=>visual?Mathf.DeltaAngle(0,visual.localEulerAngles.x):0;
 
         public void Configure(BattleTank owner,Transform body,Transform hull,Bounds dimensions,string hullName,bool workshop=false)
@@ -41,6 +42,8 @@ namespace TankiIntegration
                 return;
             }
             wardenTracks=body.GetComponentsInChildren<WardenTracks>();
+            if(PilotControls.Target<=45||BrowserGraphics.Level==0)
+                foreach(var belt in wardenTracks)belt.Pack29();
             if(wardenTracks.Length>0){ResetMotion();return;}
             var data=Resources.Load<TextAsset>("TrackGeometry/"+hullName);
             if(!data)throw new System.InvalidOperationException("Track geometry missing for "+hullName);
@@ -64,7 +67,14 @@ namespace TankiIntegration
         public void Recoil(Vector3 direction,float impulse)
         {
             var local=transform.InverseTransformDirection(direction);
-            float kick=impulse*360*PilotControls.Motion/tank.Mass;
+            float kick=impulse*435*PilotControls.Motion/tank.Mass;
+            if(impulse>.23f){
+                // Compress the bogies opposite the barrel without changing shot direction.
+                for(int i=0;i<4;i++){
+                    float weight=(i<2?-local.x:local.x)+(i%2==0?-local.z:local.z);
+                    travel[i].Velocity=Mathf.Clamp(travel[i].Velocity+weight*kick*.006f,-1.2f,1.2f);
+                }
+            }
             liftSpring.Velocity=Mathf.Max(-1.6f,liftSpring.Velocity-kick*.016f);
             pitchSpring.Velocity=Mathf.Clamp(pitchSpring.Velocity-local.z*kick,-100,100);
             rollSpring.Velocity=Mathf.Clamp(rollSpring.Velocity+local.x*kick,-100,100);
@@ -115,21 +125,33 @@ namespace TankiIntegration
             if(!tank.battle.Running&&!tank.networked)return;
             float dt=Mathf.Max(.001f,Time.deltaTime);
             Vector3 delta=transform.position-lastPosition;
-            float distance=Vector3.Dot(delta,transform.forward);
             float turn=Mathf.DeltaAngle(lastYaw,transform.eulerAngles.y)*Mathf.Deg2Rad;
+            float distance=RunningGear.ForwardArc(Vector3.Dot(delta,transform.right),Vector3.Dot(delta,transform.forward),turn);
+            // Follow the surface arc on a grade, excluding vertical spawn corrections.
+            float grade=Vector3.Dot(transform.forward,GroundNormal)/Mathf.Max(.65f,GroundNormal.y);
+            float surfaceDistance=distance*Mathf.Sqrt(1+grade*grade);
             TurnRate=turn*Mathf.Rad2Deg/dt;
             ForwardSpeed=Mathf.Lerp(ForwardSpeed,distance/dt,1-Mathf.Exp(-12*dt));
-            LeftTravel=Mathf.Repeat(LeftTravel+distance+turn*1.25f,32);
-            RightTravel=Mathf.Repeat(RightTravel+distance-turn*1.25f,32);
+            float offsetX=transform.right.x*1.25f;
+            float slipL=1-tank.battle.GroundGrip(transform.position.x-offsetX);
+            float slipR=1-tank.battle.GroundGrip(transform.position.x+offsetX);
+            if(!tank.dead&&Mathf.Abs(distance)<1.5f){
+                float torque=Mathf.Clamp01(Mathf.Abs(distance/dt-ForwardSpeed)*.3f+Mathf.Abs(turn)/dt*.4f);
+                float l=(surfaceDistance+turn*1.25f)*slipL*torque;
+                float r=(surfaceDistance-turn*1.25f)*slipR*torque;
+                surfaceDistance+=(l+r)*.5f;turn+=(l-r)/2.5f;
+            }
+            LeftTravel=Mathf.Repeat(LeftTravel+surfaceDistance+turn*1.25f,32);
+            RightTravel=Mathf.Repeat(RightTravel+surfaceDistance-turn*1.25f,32);
 
             if(trackRenderer){block.SetFloat("_LeftOffset",LeftTravel);block.SetFloat("_RightOffset",RightTravel);trackRenderer.SetPropertyBlock(block,1);}
             lastPosition=transform.position;lastYaw=transform.eulerAngles.y;
             suspensionTime+=dt;
-            bool distant=!tank.player && tank.battle.playerTank &&
-                (transform.position-tank.battle.playerTank.transform.position).sqrMagnitude>55*55;
+            float threshold=PilotControls.Busy?18:PilotControls.Target<=45?28:55;
+            bool distant=!tank.player && tank.battle.ViewDistanceSquared(transform.position)>threshold*threshold;
             if(distant){
-                if(Time.time<nextSuspension){Drive(distance,turn);return;}
-                nextSuspension=Time.time+.08f;
+                if(Time.time<nextSuspension){Drive(surfaceDistance,turn);return;}
+                nextSuspension=Time.time+(PilotControls.Busy?.16f:.08f);
             }
 
             dt=Mathf.Min(suspensionTime,.15f);suspensionTime=0;
@@ -154,7 +176,10 @@ namespace TankiIntegration
             GroundNormal=Vector3.Slerp(GroundNormal,normal,1-Mathf.Exp(-8*dt));
             float acceleration=(ForwardSpeed-lastSpeed)/dt;lastSpeed=ForwardSpeed;
             float frequency=19/Mathf.Sqrt(tank.Mass);
-            float pitch=pitchSpring.Step(Mathf.Clamp(-acceleration*.14f,-2.5f,2.5f),frequency,dt);
+            // Load the front bogies when slowing forward and the rear when backing up.
+            bool braking=acceleration*ForwardSpeed<0;
+            float transfer=braking?.235f*Mathf.Clamp(Mathf.Sqrt(tank.Mass),.9f,1.42f):.14f;
+            float pitch=pitchSpring.Step(Mathf.Clamp(-acceleration*transfer,-3.8f,3.8f)*PilotControls.Motion,frequency,dt);
             float roll=rollSpring.Step(Mathf.Clamp(-TurnRate*Mathf.Deg2Rad*ForwardSpeed*.12f,-2,2),frequency,dt);
             heave=liftSpring.Step(heave,frequency*1.25f,dt);
             var slope=Quaternion.FromToRotation(Vector3.up,transform.InverseTransformDirection(GroundNormal));
@@ -168,7 +193,7 @@ namespace TankiIntegration
             for(int side=0;side<2;side++)
             {
                 float target=0;
-                if((tank.player || BrowserGraphics.Level>0 && !distant) && hits>0)
+                if(wardenTracks.Length==0 && (tank.player || BrowserGraphics.Level>0 && !distant) && hits>0)
                 {
                     Vector3 point=new Vector3(side==0?-1.05f:1.05f,0,0);
                     Vector3 start=transform.TransformPoint(point)+Vector3.up*2;
@@ -186,13 +211,14 @@ namespace TankiIntegration
             aerial?.Update(dt,acceleration,ForwardSpeed*TurnRate*Mathf.Deg2Rad,pitch,roll);
             foreach(var belt in wardenTracks)
             {
-                belt.Flex(bend[belt.left?0:1]);
                 int i=belt.left?0:2;
                 float rear=travel[i].Position,front=travel[i+1].Position;
+                belt.Follow(transform,slope,heave,rear,front,frequency*1.7f,dt,
+                    hits>0 && (tank.player || !distant && BrowserGraphics.Level>0),bend[i/2]);
                 belt.SetSuspension(pitch,roll,1-Mathf.Exp(-18*dt),(front+rear)*.5f,
                     Mathf.Atan2(rear-front,3.1f)*Mathf.Rad2Deg);
             }
-            Drive(distance,turn);
+            Drive(surfaceDistance,turn);
             if(trackRenderer)
             {
                 block.SetVector("_CornerTravel",new Vector4(travel[0].Position,travel[1].Position,

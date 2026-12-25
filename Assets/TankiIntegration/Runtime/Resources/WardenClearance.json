@@ -1,0 +1,719 @@
+{
+  "pairs": [
+    {
+      "body": "Wasp",
+      "weapon": "Twins",
+      "degrees": 12
+    },
+    {
+      "body": "Wasp",
+      "weapon": "Smoky",
+      "degrees": 12
+    },
+    {
+      "body": "Wasp",
+      "weapon": "Firebird",
+      "degrees": 12
+    },
+    {
+      "body": "Wasp",
+      "weapon": "Railgun",
+      "degrees": 12
+    },
+    {
+      "body": "Wasp",
+      "weapon": "M65 Vulcan",
+      "degrees": 10
+    },
+    {
+      "body": "Wasp",
+      "weapon": "T01",
+      "degrees": 12
+    },
+    {
+      "body": "Wasp",
+      "weapon": "T02",
+      "degrees": 12
+    },
+    {
+      "body": "Wasp",
+      "weapon": "T03",
+      "degrees": 12
+    },
+    {
+      "body": "Wasp",
+      "weapon": "T04",
+      "degrees": 12
+    },
+    {
+      "body": "Wasp",
+      "weapon": "T05",
+      "degrees": 10
+    },
+    {
+      "body": "Wasp",
+      "weapon": "T06",
+      "degrees": 12
+    },
+    {
+      "body": "Hunter",
+      "weapon": "Twins",
+      "degrees": 12
+    },
+    {
+      "body": "Hunter",
+      "weapon": "Smoky",
+      "degrees": 12
+    },
+    {
+      "body": "Hunter",
+      "weapon": "Firebird",
+      "degrees": 8
+    },
+    {
+      "body": "Hunter",
+      "weapon": "Railgun",
+      "degrees": 8
+    },
+    {
+      "body": "Hunter",
+      "weapon": "M65 Vulcan",
+      "degrees": 4
+    },
+    {
+      "body": "Hunter",
+      "weapon": "T01",
+      "degrees": 12
+    },
+    {
+      "body": "Hunter",
+      "weapon": "T02",
+      "degrees": 12
+    },
+    {
+      "body": "Hunter",
+      "weapon": "T03",
+      "degrees": 10
+    },
+    {
+      "body": "Hunter",
+      "weapon": "T04",
+      "degrees": 8
+    },
+    {
+      "body": "Hunter",
+      "weapon": "T05",
+      "degrees": 4
+    },
+    {
+      "body": "Hunter",
+      "weapon": "T06",
+      "degrees": 12
+    },
+    {
+      "body": "Titan",
+      "weapon": "Twins",
+      "degrees": 12
+    },
+    {
+      "body": "Titan",
+      "weapon": "Smoky",
+      "degrees": 10
+    },
+    {
+      "body": "Titan",
+      "weapon": "Firebird",
+      "degrees": 8
+    },
+    {
+      "body": "Titan",
+      "weapon": "Railgun",
+      "degrees": 8
+    },
+    {
+      "body": "Titan",
+      "weapon": "M65 Vulcan",
+      "degrees": 6
+    },
+    {
+      "body": "Titan",
+      "weapon": "T01",
+      "degrees": 12
+    },
+    {
+      "body": "Titan",
+      "weapon": "T02",
+      "degrees": 12
+    },
+    {
+      "body": "Titan",
+      "weapon": "T03",
+      "degrees": 10
+    },
+    {
+      "body": "Titan",
+      "weapon": "T04",
+      "degrees": 8
+    },
+    {
+      "body": "Titan",
+      "weapon": "T05",
+      "degrees": 6
+    },
+    {
+      "body": "Titan",
+      "weapon": "T06",
+      "degrees": 10
+    },
+    {
+      "body": "Dictator",
+      "weapon": "Twins",
+      "degrees": 12
+    },
+    {
+      "body": "Dictator",
+      "weapon": "Smoky",
+      "degrees": 12
+    },
+    {
+      "body": "Dictator",
+      "weapon": "Firebird",
+      "degrees": 12
+    },
+    {
+      "body": "Dictator",
+      "weapon": "Railgun",
+      "degrees": 10
+    },
+    {
+      "body": "Dictator",
+      "weapon": "M65 Vulcan",
+      "degrees": 8
+    },
+    {
+      "body": "Dictator",
+      "weapon": "T01",
+      "degrees": 12
+    },
+    {
+      "body": "Dictator",
+      "weapon": "T02",
+      "degrees": 12
+    },
+    {
+      "body": "Dictator",
+      "weapon": "T03",
+      "degrees": 10
+    },
+    {
+      "body": "Dictator",
+      "weapon": "T04",
+      "degrees": 12
+    },
+    {
+      "body": "Dictator",
+      "weapon": "T05",
+      "degrees": 8
+    },
+    {
+      "body": "Dictator",
+      "weapon": "T06",
+      "degrees": 10
+    },
+    {
+      "body": "Hornet",
+      "weapon": "Twins",
+      "degrees": 12
+    },
+    {
+      "body": "Hornet",
+      "weapon": "Smoky",
+      "degrees": 12
+    },
+    {
+      "body": "Hornet",
+      "weapon": "Firebird",
+      "degrees": 12
+    },
+    {
+      "body": "Hornet",
+      "weapon": "Railgun",
+      "degrees": 12
+    },
+    {
+      "body": "Hornet",
+      "weapon": "M65 Vulcan",
+      "degrees": 8
+    },
+    {
+      "body": "Hornet",
+      "weapon": "T01",
+      "degrees": 12
+    },
+    {
+      "body": "Hornet",
+      "weapon": "T02",
+      "degrees": 12
+    },
+    {
+      "body": "Hornet",
+      "weapon": "T03",
+      "degrees": 12
+    },
+    {
+      "body": "Hornet",
+      "weapon": "T04",
+      "degrees": 12
+    },
+    {
+      "body": "Hornet",
+      "weapon": "T05",
+      "degrees": 8
+    },
+    {
+      "body": "Hornet",
+      "weapon": "T06",
+      "degrees": 12
+    },
+    {
+      "body": "Viking",
+      "weapon": "Twins",
+      "degrees": 12
+    },
+    {
+      "body": "Viking",
+      "weapon": "Smoky",
+      "degrees": 12
+    },
+    {
+      "body": "Viking",
+      "weapon": "Firebird",
+      "degrees": 12
+    },
+    {
+      "body": "Viking",
+      "weapon": "Railgun",
+      "degrees": 10
+    },
+    {
+      "body": "Viking",
+      "weapon": "M65 Vulcan",
+      "degrees": 8
+    },
+    {
+      "body": "Viking",
+      "weapon": "T01",
+      "degrees": 12
+    },
+    {
+      "body": "Viking",
+      "weapon": "T02",
+      "degrees": 12
+    },
+    {
+      "body": "Viking",
+      "weapon": "T03",
+      "degrees": 10
+    },
+    {
+      "body": "Viking",
+      "weapon": "T04",
+      "degrees": 12
+    },
+    {
+      "body": "Viking",
+      "weapon": "T05",
+      "degrees": 8
+    },
+    {
+      "body": "Viking",
+      "weapon": "T06",
+      "degrees": 10
+    },
+    {
+      "body": "Mammoth",
+      "weapon": "Twins",
+      "degrees": 10
+    },
+    {
+      "body": "Mammoth",
+      "weapon": "Smoky",
+      "degrees": 10
+    },
+    {
+      "body": "Mammoth",
+      "weapon": "Firebird",
+      "degrees": 12
+    },
+    {
+      "body": "Mammoth",
+      "weapon": "Railgun",
+      "degrees": 8
+    },
+    {
+      "body": "Mammoth",
+      "weapon": "M65 Vulcan",
+      "degrees": 6
+    },
+    {
+      "body": "Mammoth",
+      "weapon": "T01",
+      "degrees": 10
+    },
+    {
+      "body": "Mammoth",
+      "weapon": "T02",
+      "degrees": 10
+    },
+    {
+      "body": "Mammoth",
+      "weapon": "T03",
+      "degrees": 8
+    },
+    {
+      "body": "Mammoth",
+      "weapon": "T04",
+      "degrees": 12
+    },
+    {
+      "body": "Mammoth",
+      "weapon": "T05",
+      "degrees": 6
+    },
+    {
+      "body": "Mammoth",
+      "weapon": "T06",
+      "degrees": 8
+    },
+    {
+      "body": "H01",
+      "weapon": "Twins",
+      "degrees": 12
+    },
+    {
+      "body": "H01",
+      "weapon": "Smoky",
+      "degrees": 12
+    },
+    {
+      "body": "H01",
+      "weapon": "Firebird",
+      "degrees": 12
+    },
+    {
+      "body": "H01",
+      "weapon": "Railgun",
+      "degrees": 12
+    },
+    {
+      "body": "H01",
+      "weapon": "M65 Vulcan",
+      "degrees": 8
+    },
+    {
+      "body": "H01",
+      "weapon": "T01",
+      "degrees": 12
+    },
+    {
+      "body": "H01",
+      "weapon": "T02",
+      "degrees": 12
+    },
+    {
+      "body": "H01",
+      "weapon": "T03",
+      "degrees": 12
+    },
+    {
+      "body": "H01",
+      "weapon": "T04",
+      "degrees": 12
+    },
+    {
+      "body": "H01",
+      "weapon": "T05",
+      "degrees": 8
+    },
+    {
+      "body": "H01",
+      "weapon": "T06",
+      "degrees": 12
+    },
+    {
+      "body": "H02",
+      "weapon": "Twins",
+      "degrees": 12
+    },
+    {
+      "body": "H02",
+      "weapon": "Smoky",
+      "degrees": 12
+    },
+    {
+      "body": "H02",
+      "weapon": "Firebird",
+      "degrees": 10
+    },
+    {
+      "body": "H02",
+      "weapon": "Railgun",
+      "degrees": 10
+    },
+    {
+      "body": "H02",
+      "weapon": "M65 Vulcan",
+      "degrees": 8
+    },
+    {
+      "body": "H02",
+      "weapon": "T01",
+      "degrees": 12
+    },
+    {
+      "body": "H02",
+      "weapon": "T02",
+      "degrees": 12
+    },
+    {
+      "body": "H02",
+      "weapon": "T03",
+      "degrees": 10
+    },
+    {
+      "body": "H02",
+      "weapon": "T04",
+      "degrees": 10
+    },
+    {
+      "body": "H02",
+      "weapon": "T05",
+      "degrees": 8
+    },
+    {
+      "body": "H02",
+      "weapon": "T06",
+      "degrees": 12
+    },
+    {
+      "body": "H03",
+      "weapon": "Twins",
+      "degrees": 12
+    },
+    {
+      "body": "H03",
+      "weapon": "Smoky",
+      "degrees": 12
+    },
+    {
+      "body": "H03",
+      "weapon": "Firebird",
+      "degrees": 12
+    },
+    {
+      "body": "H03",
+      "weapon": "Railgun",
+      "degrees": 10
+    },
+    {
+      "body": "H03",
+      "weapon": "M65 Vulcan",
+      "degrees": 8
+    },
+    {
+      "body": "H03",
+      "weapon": "T01",
+      "degrees": 12
+    },
+    {
+      "body": "H03",
+      "weapon": "T02",
+      "degrees": 12
+    },
+    {
+      "body": "H03",
+      "weapon": "T03",
+      "degrees": 10
+    },
+    {
+      "body": "H03",
+      "weapon": "T04",
+      "degrees": 12
+    },
+    {
+      "body": "H03",
+      "weapon": "T05",
+      "degrees": 8
+    },
+    {
+      "body": "H03",
+      "weapon": "T06",
+      "degrees": 10
+    },
+    {
+      "body": "H04",
+      "weapon": "Twins",
+      "degrees": 12
+    },
+    {
+      "body": "H04",
+      "weapon": "Smoky",
+      "degrees": 12
+    },
+    {
+      "body": "H04",
+      "weapon": "Firebird",
+      "degrees": 12
+    },
+    {
+      "body": "H04",
+      "weapon": "Railgun",
+      "degrees": 12
+    },
+    {
+      "body": "H04",
+      "weapon": "M65 Vulcan",
+      "degrees": 10
+    },
+    {
+      "body": "H04",
+      "weapon": "T01",
+      "degrees": 12
+    },
+    {
+      "body": "H04",
+      "weapon": "T02",
+      "degrees": 12
+    },
+    {
+      "body": "H04",
+      "weapon": "T03",
+      "degrees": 12
+    },
+    {
+      "body": "H04",
+      "weapon": "T04",
+      "degrees": 12
+    },
+    {
+      "body": "H04",
+      "weapon": "T05",
+      "degrees": 10
+    },
+    {
+      "body": "H04",
+      "weapon": "T06",
+      "degrees": 12
+    },
+    {
+      "body": "H05",
+      "weapon": "Twins",
+      "degrees": 12
+    },
+    {
+      "body": "H05",
+      "weapon": "Smoky",
+      "degrees": 12
+    },
+    {
+      "body": "H05",
+      "weapon": "Firebird",
+      "degrees": 8
+    },
+    {
+      "body": "H05",
+      "weapon": "Railgun",
+      "degrees": 10
+    },
+    {
+      "body": "H05",
+      "weapon": "M65 Vulcan",
+      "degrees": 6
+    },
+    {
+      "body": "H05",
+      "weapon": "T01",
+      "degrees": 12
+    },
+    {
+      "body": "H05",
+      "weapon": "T02",
+      "degrees": 12
+    },
+    {
+      "body": "H05",
+      "weapon": "T03",
+      "degrees": 10
+    },
+    {
+      "body": "H05",
+      "weapon": "T04",
+      "degrees": 8
+    },
+    {
+      "body": "H05",
+      "weapon": "T05",
+      "degrees": 6
+    },
+    {
+      "body": "H05",
+      "weapon": "T06",
+      "degrees": 10
+    },
+    {
+      "body": "H06",
+      "weapon": "Twins",
+      "degrees": 12
+    },
+    {
+      "body": "H06",
+      "weapon": "Smoky",
+      "degrees": 12
+    },
+    {
+      "body": "H06",
+      "weapon": "Firebird",
+      "degrees": 10
+    },
+    {
+      "body": "H06",
+      "weapon": "Railgun",
+      "degrees": 10
+    },
+    {
+      "body": "H06",
+      "weapon": "M65 Vulcan",
+      "degrees": 8
+    },
+    {
+      "body": "H06",
+      "weapon": "T01",
+      "degrees": 12
+    },
+    {
+      "body": "H06",
+      "weapon": "T02",
+      "degrees": 12
+    },
+    {
+      "body": "H06",
+      "weapon": "T03",
+      "degrees": 10
+    },
+    {
+      "body": "H06",
+      "weapon": "T04",
+      "degrees": 10
+    },
+    {
+      "body": "H06",
+      "weapon": "T05",
+      "degrees": 8
+    },
+    {
+      "body": "H06",
+      "weapon": "T06",
+      "degrees": 12
+    }
+  ]
+}

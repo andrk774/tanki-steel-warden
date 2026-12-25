@@ -45,7 +45,7 @@ function check(name,data){
  }
  console.log(name,data.spawns.length,'spawn exits OK;',data.nav.length/9,'triangles');
 }
-if(require.main===module)for(const name of ['SandboxBattle','FoundryBattle','QuarryBattle']){
+if(require.main===module)for(const name of require('../network/matchmaking.cjs').MAPS){
  check(name,process.argv.includes('--export')?JSON.parse(fs.readFileSync('Builds/arena-'+name+'.json')):source(name));
 }
 module.exports={source,check};

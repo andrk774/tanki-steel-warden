@@ -17,11 +17,27 @@ namespace TankiIntegration
         public string hullName;public float spawnProtectionUntil;
         public float nextShot, lastHit,weaponDisabledUntil,slowUntil,fieldUntil;
         public Vector3 aimPoint, muzzleLocal;
-        float drive, turnSpeed;
+        float drive, turnSpeed, driftSpeed;
         bool shotRequested;
         Vector3 impactVelocity;
         float chargeStarted=-1;
         int barrel;
+        internal int NextSide=>ConceptSeries.WeaponBase(weaponName)=="Twins"?(barrel%2==0?-1:1):0;
+        internal Vector3 NextOrigin=>Muzzle+turret.right*(NextSide*.22f);
+        internal bool Blocked(Vector3 origin,out Vector3 contact)
+        {
+            Vector3 pivot=turret.position, delta=origin-pivot;
+            int mask=1<<SandboxBattle.WorldLayer;
+            float radius=NextSide==0?0:BattleRules.ProjectileRadius;
+            contact=pivot;
+            if(radius>0 && Physics.CheckSphere(pivot,radius,mask,QueryTriggerInteraction.Ignore))return true;
+            RaycastHit hit;
+            bool blocked=radius>0
+                ?Physics.SphereCast(pivot,radius,delta.normalized,out hit,delta.magnitude,mask,QueryTriggerInteraction.Ignore)
+                :Physics.Linecast(pivot,origin,out hit,mask,QueryTriggerInteraction.Ignore);
+            if(blocked)contact=hit.point;
+            return blocked;
+        }
         public float Mass {get;private set;}=1;
         public float networkCharge;
         public float ChargeProgress=>networked?Mathf.Clamp01(networkCharge):chargeStarted<0?0:Mathf.Clamp01((Time.time-chargeStarted)/BattleRules.RailCharge);
@@ -39,7 +55,7 @@ namespace TankiIntegration
         Vector3 displayMount;
         BarrelStroke displayStroke;
         internal float networkPitch;
-        float elevation;
+        float elevation, visualDepression=12;
         Transform hatch;
         Vector3 hatchRest,hatchHinge;
         RideSpring hatchSpring;
@@ -77,8 +93,8 @@ namespace TankiIntegration
             var muzzlePoint=turret.GetComponentsInChildren<Transform>().FirstOrDefault(t=>t.name=="muzzle_point");
             if(muzzlePoint)muzzleLocal=turret.InverseTransformPoint(muzzlePoint.position);
             var style=isPlayer ? WardenStyle.Active : new WardenStyle();
-            var bodyModel=WorkshopModels.Load(style.bodyModel,"Hull");
-            var gunModel=WorkshopModels.Load(style.towerModel,"Turret");
+            var bodyModel=owner.IsTrial?null:WorkshopModels.Load(style.bodyModel,"Hull");
+            var gunModel=owner.IsTrial?null:WorkshopModels.Load(style.towerModel,"Turret");
             if(bodyModel || gunModel)
             {
                 // Keep the equipped pivot, muzzle, scale and recoil for aim and hit tests.
@@ -109,6 +125,9 @@ namespace TankiIntegration
             var baseSkin=style.Resolve(false,skin);
             var topSkin=style.Resolve(true,skin);
             visualTip=displayTip?topPart.InverseTransformPoint(displayTip.position):muzzleLocal;
+            bool fitted=!bodyModel && WardenModels.FitHull(hull,hullName,topPart);
+            bool fittedGun=!gunModel && WardenModels.FitGun(topPart,gunName);
+            visualDepression=fitted && fittedGun ? WardenModels.Depression(hullName,gunName) : 12;
             gunMotion=new BarrelMotion(owner,topPart,gunName,gunModel!=null,visualTip);
             hatch=topPart.Find("Roof hatch");
             if(hatch)
@@ -117,9 +136,10 @@ namespace TankiIntegration
                 hatchHinge=hatchRest-Vector3.forward*(.5f*hatch.localScale.z);
             }
             RareCosmetics.Apply(hull,topPart,baseSkin);
-            if(!bodyModel)BorealTrim.Fit(hull, hullName, false);
-            if(!gunModel)BorealTrim.Fit(topPart, gunName, true);
-            armor=visual.GetComponentsInChildren<Renderer>();properties=new MaterialPropertyBlock();
+            if(!bodyModel && !fitted)BorealTrim.Fit(hull, hullName, false);
+            if(!gunModel && !fittedGun)BorealTrim.Fit(topPart, gunName, true);
+            armor=visual.GetComponentsInChildren<Renderer>();
+            fittings=armor.Where(r=>r is MeshRenderer && r.bounds.size.sqrMagnitude<(PilotControls.Target==30?.72f:.32f)).ToArray();properties=new MaterialPropertyBlock();
             foreach(var r in armor)
             {
                 bool top=r.transform.IsChildOf(topPart);
@@ -165,8 +185,10 @@ namespace TankiIntegration
         void Update()
         {
             if(networked || dead || !battle || !agent || !agent.enabled || !agent.isOnNavMesh)return;
+            engineFault=Time.time<engineEnd;trackFault=Time.time<trackEnd;
+            if(!player){agent.speed=speed*(engineFault?.68f:1);agent.angularSpeed=trackFault?52:95;}
             agent.isStopped=!battle.Running || player;
-            if(!battle.Running){drive=turnSpeed=0;shotRequested=false;return;}
+            if(!battle.Running){driftSpeed=drive=turnSpeed=0;shotRequested=false;return;}
             float dt=Time.deltaTime;
             if(impactVelocity.sqrMagnitude>.001f){float step=Mathf.Min(dt,impactVelocity.magnitude/6);
                 BattleMotion.Push(this,impactVelocity.normalized*(impactVelocity.magnitude-3*step)*step);
@@ -178,13 +200,25 @@ namespace TankiIntegration
                 bool braking=input!=0 && Mathf.Sign(input)!=Mathf.Sign(drive) && Mathf.Abs(drive)>.1f;
                 float slope=Vector3.Dot(transform.forward,chassis.GroundNormal);
                 float slopeFactor=Mathf.Clamp(1+slope*Mathf.Sign(input)*.65f,.65f,1.12f);
-                float target=input*speed*(Time.time<slowUntil?.4f:1)*(module?module.SpeedMultiplier:1)*(input<0?BattleRules.Reverse:1)*slopeFactor;
-                float grip=BattleMotion.Grip(chassis.GroundNormal);
-                drive=Mathf.MoveTowards(drive,target,dt*(braking?BattleRules.Braking:input==0?BattleRules.Coasting:BattleRules.Acceleration)*grip/Mathf.Sqrt(Mass));
-                float steerLimit=Mathf.Lerp(BattleRules.TurnSlow,BattleRules.TurnFast,Mathf.Abs(drive)/speed)/Mathf.Sqrt(Mass);
-                turnSpeed=Mathf.MoveTowards(turnSpeed,turn*steerLimit,dt*(turn==0?BattleRules.TurnBraking:BattleRules.TurnAcceleration)*grip/Mathf.Sqrt(Mass));
+                float target=input*(Time.time<engineEnd?.68f:1)*speed*RunningGear.TurnLoad(turnSpeed,BattleRules.TurnSlow/Mathf.Sqrt(Mass))*(Time.time<slowUntil?.4f:1)*(module?module.SpeedMultiplier:1)*(input<0?BattleRules.Reverse:1)*slopeFactor;
+                float dx=transform.right.x*1.25f,xPos=transform.position.x;
+                float left=battle.GroundGrip(xPos-dx),right=battle.GroundGrip(xPos+dx);
+                float surface=(left+right)*.5f;
+                float grip=BattleMotion.Grip(chassis.GroundNormal)*surface;
+                // Share the traction budget between steering and propulsion. Braking
+                // reaches zero before reverse torque is applied on the next step.
+                float lateral=Mathf.Clamp01(Mathf.Abs(turnSpeed*drive)*Mathf.Deg2Rad/9.81f);
+                float traction=grip*Mathf.Sqrt(1-.36f*lateral*lateral);
+                float rate=braking?BattleRules.Braking:input==0?BattleRules.Coasting:BattleRules.Acceleration;
+                float grade=Mathf.Clamp(slope*Mathf.Sign(drive),-.35f,.35f);
+                float resistance=braking||input==0?1-grade*.8f:1;
+                drive=Mathf.MoveTowards(drive,braking?0:target,dt*rate*resistance*traction/Mathf.Sqrt(Mass));
+                float steerLimit=(Time.time<trackEnd?.55f:1)*Mathf.Lerp(BattleRules.TurnSlow,BattleRules.TurnFast,Mathf.Abs(drive)/speed)/Mathf.Sqrt(Mass);
+                turnSpeed=Mathf.MoveTowards(turnSpeed,turn*steerLimit+(left-right)*drive*3,dt*(turn==0?BattleRules.TurnBraking:BattleRules.TurnAcceleration)*grip/Mathf.Sqrt(Mass));
                 transform.Rotate(0,turnSpeed*dt,0,Space.World);
-                Vector3 step=transform.forward*drive*dt;
+                float skid=Mathf.Clamp(-turnSpeed*Mathf.Deg2Rad*drive*(1-surface)*.52f,-2.8f,2.8f);
+                driftSpeed=Mathf.Lerp(driftSpeed,skid,1-Mathf.Exp(-(3+6*surface)*dt));
+                Vector3 step=(transform.forward*drive+transform.right*driftSpeed)*dt;
                 if(NavMesh.Raycast(transform.position,transform.position+step,out var edge,NavMesh.AllAreas))
                 {
                     Vector3 toEdge=edge.position-transform.position;toEdge.y=0;
@@ -204,7 +238,7 @@ namespace TankiIntegration
                     Vector3 before=transform.position-other.transform.position,after=before+step;before.y=after.y=0;
                     if(after.sqrMagnitude<before.sqrMagnitude && BattleMotion.Contact(transform.position+step,transform.rotation,other.transform.position,other.transform.rotation,out _))blocked=true;
                 }
-                if(!blocked)agent.Move(step);else drive=0;
+                if(!blocked)agent.Move(step);else driftSpeed=drive=0;
                 aimPoint=battle.MouseAim();
                 if(focused && (PilotControls.Fire()) && !battle.PointerOverUI)TryFire();
             }
@@ -212,7 +246,7 @@ namespace TankiIntegration
             if(player && Time.time-lastHit>BattleRules.ShieldDelay)shield=Mathf.Min(maxShield,shield+maxShield*BattleRules.ShieldRate*dt);
         }
         // Bots and input request shots in Update; resolve them after suspension and aiming.
-        public void ResetDeveloperMotion(){drive=turnSpeed=0;impactVelocity=Vector3.zero;shotRequested=false;chargeStarted=-1;chassis.ResetMotion();}
+        public void ResetDeveloperMotion(){driftSpeed=drive=turnSpeed=0;impactVelocity=Vector3.zero;shotRequested=false;chargeStarted=-1;chassis.ResetMotion();}
         public void TryFire(){shotRequested=true;}
         void FireRequested()
         {
@@ -228,9 +262,10 @@ namespace TankiIntegration
             }
             chargeStarted=-1;
             nextShot=Time.time+Mathf.Max(.1f,Reload*(player?1:new[]{2.8f,2.2f,1.5f}[battle.Difficulty])-(ConceptSeries.WeaponBase(weaponName)=="Railgun"?BattleRules.RailCharge:0));
-            int side=ConceptSeries.WeaponBase(weaponName)=="Twins"?(barrel++%2==0?-1:1):0;
+            int side=NextSide;
+            Vector3 origin=NextOrigin;
+            if(side!=0)barrel++;
             Kick(side);
-            Vector3 origin=Muzzle+turret.right*(side*.22f);
             battle.Fire(this,(aimPoint-origin).normalized,player?Damage:Damage*new[]{.3f,.45f,.65f}[battle.Difficulty],origin);
         }
         internal Vector3 FlashOrigin(Vector3 origin)=>gunMotion!=null?gunMotion.FlashOrigin(origin):origin;
@@ -240,9 +275,133 @@ namespace TankiIntegration
             float impulse=gun=="Railgun"?.2f:gun=="Smoky"?.15f:gun=="Firebird"?.008f:.035f;
             if(displayTurret && !gunMotion.Articulated)displayStroke.Start(impulse);
             gunMotion?.Kick(side);
-            if(chassis&&turret)chassis.Recoil(turret.forward,impulse);
+            if(chassis&&turret)chassis.Recoil(turret.forward,gun=="Railgun"?impulse*1.32f:impulse);
+        }
+        internal bool localSight;
+        internal float contactUntil;
+        internal Vector3 contactPoint;
+        WardenTracks[] distantBelts;
+        internal bool engineFault,trackFault,turretJammed;
+        Renderer[] fittings;
+        Forge27[] forgeSlots;
+        float nextDetail;
+        bool simplified,remote28;
+        void CameraDetail()
+        {
+            if(player||!battle||Time.time<nextDetail)return;
+            nextDetail=Time.time+.27f;
+            bool compact=PilotControls.Target<=45||BrowserGraphics.Level==0;
+            float range=PilotControls.Busy?9:compact?14:54;
+            float d2=battle.ViewDistanceSquared(transform.position);
+            float edge=range+(simplified?-2:2);
+            bool reduce=d2>edge*edge;
+            float farEdge=range*2.15f+(remote28?-5:5);
+            bool remote=d2>farEdge*farEdge;
+            if(reduce==simplified&&remote28==remote)return;
+            remote28=remote;
+            simplified=reduce;
+            if(forgeSlots==null)forgeSlots=GetComponentsInChildren<Forge27>();
+            foreach(var part in forgeSlots)if(part)part.Detail(reduce,remote);
+            foreach(var r in fittings)if(r)r.forceRenderingOff=reduce;
+            if(distantBelts==null)distantBelts=GetComponentsInChildren<WardenTracks>();
+            foreach(var belt in distantBelts)if(belt)belt.Distant(reduce);
+        }
+        internal void IronArmor(bool heavy){
+            if(heavy){transform.localScale=Vector3.one*1.54f;Forge27.Boss(turret);}
+            var plates=new FieldArt.Parts();
+            var accent=heavy?new Color(1,.14f,.02f,1):new Color(.1f,1,.62f,1);
+            for(int i=-1;i<=1;i+=2){
+                for(int j=-2;j<=2;j++){
+                    var p=new Vector3(i*1.55f,1.02f,j*.8f);
+                    plates.Box(p,new Vector3(.23f,.74f,.73f),FieldArt.Steel);
+                    plates.Box(p+Vector3.right*i*.13f,new Vector3(.04f,.13f,.7f),accent);
+                }
+                plates.Box(new Vector3(i*1.17f,1.62f,-1.74f),new Vector3(.48f,1.24f,.54f),FieldArt.Ink);
+                plates.Box(new Vector3(i*1.17f,2.22f,-1.74f),new Vector3(.5f,.15f,.56f),accent);
+            }
+            if(!heavy){
+                plates.Box(new Vector3(0,1,-2.35f),new Vector3(1.2f,.28f,.08f),accent);
+                plates.Box(new Vector3(0,1,-2.35f),new Vector3(.28f,1.2f,.08f),accent);
+            }
+            plates.Build(transform,"Iron skirts");
+        }
+        internal int glances;
+        float engineEnd,trackEnd;
+        bool launched;
+        Vector3 seated;Quaternion seatedRotation;
+        float airTime;
+        readonly Transform[] dents=new Transform[4];
+        int nextDent;
+        internal void Scar(float yaw){
+            if(simplified)return;
+            int j=nextDent++%(BrowserGraphics.Level==0?1:dents.Length);
+            if(!dents[j]){
+                var o=GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                var c=o.GetComponent<Collider>();c.enabled=false;Destroy(c);
+                o.GetComponent<Renderer>().sharedMaterial=battle.TrackInk;
+                o.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                var tint=new MaterialPropertyBlock();tint.SetColor("_Color",new Color(.065f,.04f,.02f,.97f));
+                o.GetComponent<Renderer>().SetPropertyBlock(tint);
+                var rim=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                var rc=rim.GetComponent<Collider>();rc.enabled=false;Destroy(rc);
+                rim.transform.SetParent(o.transform,false);
+                rim.transform.localRotation=Quaternion.Euler(90,0,0);
+                rim.transform.localScale=new Vector3(1.21f,.12f,1.18f);
+                var rr=rim.GetComponent<Renderer>();
+                rr.sharedMaterial=battle.TrackInk;
+                rr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                tint.SetColor("_Color",new Color(.48f,.29f,.145f,.93f));
+                rr.SetPropertyBlock(tint);
+                var soot=GameObject.CreatePrimitive(PrimitiveType.Quad);
+                var solid=soot.GetComponent<Collider>();solid.enabled=false;Destroy(solid);
+                soot.transform.SetParent(o.transform,false);
+                var ink=soot.GetComponent<Renderer>();ink.sharedMaterial=battle.TrackInk;
+                ink.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                tint.SetColor("_Color",new Color(.034f,.026f,.019f,.58f));ink.SetPropertyBlock(tint);
+                soot.transform.localScale=new Vector3(1.83f,2.35f,1);
+                dents[j]=o.transform;dents[j].SetParent(transform,false);
+            }
+            var dir=new Vector3(Mathf.Sin(yaw),0,Mathf.Cos(yaw));
+            var local=transform.InverseTransformDirection(dir);
+            bool side=Mathf.Abs(local.x)>Mathf.Abs(local.z)*.68f;
+            var d=dents[j];d.gameObject.SetActive(true);
+            d.localPosition=side?new Vector3(Mathf.Sign(local.x)*1.41f,.82f+j*.06f,local.z*1.86f)
+                :new Vector3(local.x*1.88f,.86f+j*.05f,Mathf.Sign(local.z)*2.17f);
+            d.localRotation=Quaternion.Euler(0,side?90:0,37*j);
+            d.localScale=new Vector3(.34f,.25f,.12f);
+            float face=side?Mathf.Sign(local.x):Mathf.Sign(local.z);
+            d.GetChild(0).localPosition=Vector3.forward*face*.14f;
+            d.GetChild(1).localPosition=Vector3.forward*face*.08f;
+            d.GetChild(1).localRotation=Quaternion.Euler(0,face>0?180:0,15*j);
+        }
+        void ThrowTurret(){
+            var top=displayTurret?displayTurret:turret;
+            if(!dead){
+                if(launched){
+                    top.localPosition=seated;if(displayTurret||!networked)top.localRotation=seatedRotation;
+                    foreach(var d in dents)if(d)d.gameObject.SetActive(false);
+                    launched=false;engineEnd=trackEnd=0;
+                }
+                return;
+            }
+            if(!launched){
+                launched=true;seated=top.localPosition;seatedRotation=top.localRotation;airTime=0;
+            }
+            airTime=Mathf.Min(2.11f,airTime+Time.deltaTime);
+            float t=airTime;
+            // First ground contact, followed by a damped rebound.
+
+            var offset=new Vector3(1.72f*t,8.1f*t-4.905f*t*t,-.82f*t)*PilotControls.Motion;
+            float contact=Mathf.Max(0,t-1.76f);
+            offset.y=Mathf.Max(-.94f,offset.y)+Mathf.Max(0,contact*(1.63f-4.905f*contact))*PilotControls.Motion;
+            offset.x-=1.25f*contact*PilotControls.Motion;
+            t-=contact*.78f;
+            top.localPosition=seated+top.parent.InverseTransformVector(transform.TransformDirection(offset));
+            top.localRotation=seatedRotation*Quaternion.Euler(83*t*PilotControls.Motion,152*t*PilotControls.Motion,32*t*PilotControls.Motion);
         }
         bool wreck;
+        int wearStep=-1;
+        static readonly int WearId=Shader.PropertyToID("_BattleWear");
         float lastGlow;
         LineRenderer guard;
         static readonly int WreckId=Shader.PropertyToID("_Wreck"),ShieldId=Shader.PropertyToID("_SpawnShield");
@@ -250,6 +409,7 @@ namespace TankiIntegration
         {
             float remaining=dead?0:Mathf.Max(0,spawnProtectionUntil-Time.time);
             float glow=Mathf.Clamp01(remaining*.5f);
+            if(!player&&simplified)glow=Mathf.Ceil(glow*8)*.125f;
             if(remaining>0)
             {
                 if(!guard)guard=battle.GetComponent<BattleEffects>().CreateGuard(transform);
@@ -258,12 +418,15 @@ namespace TankiIntegration
                 guard.startColor=guard.endColor=new Color(.2f,.85f,1,Mathf.Clamp01(remaining*3));
             }
             else if(guard)guard.enabled=false;
-            if(wreck==dead && Mathf.Approximately(lastGlow,glow))return;
+            int wear=Mathf.RoundToInt(Mathf.Clamp01(1-health/Mathf.Max(1,maxHealth))*16);
+            if(wear==wearStep && wreck==dead && Mathf.Approximately(lastGlow,glow))return;
+            wearStep=wear;
             wreck=dead;lastGlow=glow;
             foreach(var part in armor)
             {
                 if(!part)continue;
                 part.GetPropertyBlock(properties);
+                properties.SetFloat(WearId,wear/16f);
                 properties.SetFloat(WreckId,dead?1:0);
                 properties.SetFloat(ShieldId,glow);
                 part.SetPropertyBlock(properties);
@@ -279,7 +442,7 @@ namespace TankiIntegration
         void LateUpdate()
         {
             if(!turret)return;
-            UpdateFinish();
+            CameraDetail();ThrowTurret();UpdateFinish();
             if(!networked && !dead && battle.Running)
             {
                 Vector3 aim=aimPoint-turret.position;
@@ -302,7 +465,7 @@ namespace TankiIntegration
             Vector3 aimLocal=turret.InverseTransformDirection(aimPoint-Muzzle);
             float target=networked?-networkPitch*Mathf.Rad2Deg:
                 -Mathf.Atan2(aimLocal.y,Mathf.Max(1,new Vector2(aimLocal.x,aimLocal.z).magnitude))*Mathf.Rad2Deg;
-            elevation=Mathf.MoveTowards(elevation,Mathf.Clamp(target,-22,12),70*Time.deltaTime);
+            elevation=Mathf.MoveTowards(elevation,Mathf.Clamp(target,-22,visualDepression),70*Time.deltaTime);
             if(displayTurret)
             {
                 displayTurret.rotation=turret.rotation;
@@ -318,8 +481,15 @@ namespace TankiIntegration
             if(dead || !battle.Running || Time.time<spawnProtectionUntil || module && module.Invincible)return;
             damage*=module&&!networked?module.DamageReduction:1;damage*=Time.time<fieldUntil?.65f:1;
             lastHit=Time.time;float absorbed=Mathf.Min(shield,damage);shield-=absorbed;health=Mathf.Max(0,health-(damage-absorbed));
+            if(!networked && source && damage>absorbed){
+                Vector3 hitDir=(source.transform.position-transform.position).normalized;
+                Scar(Mathf.Atan2(hitDir.x,hitDir.z));
+                float fore=Vector3.Dot(hitDir,transform.forward);
+                if(fore<-.65f)engineEnd=Time.time+3;
+                else if(Mathf.Abs(fore)<.65f)trackEnd=Time.time+2.4f;
+            }
             if(source && source.player && damage>absorbed)playerHitHull=true;
-            if(player)battle.PlayerDamaged(damage);
+            if(player)battle.PlayerDamaged(damage,source?source.transform.position-transform.position:Vector3.zero);
             if(health<=0)
             {
                 if(playerHitHull && source && !source.player)battle.assists++;

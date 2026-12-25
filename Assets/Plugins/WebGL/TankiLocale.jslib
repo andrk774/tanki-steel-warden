@@ -1,6 +1,6 @@
 mergeInto(LibraryManager.library, {
- WardenDeploy: function(scene,progress) {
-  if(window.wardenDeploy)window.wardenDeploy(UTF8ToString(scene),progress);
+ WardenDeploy: function(scene,progress,room,mission,trial) {
+  if(window.wardenDeploy)window.wardenDeploy(UTF8ToString(scene),progress,room?UTF8ToString(room):"",mission,trial?UTF8ToString(trial):"");
  },
  TankiGarageReady: function(target) {window.tankiGarageTarget=UTF8ToString(target);window.dispatchEvent(new Event('tanki-garage-ready'));},
  TankiLobbyOpen: function() {if(window.openTankiLobby)window.openTankiLobby();},

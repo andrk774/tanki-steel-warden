@@ -37,6 +37,33 @@ namespace TankiIntegration
     // Centre deflection with zero height and slope at the two sprockets.
     internal static class RunningGear
     {
+        // Project the frame displacement onto the mid-turn heading and
+        // convert that chord to signed arc length. Inputs use the final heading.
+        public static float ForwardArc(float right,float forward,float yawRadians)
+        {
+            float half=.5f*yawRadians;
+            float scale=Math.Abs(half)<.001f ? 1-half*half/3 : half/(float)Math.Tan(half);
+            return forward*scale-right*half;
+        }
+
+        // Interpolate between adjacent axles. Zero slope at the ends joins the circular returns.
+        public static float Profile(float[] offsets,float u,out float gradient)
+        {
+            float scale=(offsets.Length-1)*.5f;
+            float x=(Math.Max(-1,Math.Min(1,u))+1)*scale;
+            int i=Math.Min(offsets.Length-2,(int)x);
+            float t=x-i, delta=offsets[i+1]-offsets[i];
+            gradient=6*t*(1-t)*delta*scale;
+            return offsets[i]+delta*t*t*(3-2*t);
+        }
+
+        // Belt scrub under sustained steering. Straight driving and pivot turns retain full authority.
+        public static float TurnLoad(float turnSpeed,float turnLimit)
+        {
+            float fraction=Math.Min(1,Math.Abs(turnSpeed)/Math.Max(1,turnLimit));
+            return 1-.14f*fraction*fraction;
+        }
+
         public static float Bend(float u)
         {
             float t=Math.Max(0,1-u*u);
@@ -83,6 +110,51 @@ namespace TankiIntegration
             float rate=Math.Max(.7f,Math.Min(1.25f,1+(target-tick-step)*.22f));
             tick=Math.Min(newest,tick+rate*step);
             return tick;
+        }
+    }
+}
+
+namespace TankiIntegration
+{
+    // Times are simulation seconds. A side shot measures chassis settling, not weapon cooldown.
+    internal sealed class TrialRun
+    {
+        public int Stage {get;private set;}
+        public float Turn=-1,Brake=-1,Recovery=-1;
+        float angle,time,stable,peak,previous;
+        bool fired;
+        public void Shot(float lateral)
+        {
+            if(Stage!=3||System.Math.Abs(lateral)<.94f)return;
+            fired=true;time=stable=0;
+        }
+        public void Step(float dt,float yaw,float speed,float distance,float deflection)
+        {
+            speed=System.Math.Abs(speed);
+            if(Stage==0)
+            {
+                if(speed>.35f){angle=time=0;return;}
+                if(angle==0&&System.Math.Abs(yaw)<.001f)return;
+                time+=dt;angle+=yaw;
+                if(System.Math.Abs(angle)>=180){Turn=time;time=0;Stage++;}
+            }
+            else if(Stage==1 && distance<=5)Stage++;
+            else if(Stage==2)
+            {
+                if(speed>=peak){peak=speed;time=0;}
+                else if(peak>=4){
+                    time+=dt;
+                    if(speed<.2f){Brake=time;time=0;Stage++;}
+                }
+            }
+            else if(Stage==3 && fired)
+            {
+                if(speed>.35f){fired=false;return;}
+                time+=dt;
+                stable=deflection<.1f && System.Math.Abs(previous-deflection)<dt*1.5f?stable+dt:0;
+                if(stable>=.15f){Recovery=time;Stage++;}
+            }
+            previous=deflection;
         }
     }
 }

@@ -33,7 +33,19 @@ test('two clients see the same movement and shot; reload belongs to the shooter'
  const b=await client(f,(await register(f,'track')).cookie,{room:'duel'});
  const tank=p=>p.players.find(t=>t.id===id);
  await a.wait(p=>p.type==='state'&&p.countdown>0);
- f.server.arena.rooms.get('duel').countdown=.05;
+ const room=f.server.arena.rooms.get('duel');
+ room.countdown=.05;
+ // One broadcast can follow multiple 50 ms physics steps. Record the exact
+ // firing instant so a busy event loop doesn't invalidate a correct snapshot.
+ let first;
+ const push=room.shots.push;
+ room.shots.push=function(...events){
+  if(!first&&events.some(e=>e.id===id)){
+   const shooter=room.players.get(id);
+   first={time:room.elapsed,cooldown:shooter.cooldown,duration:shooter.reloadDuration};
+  }
+  return push.apply(this,events);
+ };
  const initial=await a.wait(p=>p.type==='state'&&p.started);
  const input={type:'input',drive:1,turn:0,aim:0,pitch:0,fire:true};
  const timer=setInterval(()=>a.send(input),100);
@@ -42,7 +54,11 @@ test('two clients see the same movement and shot; reload belongs to the shooter'
   const [own,remote]=await Promise.all([a.wait(shot),b.wait(shot)]);
   assert.notEqual(tank(own).z,tank(initial).z);
   assert.equal(tank(own).z,tank(remote).z);
-  assert.equal(tank(own).reloadProgress,0);
+  assert.equal(first.cooldown,first.duration);
+  assert.ok(first.duration>0);
+  const age=(room.limit||180)-own.remaining-first.time;
+  assert.ok(Math.abs(tank(own).reloadProgress-age/first.duration)<1e-8);
+  assert.equal(own.tick,remote.tick);
   assert.equal(tank(remote).reloadProgress,undefined);
   assert.ok(tank(await a.wait(p=>p.type==='state'&&p.remaining<own.remaining)).reloadProgress>0);
  }finally{clearInterval(timer);await a.close();await b.close();}

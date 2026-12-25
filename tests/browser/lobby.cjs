@@ -3,11 +3,11 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright'),{fixture}=require('../helpers/server.cjs');
 const unityFixture=`window.createUnityInstance=async()=>{
- const instance={SendMessage(target,method,payload){if(method==='OnLobbyJoin'){window.joined=JSON.parse(payload);window.tankiLobbyResult(true,'');document.body.dataset.tankiScene=window.joined.map;window.dispatchEvent(new CustomEvent('tanki-scene',{detail:window.joined.map}));}},Quit(){return Promise.resolve();}};
+ const instance={SendMessage(target,method,payload){if(method==='EnterMatch')window.squadEntry=JSON.parse(payload);if(method==='OnLobbyJoin'){window.joined=JSON.parse(payload);window.tankiLobbyResult(true,'');document.body.dataset.tankiScene=window.joined.map;window.dispatchEvent(new CustomEvent('tanki-scene',{detail:window.joined.map}));}},Quit(){return Promise.resolve();}};
  setTimeout(()=>{window.tankiGarageTarget='Fixture Garage';document.body.dataset.tankiScene='Garage';window.dispatchEvent(new Event('tanki-garage-ready'));window.dispatchEvent(new CustomEvent('tanki-startup',{detail:{state:'garage-ready'}}));},100);return instance;
 };`;
 (async()=>{
- const maps=Object.fromEntries(['SandboxBattle','FoundryBattle','QuarryBattle'].map(name=>[name,require('../../scripts/spawns.cjs').source(name)]));
+ const maps=Object.fromEntries(require('../../network/matchmaking.cjs').MAPS.map(name=>[name,require('../../scripts/spawns.cjs').source(name)]));
  const f=await fixture({web:true,maps}),browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||undefined});
  try{
   const a=await browser.newContext({viewport:{width:1280,height:900}}),b=await browser.newContext({viewport:{width:390,height:844}});
@@ -23,6 +23,11 @@ const unityFixture=`window.createUnityInstance=async()=>{
    await p.waitForFunction(()=>typeof window.wardenHangar==='function'&&getComputedStyle(document.querySelector('#steel-hangar')).getPropertyValue('--loaded'));
    assert(await p.evaluate(()=>{
     window.cameraCommands=[];
+    window.loopEvents=[];
+    window.unityInstance.Module={
+     pauseMainLoop(){window.loopEvents.push('pause')},
+     resumeMainLoop(){window.loopEvents.push('resume')}
+    };
     const original=window.unityInstance.SendMessage;
     window.unityInstance.SendMessage=(target,method,command)=>{
      if(method==='HangarAction')window.cameraCommands.push(command);
@@ -47,6 +52,18 @@ const unityFixture=`window.createUnityInstance=async()=>{
    }
    await p.evaluate(()=>LibraryManager.library.WardenDeploy('QuarryBattle',-1));
    assert(await p.locator('#sw-deploy').isHidden());
+   await p.evaluate(()=>{
+    const schedule=window.setTimeout;
+    window.setTimeout=(fn,ms,...args)=>ms===45000?(window.stall=fn,0):schedule(fn,ms,...args);
+    window.wardenDeploy('SandboxBattle',0);
+    window.setTimeout=schedule;
+    window.stall();
+   });
+   assert(await p.locator('#sw-deploy [data-retry]').isVisible());
+   assert.equal(await p.locator('#sw-deploy progress').getAttribute('value'),null);
+   await p.evaluate(()=>window.wardenDeploy('SandboxBattle',.55));
+   assert(await p.locator('#sw-deploy aside').isHidden());
+   await p.evaluate(()=>window.wardenDeploy('SandboxBattle',-1));
    await save('hangar');
    await p.locator('.wd-contract').click();
    const ops=p.locator('.sw-operations');
@@ -102,6 +119,7 @@ const unityFixture=`window.createUnityInstance=async()=>{
    await p.evaluate(()=>{LibraryManager.library.TankiSceneChanged('Garage');LibraryManager.library.TankiGarageReady(window.fixtureGarage);});
    await p.evaluate(()=>window.wardenHangar(''));
    await p.locator('.sw-lobby-launcher').click();await p.locator('.sw-lobby').waitFor();
+   assert.deepEqual(await p.evaluate(()=>window.loopEvents),['pause']);
    await p.waitForFunction(()=>!document.querySelector('.sw-lobby-controls button').disabled);return p;
   }
   const host=await open(a,false),guest=await open(b,true);
@@ -144,12 +162,12 @@ const unityFixture=`window.createUnityInstance=async()=>{
   for(const page of [host,guest]){
    const dialog=page.locator('.sw-lobby');
    await dialog.locator('details').last().locator('summary').click();
-   for(const map of ['SandboxBattle','FoundryBattle','QuarryBattle']){
+   for(const map of require('../../network/matchmaking.cjs').MAPS){
     await dialog.locator('.sw-lobby-controls select').selectOption(map);
     await dialog.locator('.pilot-map img').evaluate(img=>img.decode());
     const buttons=dialog.locator('.pilot-map button');
     await buttons.nth(1).click();
-    assert.match(await dialog.locator('.terrain-card output strong').innerText(),/^B.*3 /);
+    assert.match(await dialog.locator('.terrain-card output strong').innerText(),['SandboxBattle','FoundryBattle','QuarryBattle'].includes(map)?/^B.*3 /:/^B.*0 /);
     await buttons.last().click();
     assert.equal(await buttons.last().getAttribute('aria-pressed'),'true');
     assert.match(await dialog.locator('.terrain-card output').innerText(),/^C/);
@@ -168,6 +186,9 @@ const unityFixture=`window.createUnityInstance=async()=>{
   await guest.getByRole('button',{name:'Refresh',exact:true}).click();await guest.getByRole('button',{name:'Accept',exact:true}).waitFor();
   await guest.getByRole('button',{name:'Accept',exact:true}).click();await guest.locator('.sw-lobby-selected h3').waitFor();
   for(const [p,width]of [[host,1280],[guest,390]]){
+   assert(await p.locator('.sw-lobby-controls button').first().isHidden());
+   assert.match(await p.locator('.sw-server-info').textContent(),/\d+ (мс|ms)/);
+   assert.equal(await p.locator('.sw-match-card').count(),1);
    const card=p.locator('.sw-match-card').first();
    await card.locator('img').evaluate(image=>image.decode());
    assert.equal(await card.locator('img').getAttribute('src'),'sector-2.jpg');
@@ -185,8 +206,21 @@ const unityFixture=`window.createUnityInstance=async()=>{
   await host.evaluate(()=>{window.unityInstance.SendMessage=window.savedSend;});
   await host.getByRole('button',{name:'Войти в бой',exact:true}).click();await host.waitForFunction(()=>!!window.joined);
   await guest.getByRole('button',{name:'Enter battle',exact:true}).click();await guest.waitForFunction(()=>!!window.joined);
+  assert.deepEqual(await host.evaluate(()=>window.loopEvents),['pause','resume','pause','resume']);
+  assert.deepEqual(await guest.evaluate(()=>window.loopEvents),['pause','resume']);
   const one=await host.evaluate(()=>window.joined),two=await guest.evaluate(()=>window.joined);
   assert.equal(one.room,two.room);assert.equal(one.map,'QuarryBattle');assert.equal(two.map,one.map);
+  // Reload from a stalled scene. A held place must be revalidated, never recreated.
+  await host.evaluate(r=>{
+   const schedule=window.setTimeout;
+   window.setTimeout=(fn,ms,...args)=>ms===45000?(window.stall=fn,0):schedule(fn,ms,...args);
+   window.wardenDeploy(r.map,.42,r.room,3);window.setTimeout=schedule;window.stall();
+  },one);
+  await Promise.all([host.waitForEvent('load'),host.locator('[data-retry]').click()]);
+  await host.waitForFunction(()=>window.joined?.room);
+  assert.equal(await host.evaluate(()=>window.joined.room),one.room);
+  assert.equal(await host.evaluate(()=>sessionStorage.getItem('warden.deploy.once')),null);
+  console.log('PASS single-use deployment retry and server-confirmed reservation');
   // Exercise the shipped WebGL socket glue in Chromium. Only the Emscripten string
   // conversion and Unity receiver are substituted. Transport and server are real.
   for(const p of [host,guest]){
@@ -203,6 +237,21 @@ const unityFixture=`window.createUnityInstance=async()=>{
   }
   await Promise.all([host,guest].map(p=>p.waitForFunction(()=>window.arenaState?.players.length===2)));
   assert.equal(await host.evaluate(()=>arenaState.match),await guest.evaluate(()=>arenaState.match));
+  const originalMatch=await host.evaluate(()=>arenaState.match);
+  await host.evaluate(()=>{
+   window.originalSocket=window.tankiArena;
+   window.originalSocket.close(4001,'test interruption');
+  });
+  await host.waitForFunction(()=>typeof window.wardenRetryNow==='function');
+  await host.evaluate(()=>{
+   window.arenaState=null;
+   LibraryManager.library.ArenaRetry();
+   LibraryManager.library.ArenaRetry();
+  });
+  await host.waitForFunction(()=>window.tankiArena!==window.originalSocket&&window.arenaState?.players.length===2);
+  assert.equal(await host.evaluate(()=>arenaState.match),originalMatch);
+  assert.equal(await host.evaluate(()=>window.wardenRetryNow),null);
+  console.log('PASS WebSocket reconnect to the same match without duplicate players');
   await guest.evaluate(()=>{
    wardenPilot.pref.touch=true;wardenPilot.pref.left=true;
    window.dispatchEvent(new Event('tanki-scene'));
@@ -231,8 +280,29 @@ const unityFixture=`window.createUnityInstance=async()=>{
   await guest.waitForFunction(()=>document.querySelector('.pilot-net').textContent.includes('#'));
   await host.evaluate(()=>LibraryManager.library.ArenaClose());
   await guest.evaluate(()=>LibraryManager.library.ArenaClose());
-  console.log('PASS three terrain maps, point heights, precision steering, F2, input and real WebSocket bridge, touch bounds 320/390/844');
+  console.log('PASS '+Object.keys(maps).length+' terrain maps, point heights, precision steering, F2, input and real WebSocket bridge, touch bounds 320/390/844');
   assert.equal(await guest.locator('.sw-lobby-launcher').isVisible(),false);assert.deepEqual(errors,[]);
+  // Returning to the garage must suppress automatic re-entry for this squad seat.
+  await host.route('**/player/squad',async route=>{
+   const response=await route.fetch(),data=await response.json();
+   await route.fulfill({response,json:{...data,entry:{map:'SandboxBattle',room:'held-squad'}}});
+  });
+  await host.evaluate(()=>{
+   window.wardenEntry={room:'held-squad'};
+   const schedule=window.setTimeout;
+   window.setTimeout=(fn,ms,...args)=>ms===45000?(window.stall=fn,0):schedule(fn,ms,...args);
+   window.wardenDeploy('SandboxBattle',.16);window.setTimeout=schedule;window.stall();
+  });
+  await Promise.all([host.waitForEvent('load'),host.locator('[data-back]').click()]);
+  await host.waitForFunction(()=>document.body.dataset.tankiScene==='Garage');
+  await host.evaluate(()=>document.querySelector('.sw-launch').click());
+  const resume=host.getByRole('button',{name:'Вернуться в бой',exact:true});
+  await resume.waitFor({timeout:8000});
+  assert.equal(await host.evaluate(()=>window.squadEntry),undefined);
+  await resume.click();
+  await host.waitForFunction(()=>window.squadEntry?.room==='held-squad',null,{timeout:8000});
+  assert.deepEqual(errors,[]);
+  console.log('PASS squad seat waits for explicit resume after returning to garage');
   console.log('PASS RU/EN lobby, real accounts, quick match, friend invitation, same-room handoff, 390/1280; Unity boundary stubbed');
  }finally{await browser.close();await f.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

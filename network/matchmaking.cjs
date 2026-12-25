@@ -1,6 +1,6 @@
 'use strict';
 const {randomUUID,randomBytes}=require('node:crypto');
-const MAPS=['SandboxBattle','FoundryBattle','QuarryBattle'];
+const MAPS=['SandboxBattle','FoundryBattle','QuarryBattle','PolarBattle','RuinsBattle','ForestBattle','VolcanoBattle','PortBattle','NeonBattle','HeliosBattle','LockBattle','PripyatBattle','ChernobylBattle','StationBattle','BreakwaterBattle','MesaBattle'];
 const capacity=4, reserveMs=45000, expandMs=8000;
 function league(p){return Math.min(3,Math.floor((p?.rating||0)/100));}
 function participant(rooms,id){
@@ -142,6 +142,6 @@ function createLobby(db,clock=Date.now){
    leader:party[0]===p,group:!!groupOf(p),invite:invitations.get(p.id)?.group.members[0].name,
    queued:q?{mode:q.mode,map:q.map,climate:q.climate,seconds:Math.floor((now-q.since)/1000)}:null,entry:pending(rooms,p)};
  }
- return {handle,idOf,pump,leave};
+ return {handle,idOf,pump,leave,squadIds:p=>squad(p).map(member=>member.id)};
 }
 module.exports={createLobby,advanceTeams,participant,league,canWatch,watchEntry,MAPS};

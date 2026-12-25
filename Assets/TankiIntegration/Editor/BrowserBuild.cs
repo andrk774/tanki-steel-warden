@@ -18,6 +18,7 @@ namespace TankiIntegration.Editor
             PaintCatalog.Validate();
             ExtraArenaInstaller.Install();
             OpenArenaInstaller.Install();
+            FrontierInstaller.Install();
             string output = Path.GetFullPath("Builds/WebGLStaging");
             Directory.CreateDirectory(output);
             // Uncompressed files also work with a simple local HTTP server.
@@ -66,6 +67,17 @@ namespace TankiIntegration.Editor
                     EditorUtility.SetDirty(browserLighting);
                     Lightmapping.lightingSettings = browserLighting;
                     AssetDatabase.SaveAssets();
+                }
+                if (scene.name.EndsWith("Battle", StringComparison.Ordinal))
+                {
+                    // Arena cameras use a solid sky and runtime trilight. Avoid importing
+                    // an unrelated skybox reflection into the WebGL lighting probe.
+                    RenderSettings.skybox = null;
+                    RenderSettings.reflectionIntensity = 0f;
+                    RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+                    RenderSettings.ambientSkyColor = new Color(.64f,.72f,.8f);
+                    RenderSettings.ambientEquatorColor = new Color(.42f,.47f,.51f);
+                    RenderSettings.ambientGroundColor = new Color(.27f,.28f,.25f);
                 }
                 EditorSceneManager.MarkSceneDirty(scene);
                 EditorSceneManager.SaveScene(scene);

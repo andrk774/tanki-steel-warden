@@ -173,6 +173,42 @@ def detail(o, tag):
     if tag == 'Cannon barrel':
         for y in [-0.77, -0.45, 0.42, 0.75]:
             piece('10206', (0, y, 0), (1.11, 0.022, 1.11), 'rim')
+def render_module(name, hull, output_path):
+    # The first two Blender sources contain a complete loadout. Split them
+    # at the bearing so that CSS can compose any of the 143 pairs.
+    directory = Path('Design/Warden')
+    source = {'Twins':'Hunter','Smoky':'Titan'}.get(name,name)
+    path = directory / (source+'.blend')
+    if not path.exists():
+        path = directory/'Modules'/(source+'.blend')
+    if not path.exists():
+        return False
+    types = ('Hull','Wheel','Link','Swing arm') if hull else ('Turret','Barrel','Hatch')
+    with bpy.data.libraries.load(str(path.resolve())) as (src, dst):
+        dst.objects = [o for o in src.objects if o.split('.')[0] in types]
+    objects = list(dst.objects)
+    anchor = next(o for o in objects if o.name.split('.')[0]==types[0])
+    anchor.parent = None
+    anchor.location = (0,0,0)
+    for obj in objects:
+        s.collection.objects.link(obj)
+    s.frame_set(1)
+    if hull:
+        offset = V((0,anchor.get('mount_y',-.2 if name=='Titan' else -.15),
+                      anchor.get('mount_z',1.36 if name=='Titan' else 1.62)))
+    else:
+        offset = V((0,0,0))
+    direction = V((-8,8,3.1))
+    face(cam,direction)
+    cam.location = offset + direction - cam.rotation_euler.to_matrix() @ V((0,.32,0))
+    cam.data.ortho_scale = 7.35
+    s.render.filepath = output_path
+    bpy.ops.render.render(write_still=True)
+    for obj in objects:
+        bpy.data.objects.remove(obj,do_unlink=True)
+    return True
+
+
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 output = Path(args[0] if args else 'Assets/WebGLTemplates/TankiGarage/media/parts').resolve()
 output.mkdir(parents=True, exist_ok=True)
@@ -181,6 +217,8 @@ for part in sorted(rules['hulls'] + rules['weapons'], key=lambda x: x['name'] no
     name = part['name']
     out = str(output / (name.replace(' ', '-') + '.webp'))
     if args[1:] and name not in args[1:]:
+        continue
+    if render_module(name,part in rules['hulls'],out):
         continue
     src = (D / 'GarageParts/Resources/GarageParts' / (name + '.prefab')).read_text()
     tags = {}

@@ -6,6 +6,19 @@ const {destination}=require('./developer.cjs');
 const layouts={
  SandboxBattle:[[-24,10],[0,0],[30,-8]],
  FoundryBattle:[[-30,12],[0,0],[30,12]],
+ PolarBattle:[[-32,0],[0,0],[32,0]],
+ RuinsBattle:[[-32,-3],[0,0],[32,3]],
+ ForestBattle:[[-32,3],[0,0],[32,-3]],
+ VolcanoBattle:[[-32,0],[0,0],[32,0]],
+ PortBattle:[[-32,-1],[0,0],[32,1]],
+ HeliosBattle:[[-32,-2],[0,0],[32,2]],
+ LockBattle:[[-32,2],[0,0],[32,-2]],
+ PripyatBattle:[[-32,-1],[0,0],[32,1]],
+ StationBattle:[[-32,-2],[0,0],[32,2]],
+ BreakwaterBattle:[[-32,2],[0,0],[32,-2]],
+ MesaBattle:[[-32,-1],[0,0],[32,1]],
+ ChernobylBattle:[[-32,1],[0,0],[32,-1]],
+ NeonBattle:[[-32,3],[0,0],[32,-3]],
  QuarryBattle:[[-24,-18],[0,0],[24,14]]
 };
 const sites=new WeakMap();

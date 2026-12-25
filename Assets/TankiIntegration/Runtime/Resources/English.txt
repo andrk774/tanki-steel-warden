@@ -33,6 +33,17 @@
 Загрузка  |Loading  
 Загрузка полигона…|Loading arena…
 Загрузка профиля…|Loading profile…
+ПОЛЯРНАЯ БАЗА|POLAR BASE
+МЁРТВЫЙ ГОРОД|DEAD CITY
+ЛЕСНОЙ РУБЕЖ|FOREST LINE
+ВУЛКАН|VOLCANO
+ПОРТ|PORT
+НЕОНОВЫЙ МЕГАПОЛИС|NEON METROPOLIS
+ДРОН ЩИТА|SHIELD DRONE
+ГЕЛИОС|HELIOS
+ШЛЮЗ|LOCK
+ПРИПЯТЬ|PRIPYAT
+ЧЕРНОБЫЛЬ|CHERNOBYL
 КАРЬЕР|QUARRY
 КОМАНДЫ|TEAMS
 КОРПУСА|HULLS

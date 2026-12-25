@@ -43,7 +43,7 @@ namespace TankiIntegration
             if (!info.chosenTurret) info.chosenTurret = info.tanksList.unlockedTurrets.First(t => t);
             if (info.chosenAbilities == null) info.chosenAbilities = new List<AbilityCard>();
             if (string.IsNullOrWhiteSpace(info.enterName)) info.enterName = "Командир";
-            levels = new[]{SandboxBattle.SceneName,"FoundryBattle","QuarryBattle"}.Concat(info.levelsList.unlockedLevels).Where(Application.CanStreamedLevelBeLoaded).Distinct().ToArray();
+            levels = new[]{SandboxBattle.SceneName,"FoundryBattle","QuarryBattle"}.Concat(Frontiers.Names).Concat(info.levelsList.unlockedLevels).Where(Application.CanStreamedLevelBeLoaded).Distinct().ToArray();
             if (levels.Length == 0) levels = new[] { "Level 1" };
             AudioListener.volume = PlayerPrefs.GetFloat("GarageVolume", .7f);
             returnFont=interfaceFont;
@@ -118,9 +118,9 @@ namespace TankiIntegration
             pale = Mat("Concrete", new Color(.16f,.19f,.23f), .15f);
             var floor = DeckSteel("Side workshops", 9, 24);
             var ends = DeckSteel("End workshops", 6, 9);
-            var cladding = Mat("Workshop bays", new Color(.79f,.86f,.98f), .19f, .33f);
+            var cladding = Mat("Workshop bays", new Color(.43f,.55f,.64f), .19f, .33f);
             cladding.mainTexture = Resources.Load<Texture2D>("WorldArt/Factory");
-            blue = Mat("Arc blue", new Color(.04f,.45f,1), .1f, .5f, true);
+            blue = Mat("Arc blue", new Color(.07f,.56f,.69f), .1f, .5f, true);
             yellow = Mat("Safety yellow", new Color(.8f,.47f,.07f), .25f);
             white = Mat("Work light", new Color(.64f,.8f,1), 0, .4f, true);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
@@ -166,7 +166,7 @@ namespace TankiIntegration
                     Vector3 p=new Vector3(x+3.5f*Mathf.Cos(a),7.4f+3.5f*Mathf.Sin(a),-15);
                     Vector3 q=new Vector3(x+3.5f*Mathf.Cos(b),7.4f+3.5f*Mathf.Sin(b),-15);
                     Beam("Reactor frame", p, q, .4f, dark);
-                    p.z=-14.65f;q.z=-14.65f; Beam("Reactor arc",p,q,.14f,blue);
+                    p.z=-14.65f;q.z=-14.65f; Beam("Reactor arc",p,q,.085f,j%12<8?blue:metal);
                 }
                 for(int j=0;j<8;j++)
                 {
@@ -203,7 +203,7 @@ namespace TankiIntegration
             }
             var sun=new GameObject("Hangar key light").AddComponent<Light>();sun.type=LightType.Directional;
             sun.color=new Color(1,.94f,.86f);sun.intensity=1.05f;sun.shadows=LightShadows.Soft;sun.shadowBias=.025f;sun.shadowNormalBias=.15f;sun.transform.rotation=Quaternion.Euler(48,-25,0);
-            var fill=new GameObject("Cool rim light").AddComponent<Light>();fill.type=LightType.Directional;fill.color=new Color(.52f,.67f,.9f);fill.intensity=.48f;fill.transform.rotation=Quaternion.Euler(35,160,0);
+            var fill=new GameObject("Cool rim light").AddComponent<Light>();fill.type=LightType.Directional;fill.color=new Color(.51f,.79f,1f);fill.intensity=.68f;fill.transform.rotation=Quaternion.Euler(35,160,0);
             var glow=new GameObject("Reactor glow").AddComponent<Light>();glow.type=LightType.Point;glow.color=cyan;glow.intensity=2;glow.range=23;glow.transform.position=new Vector3(0,6,-9);
             cam=new GameObject("Garage Camera").AddComponent<Camera>();cam.tag="MainCamera";cam.fieldOfView=40;cam.nearClipPlane=.1f;cam.farClipPlane=90;
             cam.backgroundColor=new Color(.025f,.045f,.08f);cam.clearFlags=CameraClearFlags.SolidColor;cam.gameObject.AddComponent<AudioListener>();
@@ -217,7 +217,36 @@ namespace TankiIntegration
             model=new GameObject("Tank display").transform;model.position=new Vector3(0,1.18f,0);
             DetailHangar();
             RoundDisplayPlatform();
+            // Recessed inspection bays. These fixtures share the static hangar batches.
+            var amberLamp=Mat("Service amber",new Color(1,.43f,.085f),0,.4f,true);
+            foreach(float side in new[]{-1f,1f})
+            {
+                for(int row=0;row<4;row++)
+                {
+                    float z=row*8-12;
+                    for(int edge=-1;edge<=1;edge+=2)
+                    {
+                        Vector3 jamb=new Vector3(side*17.2f,3.7f,z+edge*3.45f);
+                        Box("Door jamb",jamb,new Vector3(.42f,7.4f,.58f),dark);
+                        Box("Softbox",jamb-Vector3.right*(side*.23f),new Vector3(.055f,4.6f,.16f),white);
+                        for(int k=0;k<3;k++)
+                            Box("Clearance marks",jamb+new Vector3(-side*.24f,-3.34f+k*.29f,0),
+                                new Vector3(.04f,.13f,.52f),yellow,new Vector3(22*edge,0,0));
+                    }
+                    Box("Bay header",new Vector3(side*17.2f,7.3f,z),new Vector3(.55f,.72f,7.45f),metal);
+                    for(int k=0;k<=row;k++)
+                        Box("Bay index",new Vector3(side*16.9f,7.3f,z+.39f*(k-row*.5f)),
+                            new Vector3(.05f,.34f,.22f),amberLamp,new Vector3(20,0,0));
+                }
+                for(int k=0;k<5;k++)
+                {
+                    Vector3 p=new Vector3(side*3.72f,1.1f,(k-2)*2.55f);
+                    Box("Lift channel",p,new Vector3(.24f,.06f,2.41f),dark);
+                    Box("Lift guide",p+Vector3.up*.04f,new Vector3(.095f,.035f,2.22f),k==0||k==4?amberLamp:white);
+                }
+            }
             CombineArchitecture();
+            Forge27.Workshop(transform);
             BuildMovingBay(sun,fill); SetBay(WardenStyle.Active.bay);
             PositionCamera();
         }
@@ -350,9 +379,11 @@ namespace TankiIntegration
             var mount=WorkshopModels.Mount(hull);
             var turret=Visual(turretAsset?turretAsset.transform:shownTurret.prefabOfTurret.transform,hull);turret.gameObject.SetActive(true);
             turret.position=mount?mount.position:hull.position+Vector3.up;turret.localRotation=Quaternion.identity;
+            bool fitted=!customHull && WardenModels.FitHull(hull,shownHull.Name,turret);
+            bool fittedGun=!customGun && WardenModels.FitGun(turret,shownTurret.Name);
             RareCosmetics.Apply(hull,turret,baseSkin);
-            if (hullAsset && !customHull) BorealTrim.Fit(hull, shownHull.Name, false);
-            if (turretAsset && !customGun) BorealTrim.Fit(turret, shownTurret.Name, true);
+            if (hullAsset && !customHull && !fitted) BorealTrim.Fit(hull, shownHull.Name, false);
+            if (turretAsset && !customGun && !fittedGun) BorealTrim.Fit(turret, shownTurret.Name, true);
             if (customHull || customGun) Debug.Log("WORKSHOP_PREVIEW: "+hullAsset.name+" / "+turretAsset.name);
             // Extracted native meshes use the same Unity coordinates and mount hierarchy.
             var renderers=preview.GetComponentsInChildren<Renderer>();
@@ -568,16 +599,31 @@ namespace TankiIntegration
         }
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")]
-        static extern void WardenDeploy(string scene,float progress);
+        static extern void WardenDeploy(string scene,float progress,string room="",int mission=-1,string trial="");
 #else
-        static void WardenDeploy(string scene,float progress){}
+        static void WardenDeploy(string scene,float progress,string room="",int mission=-1,string trial=""){}
 #endif
+        [System.Serializable] class Deployment {public string map; public int mission;}
+        [UnityEngine.Scripting.Preserve]
+        public void RetryDeployment(string json)
+        {
+            if(loading || !AdminProfileSync.Ready)return;
+            var request=JsonUtility.FromJson<Deployment>(json);
+            int index=System.Array.IndexOf(levels,request.map);
+            if(index<0 || !request.map.EndsWith("Battle"))return;
+            levelIndex=index;
+            BattleEntry.Room=null;
+            BattleEntry.AutoStart=request.mission==7||request.mission==8||request.mission==9;
+            if(BattleEntry.AutoStart)PlayerPrefs.SetInt("Sandbox.Mission",request.mission);
+            StartCoroutine(Launch());
+        }
         IEnumerator Launch()
         {
             if(loading)yield break;loading=true;openGate=true;launch.interactable=false;CloseModal();
             info.SaveGame();PlayerPrefs.Save();
             string destination=levels[levelIndex];
-            WardenDeploy(destination,0);
+            WardenDeploy(destination,0,BattleEntry.Room??"",BattleEntry.AutoStart?PlayerPrefs.GetInt("Sandbox.Mission",0):-1,
+                SandboxBattle.PendingTrial==null?"":JsonUtility.ToJson(SandboxBattle.PendingTrial));
             message.text="Загрузка полигона…";
             yield return new WaitForSecondsRealtime(.78f);
             var op=SceneManager.LoadSceneAsync(destination);

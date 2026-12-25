@@ -15,10 +15,17 @@ namespace TankiIntegration.Editor
             var report=new Report();
             string[] hulls={"Wasp","Hunter","Titan","Dictator","Hornet","Viking","Mammoth"};
             string[] guns={"Smoky","Firebird","Twins","Railgun","M65 Vulcan"};
-            foreach(string hull in hulls)foreach(string gun in guns)
+            var allHulls=new List<string>(hulls);
+            var allGuns=new List<string>(guns);
+            allHulls.AddRange(ConceptSeries.Hulls);
+            allGuns.AddRange(ConceptSeries.Guns);
+            foreach(string hull in allHulls)foreach(string gun in allGuns)
             {
                 var body=Resources.Load<GameObject>("GarageParts/"+hull);var turret=Resources.Load<GameObject>("GarageParts/"+gun);
-                if(!body || !turret || !Resources.Load<TextAsset>("TrackGeometry/"+hull))throw new Exception("Incomplete loadout "+hull+" / "+gun);
+                string pack=gun=="Smoky"?"Titan":gun=="Twins"?"Hunter":gun;
+                if(!body || !turret || body.GetComponentsInChildren<WardenTracks>().Length!=2 ||
+                   (!ConceptSeries.Contains(hull) && !Resources.Load<TextAsset>("TrackGeometry/"+hull)) ||
+                   !Resources.Load<TextAsset>("Warden"+hull) || !Resources.Load<TextAsset>("Warden"+pack))throw new Exception("Incomplete loadout "+hull+" / "+gun);
                 foreach(var prefab in new[]{body,turret})
                 {
                     var meshes=prefab.GetComponentsInChildren<MeshFilter>();

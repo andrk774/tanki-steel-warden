@@ -218,3 +218,46 @@ test('network peers receive vertical gun aim without moving the gameplay muzzle'
   assert.equal(sim.muzzleHeight(a),before);
  }
 });
+
+test('plasma clearance tests the next barrel including its radius, without consuming it',()=>{
+ const {map,room,sim,players:[p]}=setup();
+ Object.assign(p,{x:0,z:0,gun:'Twins',fire:true,cooldown:0});
+ const cast=map.cast;
+ map.cast=(o,d,len,r)=>r>.15 && d.x<0 && d.z>0 ? {distance:len*.75}:cast(o,d,len,r);
+ const view=()=>sim.packet(room,p);
+ assert.equal(view().nextSide,-1);
+ assert.equal(view().obstructed,true);
+ sim.tick(room,.05,0);
+ assert.equal(room.projectiles.length,0);
+ assert.equal(room.shots[0].impact,true);
+ assert.equal(view().nextSide,1);
+ assert.equal(view().obstructed,false);
+ p.cooldown=0;
+ sim.tick(room,.05,0);
+ assert.equal(room.projectiles.length,1);
+ assert.equal(view().nextSide,-1);
+});
+
+test('sustained steering reduces drive speed symmetrically and preserves a standing pivot',()=>{
+ function motion(turn,drive){
+  const {room,sim,players:[p]}=setup();
+  Object.assign(p,{x:0,z:0,drive,turn,turnSpeed:turn*85,speed:drive*p.maxSpeed});
+  sim.tick(room,.05,0);
+  return p;
+ }
+ const left=motion(-1,1),right=motion(1,1),pivot=motion(1,0);
+ assert(left.speed<motion(0,1).speed);
+ assert.equal(left.speed,right.speed);
+ assert.equal(pivot.speed,0);
+ assert(pivot.yaw>0);
+});
+
+test('incoming bearing is personal and ignores protected hits',()=>{
+ const {room,sim,players:[p,,enemy]}=setup();
+ sim.damage(room,p,enemy,5,{x:1,y:0,z:0});
+ assert.equal(sim.packet(room,p).incomingYaw,-Math.PI/2);
+ assert.equal(sim.packet(room,enemy).incomingYaw,0);
+ p.protectedUntil=room.elapsed+1;
+ sim.damage(room,p,enemy,5,{x:-1,y:0,z:0});
+ assert.equal(sim.packet(room,p).incomingYaw,-Math.PI/2);
+});

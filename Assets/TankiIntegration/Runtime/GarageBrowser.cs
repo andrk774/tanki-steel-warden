@@ -37,7 +37,7 @@ namespace TankiIntegration
                 paint=info.chosenSkin?info.chosenSkin.Name:"",module=GameLanguage.Tr(BattleModule.Names[ModuleProgress.Slot(0)]),
                 map=levels[levelIndex],title=GameLanguage.Tr(SandboxBattle.MapTitle(levels[levelIndex])),index=levelIndex,total=levels.Length,
                 armor=Mathf.RoundToInt(BattleRules.Armor(hull)*BattleRules.ArmorMultiplier(hull)),
-                shield=Mathf.RoundToInt(BattleRules.Shield(hull)),speed=BattleRules.MoveSpeed(hull)*BattleRules.SpeedMultiplier(hull),version=Application.version
+                shield=Mathf.RoundToInt(BattleRules.Shield(hull)),speed=BattleRules.MoveSpeed(hull)*BattleRules.SpeedMultiplier(hull),version="30"
             });
             if(json==lastView&&webActive)return;
             webActive=WardenHangar(json)==1;

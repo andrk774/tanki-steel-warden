@@ -2,6 +2,10 @@ const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const base=path.join(__dirname,'Builds'),live=path.join(base,'WebGL');
 const source=fs.existsSync(path.join(base,'WebGLStaging','index.html'))?path.join(base,'WebGLStaging'):live;
 const build=path.join(source,'Build');
+if(source!==live)for(const f of fs.readdirSync(build).filter(f=>f.endsWith(".framework.js"))){
+ const file=path.join(build,f),raw=fs.readFileSync(file,"utf8"),fixed=require("./scripts/fix-web-audio.cjs")(raw);
+ if(fixed!==raw)fs.writeFileSync(file,fixed);
+}
 const digest=crypto.createHash('sha256');for(const file of fs.readdirSync(build).filter(f=>/\.(wasm|data|js)$/.test(f)).sort())digest.update(fs.readFileSync(path.join(build,file)));
 const name='release-'+digest.digest('hex').slice(0,16),destination=path.join(live,name);
 if(!fs.existsSync(destination)){fs.mkdirSync(destination);fs.cpSync(build,path.join(destination,'Build'),{recursive:true});if(fs.existsSync(path.join(source,'StreamingAssets')))fs.cpSync(path.join(source,'StreamingAssets'),path.join(destination,'StreamingAssets'),{recursive:true});}

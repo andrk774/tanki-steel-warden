@@ -17,7 +17,7 @@
         sampler2D _MainTex;
         fixed4 _Color;
         half _Glossiness;
-        struct Input { float2 uv_MainTex; };
+        struct Input { float2 uv_MainTex; float3 worldPos; };
         void sway(inout appdata_full v)
         {
             float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
@@ -28,7 +28,9 @@
         void surf(Input IN, inout SurfaceOutputStandard o)
         {
             fixed4 color = tex2D(_MainTex, IN.uv_MainTex) * _Color;
-            o.Albedo = color.rgb; o.Alpha = color.a; o.Smoothness = _Glossiness; o.Metallic = 0;
+            half sun = saturate(IN.uv_MainTex.y*.7 + .24*sin(dot(IN.worldPos.xz,float2(.21,.32))));
+            half3 tint = lerp(half3(.58,.81,.87),half3(1.24,1.05,.63),sun);
+            o.Albedo = color.rgb*tint; o.Emission=color.rgb*sun*.08; o.Alpha = color.a; o.Smoothness = _Glossiness; o.Metallic = 0;
         }
         ENDCG
     }

@@ -21,13 +21,13 @@ for(const src of ['Assets','Packages','ProjectSettings','network','scripts','tes
  fs.cpSync(src,path.join(target,src),{recursive:true,filter:f=>!f.split(path.sep).includes('node_modules')});
 }
 run(editor,['-batchmode','-nographics','-quit','-buildTarget','WebGL','-projectPath',target,
- '-executeMethod','TankiIntegration.Editor.BrowserBuild.Build','-logFile',path.join(target,'build.log')],target);
+ '-executeMethod','TankiIntegration.Editor.ModeValidation.Build','-logFile',path.join(target,'build.log')],target);
 if(!fs.readFileSync(path.join(target,'build.log'),'utf8').includes('TANKI_WEBGL_BUILD_OK'))throw Error('Build not confirmed');
 const npm=process.platform==='win32'?'npm.cmd':'npm';
 run(npm,['ci','--ignore-scripts'],target);
 run(npm,['ci','--ignore-scripts','--prefix','network'],target);
 for(const file of ['pack-webgl.cjs','publish-webgl.cjs'])run(process.execPath,[file],target);
 run(process.execPath,['scripts/spawns.cjs','--export'],target);
-run(process.execPath,['tests/browser/game.cjs'],target);
-fs.writeFileSync(path.join(target,'VERIFIED.txt'),'Steel Warden 0.3.0 · protocol 2 revision 3 · profile 2\n');
+for(const check of ['scripts/check-supplies.cjs','scripts/check-frontiers.cjs','tests/browser/game.cjs'])run(process.execPath,[check],target);
+fs.writeFileSync(path.join(target,'VERIFIED.txt'),'Steel Warden v33 · protocol 2 revision 3 · profile 2\n');
 console.log('Verified local release',target);

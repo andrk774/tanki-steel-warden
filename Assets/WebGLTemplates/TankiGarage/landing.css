@@ -32,3 +32,27 @@
  .sw-hero:before{background:linear-gradient(#07121deb,transparent 21%,#07121d20 36%,#08131d 64%)}
  #tanki-landing .sw-hero h1{font-size:clamp(54px,15vw,82px)}
 }
+
+/* Keep the first action reachable in a landscape phone viewport. */
+@media(orientation:landscape) and (max-height:540px) and (max-width:1100px){
+ #tanki-landing .sw-header{height:54px;margin:0 5vw;gap:12px}
+ #tanki-landing .sw-brand{font-size:13px;gap:8px}
+ #tanki-landing .sw-emblem{width:32px;height:32px;font-size:21px}
+ #tanki-landing .sw-hero{margin-top:-54px;min-height:100svh;align-items:center;padding:65px 5vw 14px}
+ #tanki-landing .sw-cover{height:100%;object-position:54% 52%}
+ #tanki-landing .sw-hero:before{background:linear-gradient(90deg,#05111bfa 0%,#06121fc2 31%,transparent 72%),linear-gradient(#051320b3,transparent 27%,transparent 72%,#07141e)}
+ #tanki-landing .sw-hero h1{font-size:clamp(42px,14svh,68px);margin:12px 0 15px}
+ #tanki-landing .sw-intro{font-size:14px;max-width:min(45vw,355px);line-height:1.35;margin:0 0 15px}
+ #tanki-landing .sw-actions{gap:18px}
+ #tanki-landing .sw-hero .sw-button{min-height:44px;gap:22px;padding:10px 19px}
+ #tanki-landing .sw-actions+.sw-note,#tanki-landing .sw-hero .sw-note{margin:7px 0 0}
+ #tanki-landing .sw-hero .sw-text-button{display:inline-flex;align-items:center;min-height:36px;text-shadow:0 1px 3px #02090d}
+}
+@media(orientation:landscape) and (max-height:359px){
+ #tanki-landing .sw-hero .sw-intro{display:none}
+}
+@media(orientation:portrait) and (max-width:520px){
+ #tanki-landing .sw-actions{gap:12px}
+ #tanki-landing .sw-hero .sw-button{min-height:48px;padding:11px 18px;gap:21px}
+ #tanki-landing .sw-hero .sw-text-button{display:inline-flex;align-items:center;min-height:42px;font-size:13px}
+}

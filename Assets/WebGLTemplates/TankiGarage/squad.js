@@ -13,7 +13,7 @@
  const roster=el('section',undefined,'sw-board'),shortcut=button('Tab',()=>showBoard(!boardHeld),'sw-tab');
  roster.hidden=menu.hidden=shortcut.hidden=true;document.body.append(menu,dialog,shortcut,roster);
  const garage=()=>document.body.dataset.tankiScene==='Garage'&&document.body.classList.contains('in-game');
- const maps=[['SandboxBattle','day','Sandbox','Sandbox'],['FoundryBattle','day','Литейная','Foundry'],['QuarryBattle','day','Карьер','Quarry'],['SandboxBattle','night','Sandbox · ночь','Sandbox · night'],['FoundryBattle','night','Литейная · ночь','Foundry · night'],['QuarryBattle','night','Карьер · ночь','Quarry · night'],['QuarryBattle','winter','Карьер · зимний рейд','Quarry · winter raid']];
+ const maps=[['SandboxBattle','day','Sandbox','Sandbox'],['FoundryBattle','day','Литейная','Foundry'],['QuarryBattle','day','Карьер','Quarry'],['SandboxBattle','night','Sandbox · ночь','Sandbox · night'],['FoundryBattle','night','Литейная · ночь','Foundry · night'],['QuarryBattle','night','Карьер · ночь','Quarry · night'],['QuarryBattle','winter','Карьер · зимний рейд','Quarry · winter raid'],['HeliosBattle','day','Гелиос','Helios'],['LockBattle','day','Шлюз','Lock'],['PripyatBattle','day','Припять','Pripyat'],['StationBattle','day','Северная станция','North Station'],['BreakwaterBattle','day','Ледовый порт','Ice Harbor'],['MesaBattle','day','Медный каньон','Copper Canyon'],['ChernobylBattle','day','Чернобыль','Chernobyl'],['NeonBattle','day','Неоновый мегаполис','Neon Metropolis'],['PortBattle','day','Порт','Port'],['VolcanoBattle','day','Вулкан','Volcano'],['ForestBattle','day','Лесной рубеж','Forest Line'],['RuinsBattle','day','Мёртвый город','Dead City'],['PolarBattle','day','Полярная база','Polar Base']];
  let last=null,serial=0,pending=false,started=false,boardHeld=false,table,me,state,observer=false,startTimer;
  function labels(){
   menu.textContent=t('ОТРЯД','SQUAD');menu.hidden=!garage();
@@ -32,7 +32,7 @@
  dialog.onclose=()=>document.getElementById('unity-canvas')?.focus();
  const openFriends=()=>{dialog.close();document.querySelector('.friends-launcher')?.click();};
  function launch(entry){
-  if(!garage()||!window.unityInstance||started||document.getElementById('unity-loading-bar').style.display!=='none')return;
+  if(!garage()||!window.unityInstance||started||document.body.classList.contains('sw-loading-map')||document.getElementById('unity-loading-bar').style.display!=='none')return;
   started=true;window.wardenEntry=entry;
   for(const modal of document.querySelectorAll('dialog[open]'))modal.close();
   document.getElementById('unity-canvas').focus();
@@ -57,11 +57,15 @@
   if(d.group&&!search)controls.append(button(t('Покинуть отряд','Leave squad'),()=>act('leave')));
   if(d.members.length>1)controls.append(button(t('Чат отряда','Squad chat'),()=>{dialog.close();window.wardenChat('party');}));
   get('.sw-tip').textContent=t('Рейтинг ','Rating ')+d.rating+t(' · Отряд до 4 игроков. Командир запускает поиск для всех.',' · Up to 4 players. The leader starts matchmaking for everyone.');
-  mode.disabled=arena.disabled=!lead||!!search;
+  mode.disabled=arena.disabled=!lead||!!search||!!d.entry;
   if(search)mode.value=search.mode;
   if(search)arena.value=String(maps.findIndex(x=>x[0]===search.map&&x[1]===search.climate));
   const actions=get('.match-actions');actions.replaceChildren();
-  if(search)actions.append(button(t('Отменить поиск','Cancel search'),()=>act('cancel')));
+  if(d.entry)actions.append(button(t('Вернуться в бой','Resume match'),()=>{
+   window.wardenDeferredRoom=null;
+   refresh();
+  },'sw-go'));
+  else if(search)actions.append(button(t('Отменить поиск','Cancel search'),()=>act('cancel')));
   else if(lead){
    actions.append(button(t('Найти бой','Find match'),()=>act('queue'),'sw-go'));
    const close=button(t('Закрытый бой','Private match'),()=>act('private'));close.disabled=d.members.length<2;actions.append(close);
@@ -93,7 +97,8 @@
    const r=await fetch('/player/squad',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,map,climate,mode:mode.value,...extra})});
    const d=await r.json();if(!r.ok)throw Error(d.error||t('Ошибка запроса','Request failed'));
    if(!garage()||stamp!==serial)return;
-   if(d.entry){launch(d.entry);return;}
+   if(d.entry && d.entry.room!==window.wardenDeferredRoom){launch(d.entry);return;}
+   if(!d.entry)window.wardenDeferredRoom=null;
    if(action!=='list')status.textContent=action==='invite'?t('Приглашение отправлено','Invitation sent'):'';
    if(JSON.stringify(last)!==JSON.stringify(d)){last=d;render(d);}
   }catch(e){if(stamp===serial){status.textContent=e.message;if(action!=='list'&&!dialog.open)dialog.showModal();}}

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Steel Warden — танковый WebGL-прототип. Собери танк, освой пять операций и играй вместе с друзьями."><title>Steel Warden — Ангар</title>
+<html lang="ru"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Steel Warden — танковый WebGL-прототип. Собери танк, освой пять операций и играй вместе с друзьями."><title>Steel Warden v33 · Стальной фронт</title>
 <link rel="stylesheet" href="loading.css">
 <link rel="stylesheet" href="interface.css">
 </head>
@@ -26,21 +26,23 @@
 const canvas=document.getElementById('unity-canvas');
 const compactDevice=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
 const config={dataUrl:'Build/{{{ DATA_FILENAME }}}',frameworkUrl:'Build/{{{ FRAMEWORK_FILENAME }}}',codeUrl:'Build/{{{ CODE_FILENAME }}}',streamingAssetsUrl:'StreamingAssets',companyName:{{{ JSON.stringify(COMPANY_NAME) }}},productName:{{{ JSON.stringify(PRODUCT_NAME) }}},productVersion:{{{ JSON.stringify(PRODUCT_VERSION) }}},devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5)};
-if(matchMedia('(pointer:coarse)').matches){
- const pixels=Math.max(1,innerWidth*innerHeight);
- config.devicePixelRatio=Math.min(config.devicePixelRatio,compactDevice?.9:1.1,Math.sqrt((compactDevice?720000:1040000)/pixels));
- // Let Unity own the buffer after initial sizing so dynamic resolution is stable.
- config.matchWebGLToCanvasSize=false;
- let viewport='';
- function sizePhone(){
-  const key=innerWidth+'x'+innerHeight;
-  if(viewport===key||!innerWidth||!innerHeight)return;
-  viewport=key;
-  canvas.width=Math.round(innerWidth*config.devicePixelRatio);
-  canvas.height=Math.round(innerHeight*config.devicePixelRatio);
- }
- sizePhone();
- window.addEventListener('resize',sizePhone);
-}else if(compactDevice)config.devicePixelRatio=1;
+// Limit the Unity buffer on touch devices. DOM menus retain native resolution.
+if(compactDevice||matchMedia('(pointer: coarse)').matches){
+ const budget=compactDevice?640000:1000000;
+ const area=Math.max(1,innerWidth*innerHeight);
+ config.devicePixelRatio=Math.min(config.devicePixelRatio,Math.sqrt(budget/area),compactDevice?.9:1.05);
+}
+// Unity owns the drawing buffer between actual viewport resizes.
+ // CSS keeps the canvas full screen even at the lowest graphics tier.
+config.matchWebGLToCanvasSize=false;
+let lastWidth=0,lastHeight=0;
+function resizeWardenBuffer(){
+ const w=Math.round(innerWidth*config.devicePixelRatio),h=Math.round(innerHeight*config.devicePixelRatio);
+ if(!w||!h||(lastWidth===w&&lastHeight===h))return;
+ canvas.width=lastWidth=w;
+ canvas.height=lastHeight=h;
+}
+resizeWardenBuffer();
+window.addEventListener('resize',resizeWardenBuffer);
 const loader=document.createElement('script');loader.src='Build/{{{ LOADER_FILENAME }}}';
 </script><link rel="stylesheet" href="pilot.css"><script src="pilot.js"></script><script src="briefing.js"></script><script src="startup.js?v=2"></script><script src="landing.js"></script></body></html>

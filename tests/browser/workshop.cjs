@@ -12,16 +12,17 @@ const {createServer}=require('../../serve-webgl.cjs');
  const server=createServer({root,admin:{directory}});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const url='http://127.0.0.1:'+server.address().port;
- const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']});
+ let browser;
  try{
-  const ctx=await browser.newContext({viewport:{width:1280,height:760},deviceScaleFactor:1});
+  browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),headless:true,args:process.env.SW_EGL?['--use-gl=angle','--use-angle=gl-egl','--ozone-platform=x11','--ignore-gpu-blocklist','--disable-gpu-watchdog']:['--enable-unsafe-swiftshader']});
+  const ctx=await browser.newContext({viewport:{width:1280,height:760},deviceScaleFactor:Number(process.env.SW_DPR)||1});
   const reg=await ctx.request.post(url+'/auth/register',{data:{username:'Workshop',password:'local-workshop-test'}});
   assert.equal(reg.status(),200);
-  const p=await ctx.newPage(),errors=[],events=[];
-  const shot=async name=>{await p.waitForTimeout(950);if(output)await p.screenshot({path:path.join(output,name+'.png'),timeout:30000})};
+  const p=await ctx.newPage(),errors=[],events=[];p.setDefaultTimeout(150000);
+  const shot=async name=>{await p.waitForTimeout(950);if(output)await p.screenshot({path:path.join(output,name+'.png'),timeout:120000})};
   p.on('pageerror',e=>errors.push(e.message.slice(0,200)));
   p.on('console',m=>{
-   const msg=m.text();
+   const msg=m.text();if(/Error|failed|warning/i.test(msg))console.log(msg.slice(0,180));
    if(/WORKSHOP_|SANDBOX_READY|SANDBOX_TANK: player|ARENA_JOIN|TANKI_GARAGE_READY/.test(msg)){
     console.log(msg.trim().slice(0,160));events.push(msg);
    }
@@ -33,7 +34,7 @@ const {createServer}=require('../../serve-webgl.cjs');
    async function start(){
     await p.goto(url,{waitUntil:'domcontentloaded'});
     await p.locator('[data-play]').first().click({timeout:20000});
-    await p.locator('#steel-hangar .atelier').waitFor({timeout:100000});
+    await p.locator('#steel-hangar .atelier').waitFor({timeout:360000});
     await p.locator('.atelier').click();
    }
    const val=id=>p.locator('#wd-'+id).inputValue();
@@ -81,7 +82,7 @@ const {createServer}=require('../../serve-webgl.cjs');
    await select('towerModel','');await select('bay','0');
    await shot('original');await p.locator('.discard').click();
    await p.locator('#steel-hangar [data-action=training]').click();
-   await p.waitForFunction(()=>document.body.dataset.tankiScene==='SandboxBattle',null,{timeout:80000});
+   await p.waitForFunction(()=>document.body.dataset.tankiScene==='SandboxBattle',null,{timeout:300000});
    for(let i=0;i<120&&!server.arena.rooms.size;i++)await p.waitForTimeout(250);
    const room=[...server.arena.rooms.values()][0];
    assert(room?.training);
@@ -110,9 +111,9 @@ const {createServer}=require('../../serve-webgl.cjs');
    assert(events.some(s=>s.includes('SANDBOX_READY')));
    assert.deepEqual(errors,[]);
    console.log('PASS workshop: cancel, apply, reload, training, camera and hangar switch');
-  }catch(error){await shot('failed').catch(()=>{});throw error;}
+  }catch(error){console.log(await p.locator('body').innerText({timeout:4000}).catch(()=>''));await shot('failed').catch(()=>{});throw error;}
  }finally{
-  await browser.close();
+  await browser?.close();
   for(const ws of server.arena.wss.clients)ws.terminate();
   server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
   fs.rmSync(directory,{recursive:true,force:true});

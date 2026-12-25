@@ -3,11 +3,11 @@
   let opened = false;
   const copy = {
     ru: {
-      update:'0.3 · Условия боя',balance:'Перед боем проверь оснащение. Для награды в сетевом матче нужны 60 секунд активности и активный соперник. В одиночной операции — победа и 30 секунд активности. Обучение и закрытые бои без наград.',
+      update:'v33 · Стальной фронт',balance:'Перед боем проверь оснащение. Для награды в сетевом матче нужны 60 секунд активности и активный соперник. В одиночной операции — победа и 30 секунд активности. Обучение и закрытые бои без наград.',
       modes: 'Режимы', garage: 'Твой танк', footage: 'Кадры игры', play: 'Играть',
-      eyebrow: 'ТАНКОВЫЕ БОИ · БРАУЗЕРНЫЙ ПРОТОТИП',
-      intro: 'Собери свой танк. Освой полигон. Выходи на арену вместе с другом.',
-      watch: 'Смотреть обзор', note: 'Для игры нужен аккаунт. Управление — клавиатура и мышь.',
+      eyebrow: 'V33   /   СТАЛЬНОЙ ФРОНТ',
+      intro: 'Прорвись через депо Северной станции, удержи мосты Ледового порта и обойди противника в Медном каньоне.',
+      watch: 'Смотреть обзор', note: 'Для игры нужен аккаунт. Управляй касанием или с клавиатуры.',
       scene: '01 / ПОЛИГОН SANDBOX', sceneNote: 'Реальный кадр локальной WebGL-сборки',
       modesTitle: 'У каждого боя — своя задача.', modesIntro: 'Начни с обучения, затем выбирай операцию и сложность.',
       operations: ['Зачистка', 'Три волны', 'Оборона', 'Командный бой', 'Захват точек'],
@@ -24,11 +24,11 @@
       screenshotAlt: 'Бой танка на полигоне Sandbox', garageAlt: 'Танк в ангаре Steel Warden', languages: 'Язык', skip: 'К режимам игры',
     },
     en: {
-      update:'0.3 · Match rules',balance:'Check your loadout. Multiplayer rewards require 60 active seconds and an active opponent. Solo rewards require a win and 30 active seconds. No rewards in training or private games.',
+      update:'v33 · Steel Front',balance:'Check your loadout. Multiplayer rewards require 60 active seconds and an active opponent. Solo rewards require a win and 30 active seconds. No rewards in training or private games.',
       modes: 'Modes', garage: 'Your tank', footage: 'Game footage', play: 'Play',
-      eyebrow: 'TANK COMBAT · BROWSER PROTOTYPE',
-      intro: 'Build your tank. Learn the ropes. Enter the arena with a friend.',
-      watch: 'Watch overview', note: 'An account is required. Play with a keyboard and mouse.',
+      eyebrow: 'V33   /   STEEL FRONT',
+      intro: 'Break through North Station, hold the bridges at Ice Harbor and outflank the enemy in Copper Canyon.',
+      watch: 'Watch overview', note: 'An account is required. Touch controls or keyboard and mouse.',
       scene: '01 / SANDBOX ARENA', sceneNote: 'Actual frame from a local WebGL build',
       modesTitle: 'Every battle has a purpose.', modesIntro: 'Start with training, then choose your operation and difficulty.',
       operations: ['Elimination', 'Three waves', 'Base defence', 'Team battle', 'Control points'],
@@ -90,5 +90,5 @@
   page.querySelectorAll('[data-play]').forEach(el => el.addEventListener('click', openGame));
   page.querySelectorAll('[data-lang]').forEach(el => el.addEventListener('click', () => { language = el.dataset.lang; try { localStorage.setItem('tanki.language', language); } catch {} labels(); }));
   labels();
-  if (new URLSearchParams(location.search).has('auth')) openGame();
+  if (window.wardenResumeGarage || new URLSearchParams(location.search).has('auth')) openGame();
 })();

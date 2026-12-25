@@ -1,4 +1,5 @@
 'use strict';
+const cup=require('./cup.cjs');
 const round=require('./round.cjs');
 const points=require('./control-points.cjs');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
@@ -18,7 +19,30 @@ const training=require('./training.cjs');
 function allowedHost(host,port){return typeof host==='string'&&['127.0.0.1:'+port,'localhost:'+port,'[::1]:'+port].includes(host.toLowerCase());}
 function attachArena(server,options={}){
  const base=options.base||path.join(__dirname,'../Builds'),rules=options.rules||JSON.parse(fs.readFileSync(path.join(base,'arena-rules.json'),'utf8'));
- const maps=new Map();for(const name of MAPS){const data=options.maps?.[name]||JSON.parse(fs.readFileSync(path.join(base,'arena-'+name+'.json'),'utf8')),map=geometry(data);maps.set(name,{data,map,sim:createSimulation(data,map,rules)});}
+ // WebGL guests only need the current battlefield. Keep server startup validation eager.
+ const maps=new Map();
+ for(const name of MAPS){
+  let ctx;
+  function build(){
+   if(ctx)return ctx;
+   const data=options.maps?.[name]||JSON.parse(fs.readFileSync(path.join(base,'arena-'+name+'.json'),'utf8'));
+   const map=geometry(data);
+   return ctx={data,map,sim:createSimulation(data,map,rules)};
+  }
+  maps.set(name,options.lazyMaps?{
+   get data(){return build().data;},get map(){return build().map;},get sim(){return build().sim;}
+  }:build());
+ }
+ const cupMaps=new Map(),atlasMaps=new WeakMap();
+ function contextFor(r){
+  if(!r.front)return maps.get(r.map);
+  if(r.atlas){
+   if(!atlasMaps.has(r))atlasMaps.set(r,cup.atlasArena(r,rules));
+   return atlasMaps.get(r);
+  }
+  if(!cupMaps.has(r.map))cupMaps.set(r.map,cup.arena(r.map,maps.get(r.map).data,rules));
+  return cupMaps.get(r.map);
+ }
  const rooms=new Map(),wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
  const lobby=require('./lobby.cjs').createLobby(rooms,maps);
  const send=(ws,message)=>{if(ws.readyState!==WebSocket.OPEN)return;if(ws.bufferedAmount>262144){ws.terminate();return;}ws.send(JSON.stringify(message));};
@@ -66,7 +90,8 @@ function attachArena(server,options={}){
     }
     let candidate=rooms.get(m.room);
     const seat=candidate?.seats?.get(ws.account?.id);
-    if((candidate?.teamBattle||m.room.startsWith('mm-'))&&(!seat||seat.until<=Date.now()||m.solo!==undefined)){
+    if((candidate?.front||m.room.startsWith('cup-'))&&(!candidate?.front||!ws.account||!(candidate.reservations?.get(ws.account.id)>Date.now()))){reject('Cup reservation required');return;}
+    if((candidate?.teamBattle&&!candidate.front||m.room.startsWith('mm-'))&&(!seat||seat.until<=Date.now()||m.solo!==undefined)){
      reject('Reservation required');return;
     }
     if(candidate&&(candidate.solo!==undefined||m.solo!==undefined)){reject('Private solo operation');return;}
@@ -78,17 +103,18 @@ function attachArena(server,options={}){
     room=candidate||{id:crypto.randomUUID(),practice,solo:m.solo,map:m.map,players:new Map(),elapsed:0,started:false,finished:false,shots:[],projectiles:[]};
     const level=part=>Math.max(0,Math.min(3,ws.account?.upgrades?.find(u=>u.part===part)?.level||0));
     player={id:crypto.randomBytes(8).toString('hex'),accountId:ws.account?.id,activeSeconds:0,hull:m.hull,gun:m.gun,hullLevel:level(m.hull),gunLevel:level(m.gun),ws,kills:0,assists:0,captures:0,startXP:ws.account?.xp||0,matchXP:0,deaths:0,lastInput:now,hp:0,moduleSlots:ws.account?.modules?.slots.slice(),moduleLevels:ws.account?.modules?.levels.slice()};
-    if(!sim.spawn(player,room)){player=null;reject('No free spawn');return;}
+    if(!(room.front?cup.join(room,player,contextFor(room)):sim.spawn(player,room))){player=null;reject('No free spawn');return;}
     player.name=ws.account?.name;player.league=league(ws.account);player.avatar=ws.account?.avatar;
     if(seat){player.team=seat.team;room.seats.delete(player.accountId);player.protectedUntil=room.elapsed+2;}
     room.players.set(player.id,player);
     lobby.consume(room,ws.account?.id);
+    if(room.front)cup.fill(room,contextFor(room).sim);
     if(room.mode==='points'&&!room.points)points.install(room,maps.get(m.map).data,sim);
     if(room.solo===7)training.install(room,player);
     else if(room.solo!==undefined){try{solo.install(room,sim,maps.get(m.map).data,m.difficulty);}catch{room=null;player=null;reject('Solo map unavailable');return;}}
     rooms.set(m.room,room);clearTimeout(timeout);send(ws,{type:'welcome',revision:3,protocol:2,id:player.id,room:m.room,map:m.map,practice:!!room.practice,developer:developer.permitted(ws.account,room)});return;
    }
-   if(m.type==='rematch'&&player){round.vote(room,player,maps.get(room.map));return;}
+   if(m.type==='rematch'&&player){if(room.front)return;round.vote(room,player,maps.get(room.map));return;}
    if(m.type==='signal'&&player){
     if(room.teamBattle&&room.started&&!room.finished&&room.points?.[m.point]&&Number.isInteger(m.point)
        &&now>=(player.nextSignal||0)&&['defend','attack','help'].includes(m.kind)){
@@ -101,7 +127,7 @@ function attachArena(server,options={}){
    if(m.type==='developer'&&player){const result=developer.command(ws.account,room,player,m,maps.get(room.map).map,now);send(ws,{type:'developer-result',...result});return;}
    if(m.type==='repeat-step'&&player&&room.solo===7){training.repeat(room,player,m.step);return;}
    if(m.type==='module'&&player&&Number.isInteger(m.slot)&&m.slot>=0&&m.slot<4){const id=player.moduleSlots?.[m.slot];
-    if(maps.get(room.map).sim.activate(room,player,m.slot))player.moduleActivations=(player.moduleActivations||0)+1;
+    if(contextFor(room).sim.activate(room,player,m.slot))player.moduleActivations=(player.moduleActivations||0)+1;
     else{
      const left=Math.ceil((player.moduleReady?.[id]||0)-room.elapsed);
      const reason=room.finished?'Матч завершён':!room.started?'Дождитесь старта':player.hp<=0?'Дождитесь возрождения':
@@ -141,14 +167,18 @@ function attachArena(server,options={}){
     if(room.seats?.size||room.reservations?.size)continue;
     for(const o of room.observers||[])o.ws.close(1000,'Match ended');
     for(const [name,r]of rooms)if(r===room)rooms.delete(name);continue;}
-   const context=maps.get(room.map);
+   const context=contextFor(room);
+   if(room.front&&!room.finished){
+    if(room.players.size<cup.capacity(room))cup.fill(room,context.sim);
+    cup.steer(room,context,now);
+   }
    if(room.solo!==undefined&&room.solo!==7&&!room.finished)solo.steer(room,context.map,now,context.sim);
    context.sim.tick(room,.05,now);
    if(room.mode==='points'){
     points.advance(room,context.sim,.05);
     if(room.finished&&!room.rewardSettled)points.finalize(room);
    }
-   advanceTeams(room);
+   if(room.front)cup.advance(room,context,.05);else advanceTeams(room);
    if(room.solo===7)training.advance(room,[...room.players.values()].find(p=>!p.bot),context.map);
    else if(room.solo!==undefined)solo.advance(room,context.sim,.05);
    if(room.solo!==7)require('./supply-drops.cjs').tick(room,context.data,context.map,(...args)=>{
@@ -168,17 +198,45 @@ function attachArena(server,options={}){
    if(table){room.nextRoster=now+1000;room.lastRosterSize=room.players.size;}
    for(const p of room.players.values()){
     if(p.bot||p.disconnectedUntil)continue;
-    const packet=maps.get(room.map).sim.packet(room,p);
+    // On a slow guest device there may be several ticks between input frames.
+    // Skip the complete player/ability projection, but retain a bounded FX queue.
+    const ready=!room.front||p.sentInput!==p.lastInput||!p.sentAt||now-p.sentAt>=500;
+    if(room.front&&!room.observers?.size&&!room.observers?.length&&(!ready||p.ws.bufferedAmount>=65536)){
+     if(room.shots.length){
+      const queue=p.pendingFx??=[];
+      for(const shot of room.shots)queue.push(shot);
+      if(queue.length>12)queue.splice(0,queue.length-12);
+     }
+     if(board&&p.ws.bufferedAmount<65536)send(p.ws,board);
+     continue;
+    }
+    const packet=contextFor(room).sim.packet(room,p);
+    if(room.front)packet.cup=cup.packet(room,p);
     packet.tick=ticks;packet.match=room.id;
     packet.activeSeconds=Math.floor(p.activeSeconds||0);
     packet.requiredSeconds=room.practice||room.closed||room.solo===7?0:room.solo===undefined?60:30;
     if(room.finished){
+     if(options.onRoundEnd&&!room.summarySent){
+      room.summarySent=true;
+      options.onRoundEnd({xp:Math.max(0,Math.floor(p.matchXP||0)),kills:p.kills||0,captures:p.captures||0});
+     }
      packet.captureLog=room.captureLog;
-     packet.rematch=round.canRepeat(room);
+     packet.rematch=!room.front&&round.canRepeat(room);
      packet.votes=[...room.players.values()].filter(t=>t.repeat).length;
      packet.voted=!!p.repeat;
     }
-    send(p.ws,packet);if(board)send(p.ws,board);
+    // Pace large CTF snapshots to the receiving game's input frames.
+    // A slow renderer still receives fresh state twice per second.
+    if(!room.front || p.ws.bufferedAmount<65536){
+     if(ready){
+      if(p.pendingFx?.length){
+       send(p.ws,{...packet,shots:p.pendingFx.concat(packet.shots)});
+       p.pendingFx.length=0;
+      }else send(p.ws,packet);
+      if(room.front){p.sentInput=p.lastInput;p.sentAt=now;}
+     }
+     if(board)send(p.ws,board);
+    }
     for(const o of room.observers||[])if(o.friend===p){
      if(!o.ws.authValid()||!canWatch(o.ws.account,room,p)&&!room.finished){o.ws.close(1000,'Viewing ended');continue;}
      send(o.ws,packet);if(board)send(o.ws,board);

@@ -94,7 +94,7 @@ namespace TankiIntegration
         {
             owner=source;expires=Time.time+15;material=new Material(Shader.Find("Standard")){color=new Color(.12f,.25f,.3f)};
             material.EnableKeyword("_EMISSION");material.SetColor("_EmissionColor",new Color(0,.35f,.45f));
-            Part(PrimitiveType.Sphere,new Vector3(0,.55f,0),new Vector3(1.3f,.65f,1.3f));legs=new Transform[6];
+            FieldArt.Mine(transform,true);legs=new Transform[6];
             for(int i=0;i<6;i++){float a=i*Mathf.PI/3;legs[i]=Part(PrimitiveType.Cube,new Vector3(Mathf.Cos(a)*.75f,.25f,Mathf.Sin(a)*.75f),new Vector3(.85f,.13f,.16f));legs[i].localRotation=Quaternion.Euler(0,-i*60,20);}
             agent=gameObject.AddComponent<NavMeshAgent>();agent.radius=.65f;agent.height=1;agent.speed=11;agent.acceleration=20;agent.angularSpeed=240;agent.stoppingDistance=1.7f;agent.Warp(transform.position);
         }

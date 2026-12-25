@@ -97,3 +97,26 @@ test('a solo join cannot convert an existing public lobby into a bot operation',
  assert.equal(active.reservations.size,1);
  assert.equal(active.solo,undefined);
 });
+
+test('public lobby separates occupancy, live pilots and free seats for the squad',()=>{
+ const rooms=new Map(),maps=new Map([['SandboxBattle',{}]]);
+ const lobby=createLobby(rooms,maps,{clock:()=>100});
+ const a={id:'a'},b={id:'b'},accounts=[a,b];
+ const {room}=lobby.handle(a,{action:'quick',map:'SandboxBattle'},accounts).joined;
+ const r=rooms.get(room);
+ for(let i=0;i<6;i++)r.players.set(i,{accountId:'p'+i,disconnectedUntil:i===0?200:0});
+ rooms.set('private',{closed:true,map:'SandboxBattle',mode:'points',players:new Map(),seats:new Map([['a',{until:200}]])});
+ const view=lobby.handle(a,{action:'list'},accounts,['a','b']);
+ assert.equal(view.online,5);
+ assert.equal(view.rooms.length,1);
+ assert.equal(view.rooms[0].free,1);
+ assert.equal(view.rooms[0].needed,1);
+ assert.equal(view.groupSize,2);
+ assert.equal(view.privateMatch.mode,'points');
+ assert.equal(lobby.handle(b,{},accounts).privateMatch,null);
+ r.players.set(6,{accountId:'p6'});
+ const full=lobby.handle(a,{},accounts,['a','b']).rooms[0];
+ assert.equal(full.free,0);
+ assert.equal(full.available,1);
+ assert.equal(full.needed,1);
+});

@@ -29,7 +29,10 @@ Shader "TankiIntegration/QuarrySurface"
             fixed3 stone = tex2D(_MainTex, p.zy).rgb * w.x
                          + tex2D(_MainTex, p.xz).rgb * w.y
                          + tex2D(_MainTex, p.xy).rgb * w.z;
-            o.Albedo = stone * _Color.rgb;
+            float level=IN.worldPos.y*1.9+sin(IN.worldPos.x*.38)+.6*sin(IN.worldPos.z*.56);
+            half vein=smoothstep(.74,.97,sin(level))*saturate(1-w.y);
+            half3 oxide=lerp(half3(.89,.83,.75),half3(1.28,.89,.62),vein);
+            o.Albedo=stone*_Color.rgb*oxide*(.93+.13*sin(level*.57));
             o.Smoothness = _Glossiness;
             o.Alpha = 1;
         }

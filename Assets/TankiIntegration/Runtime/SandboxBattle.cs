@@ -11,8 +11,8 @@ namespace TankiIntegration
     {
         public const int WorldLayer=26, TankLayer=27;
         public const string SceneName="SandboxBattle";
-        public static string MapTitle(string scene)=>scene=="FoundryBattle"?"ЛИТЕЙНАЯ":scene=="QuarryBattle"?"КАРЬЕР":scene==SceneName?"SANDBOX":scene.Replace("Level ","ПОЛИГОН 0");
-        public string MapName=>MapTitle(SceneManager.GetActiveScene().name);
+        public static string MapTitle(string scene)=>Frontiers.Index(scene)>=0?Frontiers.Title(scene):scene=="FoundryBattle"?"ЛИТЕЙНАЯ":scene=="QuarryBattle"?"КАРЬЕР":scene==SceneName?"SANDBOX":scene.Replace("Level ","ПОЛИГОН 0");
+        public string MapName=>cup!=null&&cup.atlas>0?cup.title:MapTitle(SceneManager.GetActiveScene().name);
         public NavMeshData navigation;
         public Vector3[] spawnPoints;
         public Font interfaceFont;
@@ -23,6 +23,45 @@ namespace TankiIntegration
         public int Difficulty {get;private set;}=1;
         public int Mission {get;private set;}
         int wave=1;float nextWave,holdProgress;
+        ReplayStrip replay;
+        BattleTank observerTarget;
+        bool lastDeath;
+        void Director(){
+            if(playerTank.dead&&!lastDeath&&replay)replay.Mark();
+            lastDeath=playerTank.dead;
+            if(!watching&&!playerTank.dead){observerTarget=null;return;}
+            if(!Running)return;
+            if(Input.GetKeyDown(KeyCode.C)&&AdminProfileSync.InputFocused){
+                int at=observerTarget?bots.IndexOf(observerTarget)+1:0;
+                observerTarget=null;
+                for(int j=at;j<bots.Count;j++){
+                    var ally=bots[j];
+                    if(ally && !ally.dead && (watching||teamBattle&&ally.team==playerTank.team)){
+                        observerTarget=ally;break;
+                    }
+                }
+            }
+            if(!observerTarget||observerTarget.dead)return;
+            var focus=observerTarget.Target;
+            var dir=Vector3.up*6-observerTarget.transform.forward*10;
+            cameraRig.transform.position=focus+dir.normalized*BattleCamera.ClearDistance(focus,focus+dir,.4f,1<<WorldLayer);
+            cameraRig.transform.LookAt(focus);
+        }
+        void ReplayHud(){
+            if(focusHud||!Running)return;
+            var frame=replay?replay.Current:null;
+            if(frame){
+                Paint(new Rect(485,145,630,382),new Color(.02f,.036f,.05f,.96f));
+                Text("ПОВТОР    /    R  ЗАКРЫТЬ",500,147,500,28,smallStyle);
+                GUI.DrawTexture(new Rect(495,177,610,343),frame,ScaleMode.ScaleToFit);
+            }
+            string msg=playerTank.engineFault?"ДВИГАТЕЛЬ   ":playerTank.trackFault?"ГУСЕНИЦА   ":"";
+            if(playerTank.turretJammed)msg+="БАШНЯ ЗАКЛИНЕНА   ";
+            if(dose>0)msg+="☢  "+Mathf.RoundToInt(100*dose)+"%   ";
+            if(watching||playerTank.dead&&teamBattle)msg+="C  КАМЕРА    ";
+            if(replay&&replay.Available)msg+="R  ПОВТОР";
+            if(msg.Length>0){Paint(new Rect(28,230,494,37),new Color(.08f,.07f,.04f,.84f));Text(msg,38,231,480,34,smallStyle);}
+        }
         BattleEffects effects;
         BattleProjectiles projectiles;
         enum State { Briefing, Playing, Paused, Victory, Defeat, Draw }
@@ -57,8 +96,11 @@ namespace TankiIntegration
             PendingEntry=null;
             if(entry!=null && entry.map!=SceneManager.GetActiveScene().name)entry=null;
             if(entry!=null){Mission=3;roomName=entry.room;watching=!string.IsNullOrEmpty(entry.watch);}
-            string hull=watching?entry.hull:info.chosenHull.Name;
-            playerTank=CreateTank(true,hull,watching?entry.gun:info.chosenTurret.Name,watching?null:info.chosenSkin,BattleRules.Armor(hull)*BattleRules.ArmorMultiplier(hull),BattleRules.Shield(hull),BattleRules.MoveSpeed(hull)*BattleRules.SpeedMultiplier(hull),spawnPoints[0]);
+            trial=entry==null&&SceneManager.GetActiveScene().name==SceneName?PendingTrial:null;
+            PendingTrial=null;
+            if(trial!=null)Mission=4;
+            string hull=trial!=null?trial.Hull:watching?entry.hull:info.chosenHull.Name;
+            playerTank=CreateTank(true,hull,trial!=null?trial.Gun:watching?entry.gun:info.chosenTurret.Name,watching?null:info.chosenSkin,BattleRules.Armor(hull)*BattleRules.ArmorMultiplier(hull),BattleRules.Shield(hull),BattleRules.MoveSpeed(hull)*BattleRules.SpeedMultiplier(hull),spawnPoints[0]);
             playerTank.module=playerTank.gameObject.AddComponent<BattleModule>();playerTank.module.Initialize(playerTank);
             SpawnWave();
             cameraRig=new GameObject("Sandbox follow camera").AddComponent<Camera>();cameraRig.tag="MainCamera";
@@ -84,14 +126,19 @@ namespace TankiIntegration
                 RenderSettings.fogEndDistance = 530;
                 FoundryArt.Install();
             }
-            if(entry!=null)ApplyClimate(entry.climate,sun);
+            FrontierClimate(sun);
+            if(entry!=null && frontier<0)ApplyClimate(entry.climate,sun);
             // Match the initial heading to the first reachable enemy.
             Vector3 facing=spawnPoints[1]-spawnPoints[0];facing.y=0;playerTank.transform.rotation=Quaternion.LookRotation(facing);
             viewYaw=playerTank.transform.eulerAngles.y;UpdateCamera(true);
             effects=gameObject.AddComponent<BattleEffects>();projectiles=gameObject.AddComponent<BattleProjectiles>();BrowserGraphics.Apply();
-            SetupAtmosphere(sun);PilotControls.Configure(cameraRig);focusHud=PilotControls.Focus;
+            PilotControls.Configure(cameraRig);SetupAtmosphere(sun);
+            if(BrowserGraphics.Level>0 && (PilotControls.Target<=0||PilotControls.Target>30))
+                replay=cameraRig.gameObject.AddComponent<ReplayStrip>();
+            Debug.Log("WARDEN_V25: replay="+(replay!=null)+" target="+PilotControls.Target);focusHud=PilotControls.Focus;
             TrainingCheckpoint(0);
-            if(entry!=null)ConnectNetwork();
+            if(trial!=null)StartTrial();
+            else if(entry!=null)ConnectNetwork();
             else if(BattleEntry.AutoStart)
             {
                 BattleEntry.AutoStart=false;
@@ -117,14 +164,17 @@ namespace TankiIntegration
             if(AdminProfileSync.InputFocused && (Input.GetKeyDown(KeyCode.Escape)||PilotControls.Tap(4)))
             {if(state==State.Playing)state=State.Paused;else if(state==State.Paused){BattleSoundSettings.Save();state=State.Playing;}}
             Time.timeScale=Running || networkActive?1:0;
+            if(Running){ScanSector();RunEscort();}
             if(Running)damageFlash=Mathf.MoveTowards(damageFlash,0,Time.deltaTime*.8f);
+            if(replay&&Running&&Input.GetKeyDown(KeyCode.R)&&AdminProfileSync.InputFocused)replay.Toggle();
             MeasureFrames();if(!watching)UpdateDeveloper();
             if(networkActive)UpdateNetwork();
             if(Running && !networkActive)
             {
                 elapsed+=Time.deltaTime;remaining=Mission==4?0:Mathf.Max(0,OperationSeconds-elapsed);
                 if(Mission!=4 && remaining<=0){if(TeamMode)FinishTeams("Время боя истекло");else Finish(false,"Время операции истекло");}
-                if(Mission==7)AdvanceTraining();else AdvanceMission();
+                if(trial!=null)MeasureTrial();
+                else if(Mission==7)AdvanceTraining();else AdvanceMission();
             }
             // Read-only development telemetry supports browser verification without gameplay shortcuts.
             if(Debug.isDebugBuild && Time.unscaledTime>telemetryAt)
@@ -133,7 +183,7 @@ namespace TankiIntegration
                 Debug.Log("SANDBOX_STATE: "+JsonUtility.ToJson(Snapshot()));
             }
         }
-        void LateUpdate(){if(playerTank){if(Running && !networkActive)ResolveContacts();UpdateCamera(false);TickAtmosphere();}}
+        void LateUpdate(){if(playerTank){if(Running && !networkActive)ResolveContacts();UpdateCamera(false);TickAtmosphere();Director();}}
         float cameraLead;
         void UpdateCamera(bool snap)
         {
@@ -171,10 +221,7 @@ namespace TankiIntegration
                 if(clear>=Vector3.Distance(traceStart,raised)-.01f)cameraPosition=raised;
                 else
                 {
-                    // Above a short wall or near a corner, move the raised camera closer to vertical.
-                    Vector3 overhead=traceStart+Vector3.up*6;
-                    float height=BattleCamera.ClearDistance(traceStart,overhead,.4f,1<<WorldLayer);
-                    if(height>cameraBoom)cameraPosition=traceStart+Vector3.up*height;
+                    cameraPosition=BattleCamera.CornerView(traceStart,raised,cameraPosition,.4f,1<<WorldLayer);
                 }
             }
             cameraRig.transform.position=cameraPosition;
@@ -182,24 +229,126 @@ namespace TankiIntegration
             float proximity=Mathf.SmoothStep(0,1,1-cameraBoom/8);
             cameraRig.transform.LookAt(Vector3.Lerp(smoothFocus,focus,proximity)+heading*Vector3.forward*(2.5f+2*proximity+cameraLead*(1-proximity)));
         }
-        public Vector3 MouseAim()
-        {
-            Ray ray=cameraRig.ScreenPointToRay(PilotControls.Aim);
-            foreach(var hit in Physics.RaycastAll(ray,350,(1<<WorldLayer)|(1<<TankLayer)).OrderBy(h=>h.distance))
-            {
-                var tank=hit.collider.GetComponent<BattleTank>();
-                if(tank==playerTank)continue;
-                return tank?tank.Target:hit.point;
+        // Shared by synchronous queries. A full buffer may omit the nearest wall.
+        readonly RaycastHit[] sightHits=new RaycastHit[32];
+        bool FirstContact(Ray ray,float length,BattleTank source,out RaycastHit nearest){
+            const int mask=(1<<WorldLayer)|(1<<TankLayer);
+            var list=sightHits;
+            int n=Physics.RaycastNonAlloc(ray,list,length,mask);
+            if(n==list.Length){list=Physics.RaycastAll(ray,length,mask);n=list.Length;}
+            float best=float.PositiveInfinity;nearest=default;
+            for(int i=0;i<n;i++){
+                var h=list[i];
+                if(h.distance>=best||h.collider.gameObject==source.gameObject)continue;
+                best=h.distance;nearest=h;
             }
-            return ray.GetPoint(110);
+            return best<float.PositiveInfinity;
         }
-        public bool CanSee(BattleTank source,BattleTank target)
-        {
+        public Vector3 MouseAim(){
+            Ray ray=cameraRig.ScreenPointToRay(PilotControls.Aim);
+            if(!FirstContact(ray,350,playerTank,out var hit))return ray.GetPoint(110);
+            var tank=hit.collider.GetComponent<BattleTank>();
+            return tank?tank.Target:hit.point;
+        }
+        public bool CanSee(BattleTank source,BattleTank target){
             if(target.module && target.module.Invisible && source.team!=target.team)return false;
             Vector3 origin=source.Muzzle,direction=target.Target-origin;
-            foreach(var hit in Physics.RaycastAll(origin,direction.normalized,direction.magnitude+.5f,(1<<WorldLayer)|(1<<TankLayer)).OrderBy(h=>h.distance))
-            {if(hit.collider.gameObject==source.gameObject)continue;return hit.collider.gameObject==target.gameObject;}
-            return false;
+            return FirstContact(new Ray(origin,direction.normalized),direction.magnitude+.5f,source,out var hit)
+                &&hit.collider.gameObject==target.gameObject;
+        }
+        bool SameSide(BattleTank bot)=>networkActive&&!networkSolo?teamBattle&&bot.team==playerTank.team:bot.team==0;
+        void ScanSector(){
+            if(Time.time<nextSweep)return;
+            nextSweep=Time.time+.14f;
+            foreach(var b in bots){
+                if(!b)continue;
+                if(b.dead){b.contactUntil=0;b.localSight=false;continue;}
+                if(SameSide(b)){
+                    var screen=cameraRig.WorldToViewportPoint(b.Target);
+                    if(screen.z<=0||screen.x<0||screen.x>1||screen.y<0||screen.y>1){b.localSight=false;continue;}
+                }
+                b.localSight=CanSee(playerTank,b);
+                if(b.localSight&&!SameSide(b)){b.contactUntil=Time.time+.8f;b.contactPoint=b.transform.position;}
+            }
+            // One allied spotter per sweep for the HUD only. Never reuse for gun aiming.
+            if(bots.Count==0)return;
+            for(int k=0;k<bots.Count;k++){
+                var ally=bots[spotterIndex++%bots.Count];
+                if(!ally||ally.dead||!SameSide(ally))continue;
+                foreach(var b in bots){
+                    if(!b||b.dead||SameSide(b)||b.localSight||(b.transform.position-ally.transform.position).sqrMagnitude>35*35)continue;
+                    if(CanSee(ally,b)){b.contactPoint=b.transform.position;b.contactUntil=Time.time+1.6f;}
+                }
+                break;
+            }
+        }
+        float nextSweep;int spotterIndex;
+        Vector3[] route23;
+        Transform[] convoy23;
+        float total23,travel23;
+        bool near23,blocked23;
+        Vector3 Along23(float d){
+            for(int i=1;i<route23.Length;i++){
+                var a=route23[i-1];var b=route23[i];float len=(a-b).magnitude;
+                if(d<=len)return Vector3.Lerp(a,b,d/Mathf.Max(.001f,len));
+                d-=len;
+            }
+            return route23[route23.Length-1];
+        }
+        void RunEscort(){
+            if(cup!=null && cup.operation>0)return;
+            if(frontier!=9||watching||!Running||playerTank.dead||networkActive&&(!networkStarted||networkFinished))return;
+            if(route23==null){
+                var path=new NavMeshPath();
+                Vector3 origin=playerTank.transform.position;
+                if(!NavMesh.SamplePosition(origin,out var start,6,NavMesh.AllAreas))return;
+                route23=System.Array.Empty<Vector3>();
+                foreach(var end in spawnPoints){
+                    if((end-start.position).sqrMagnitude<32*32)continue;
+                    if(!NavMesh.CalculatePath(start.position,end,NavMesh.AllAreas,path)||path.status!=NavMeshPathStatus.PathComplete)continue;
+                    route23=path.corners;break;
+                }
+                if(route23.Length<2){Debug.LogWarning("Escort path unavailable");return;}
+                for(int i=1;i<route23.Length;i++)total23+=Vector3.Distance(route23[i-1],route23[i]);
+                convoy23=new Transform[2];
+                for(int i=0;i<2;i++){
+                    var art=new FieldArt.Parts();
+                    art.Box(Vector3.zero,new Vector3(1.5f,.68f,2.4f),FieldArt.Steel,0);
+                    art.Box(Vector3.up*.44f,new Vector3(1.24f,.36f,1.83f),new Color(.95f,.56f,.1f),0);
+                    art.Box(Vector3.forward*1.22f,new Vector3(1.15f,.17f,.09f),Color.cyan,0);
+                    for(int sign=-1;sign<=1;sign+=2)
+                        art.Box(Vector3.right*sign*.87f-Vector3.up*.22f,new Vector3(.32f,.42f,2.6f),FieldArt.Ink,0);
+                    convoy23[i]=art.Build(transform,"Relay carrier");
+                }
+                Debug.Log("WARDEN_V25 escort route "+total23);
+            }
+            if(convoy23==null||travel23>=total23)return;
+            Vector3 lead=Along23(travel23);
+            near23=(lead-playerTank.transform.position).sqrMagnitude<16*16;
+            blocked23=false;
+            foreach(var b in bots)if(b&&!b.dead&&!SameSide(b)&&(!b.module||!b.module.Invisible)&&(b.transform.position-lead).sqrMagnitude<7*7){blocked23=true;break;}
+            if(near23&&!blocked23)travel23=Mathf.Min(total23,travel23+Time.deltaTime*3.6f);
+            for(int i=0;i<2;i++){
+                float d=travel23-i*4;
+                var unit=convoy23[i];
+                if(unit.gameObject.activeSelf!=(d>=0))unit.gameObject.SetActive(d>=0);
+                if(d<0)continue;
+                var tangent=Along23(d+1)-Along23(d-1);
+                unit.position=Along23(d)+Vector3.up*(.92f+.07f*Mathf.Sin(Time.time*3+i)*PilotControls.Motion);
+                if(tangent.sqrMagnitude>.001f)unit.rotation=Quaternion.LookRotation(tangent);
+            }
+            if(travel23>=total23)effects.PointAlarm();
+        }
+        void EscortPanel(){
+            if(convoy23==null||!Running||focusHud)return;
+            var delta=convoy23[0].position-playerTank.transform.position;
+            var local=playerTank.transform.InverseTransformDirection(delta);
+            var dot=Vector2.ClampMagnitude(new Vector2(local.x,-local.z)*1.1f,76);
+            Paint(new Rect(1469+dot.x,191+dot.y,10,10),Amber);
+            string title=travel23>=total23?"Колонна доставлена":blocked23?"Засада · очистите путь":near23?"Сопровождение":"К колонне · "+Mathf.RoundToInt(delta.magnitude)+" м";
+            HudPanel(new Rect(1374,305,200,53),Amber);
+            Text(title,1380,308,194,27,smallStyle);
+            Gauge(new Rect(1383,341,182,7),travel23/total23,Amber);
         }
         public void ChargeSound(BattleTank source){effects.Charge(source.EffectMuzzle);}
         public void ProjectileHit(BattleTank source,RaycastHit hit,Vector3 direction,float damage)
@@ -211,7 +360,7 @@ namespace TankiIntegration
         void ApplyHit(BattleTank source,BattleTank victim,float damage,Vector3 direction,bool count)
         {
             if(source.player && count){hits++;flashUntil=Time.time+.16f;}
-            effects.Hit(victim.Target,source.player);
+            effects.Armour(victim.Target);effects.Hit(victim.Target,source.player);
             victim.Impact(direction,ConceptSeries.WeaponBase(source.weaponName)=="Railgun"?2.5f:ConceptSeries.WeaponBase(source.weaponName)=="Smoky"?1.4f:.15f);
             victim.TakeDamage(damage,source);
         }
@@ -219,19 +368,25 @@ namespace TankiIntegration
         {
             if(!Running)return;
             if(source.module)source.module.Reveal();
-            if(source.player)shots++;
+            if(source.player){
+                shots++;
+                if(trial!=null)run.Shot(Vector3.Dot(source.transform.right,source.turret.forward));
+            }
             Vector3 origin=muzzle??source.Muzzle,end=origin+direction*source.Range;
             Vector3 flash=source.EffectMuzzle+(origin-source.Muzzle);
             BattleTank victim=null;
             // Start at the turret pivot: a barrel poking through a wall must not shoot through it.
-            Vector3 pivot=source.turret.position+Vector3.up*.15f;
-            if(Physics.Linecast(pivot,origin,out var barrelBlock,1<<WorldLayer))end=barrelBlock.point;
-            else if(ConceptSeries.WeaponBase(source.weaponName)=="Twins")
+            if(source.Blocked(origin,out var contact))
+            {
+                effects.Shot(source.weaponName,source.turret.position,contact,true,true,source);
+                return;
+            }
+            if(ConceptSeries.WeaponBase(source.weaponName)=="Twins")
             {
                 projectiles.Launch(source,origin,direction,damage);effects.Shot(source.weaponName,flash,flash+direction,false,false,source);return;
             }
             else if(BattleTrace.Cast(origin,direction,source.Range,0,source,out var hit)){end=hit.point;victim=hit.collider.GetComponent<BattleTank>();}
-            if(ConceptSeries.WeaponBase(source.weaponName)=="Firebird" && !Physics.Linecast(pivot,origin,1<<WorldLayer))
+            if(ConceptSeries.WeaponBase(source.weaponName)=="Firebird")
             {
                 bool counted=false;
                 for(int i=-1;i<bots.Count;i++)
@@ -250,7 +405,31 @@ namespace TankiIntegration
             }
             effects.Shot(source.weaponName,flash,end,victim || Vector3.Distance(origin,end)<source.Range-.1f,true,source);
         }
-        public void PlayerDamaged(float damage){damageFlash=Mathf.Max(damageFlash,Mathf.Clamp(damage/100,.12f,.45f));}
+        Vector3 incoming;
+        float incomingUntil;
+        public void PlayerDamaged(float damage,Vector3 from)
+        {
+            damageFlash=Mathf.Max(damageFlash,Mathf.Clamp(damage/100,.12f,.45f));
+            incoming=Vector3.ProjectOnPlane(from,Vector3.up);
+            incomingUntil=Time.time+.85f;
+        }
+
+        void DamageBearing()
+        {
+            if(Time.time>=incomingUntil || incoming.sqrMagnitude<.001f || playerTank.dead || watching)return;
+            Vector3 view=Vector3.ProjectOnPlane(cameraRig.transform.forward,Vector3.up);
+            float angle=Vector3.SignedAngle(view,incoming,Vector3.up);
+            var saved=GUI.matrix;
+            GUIUtility.RotateAroundPivot(angle,new Vector2(800,450));
+            float alpha=Mathf.Clamp01((incomingUntil-Time.time)*3);
+            for(int i=0;i<6;i++)
+            {
+                float width=4+5*i;
+                Paint(new Rect(798-width/2,321+i*3,width+4,6),new Color(0,0,0,alpha*.7f));
+                Paint(new Rect(800-width/2,322+i*3,width,3),new Color(1,.33f,.18f,alpha));
+            }
+            GUI.matrix=saved;
+        }
         public void MineExplosion(BattleTank source,Vector3 point,float multiplier=1)
         {
             effects.Explosion(point);
@@ -269,7 +448,7 @@ namespace TankiIntegration
             if(tank.player)Finish(false,"Ваш танк уничтожен");
             else if(tank.team==1)
             {
-                kills++;Debug.Log("SANDBOX_KILL: "+kills);
+                if(replay)replay.Mark();kills++;Debug.Log("SANDBOX_KILL: "+kills);
                 if(bots.All(b=>b.dead || b.team==0))
                 {if(Mission==0 || Mission==8 || Mission==9 && wave==2 || Mission==1 && wave==3)Finish(true,"");else nextWave=Time.time+5;}
             }
@@ -290,16 +469,18 @@ namespace TankiIntegration
             GameInfoSaver.instance.SaveGame();PlayerPrefs.Save();
             Debug.Log("SANDBOX_RESULT: "+(victory?"victory":"defeat")+"; kills="+kills+"; reward="+reward);
         }
-        public void RestartMission(){if(leaving)return;leaving=true;Time.timeScale=1;SceneManager.LoadScene(SceneManager.GetActiveScene().name);}
+        public void RestartMission(){if(leaving)return;if(trial!=null)PendingTrial=trial;leaving=true;Time.timeScale=1;SceneManager.LoadScene(SceneManager.GetActiveScene().name);}
         public void ReturnToGarage(){if(leaving)return;leaving=true;Time.timeScale=1;SceneManager.LoadScene("Garage");}
         void OnApplicationFocus(bool focus){if(!focus && Running)state=State.Paused;}
         void OnDestroy()
         {
-            ResetPilotGraphics();ReleaseClimate();ReleaseAtmosphere();exhibits.Dispose();
+            if(pavement28)Destroy(pavement28);if(grit28)Destroy(grit28);
+            ResetPilotGraphics();ReleaseClimate();ReleaseAtmosphere();exhibits.Dispose();if(tacticalPlate)Destroy(tacticalPlate);
             DestroySupplies();ReleaseGunParts();
             BattleSoundSettings.Save();
             if(networkActive)ArenaClose();
             if(networkBoltMaterial)Destroy(networkBoltMaterial);
+            if(beaconMaterial)Destroy(beaconMaterial);
             if(baseRingMaterial)Destroy(baseRingMaterial);
             if(objectiveMaterial)Destroy(objectiveMaterial);
             if(navInstance.valid)navInstance.Remove();
@@ -338,6 +519,41 @@ namespace TankiIntegration
             commandStyle=new GUIStyle(textStyle){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
             primaryStyle=new GUIStyle(commandStyle){normal={textColor=new Color(.04f,.09f,.12f)}};
         }
+        void WeaponBadge(string id)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            var steel=new Color(.38f,.55f,.63f);
+            var edge=new Color(.84f,.93f,.96f);
+            void Bar(float x,float y,float w,float h,Color c)=>Paint(new Rect(1265+x,777+y,w,h),c);
+            Bar(1,9,22,17,steel);
+            Bar(5,6,15,4,edge);
+            Bar(5,26,21,3,Mint);
+            Bar(5,14,8,6,Amber);
+            switch(ConceptSeries.WeaponBase(id))
+            {
+                case "Twins":
+                    Bar(19,9,28,5,edge);Bar(19,20,28,5,edge);
+                    Bar(41,8,5,7,Mint);Bar(41,19,5,7,Mint);
+                    break;
+                case "Railgun":
+                    Bar(17,12,36,3,edge);Bar(17,19,36,3,edge);
+                    for(int i=0;i<3;i++)Bar(21+i*7,10,3,14,Mint);
+                    break;
+                case "Firebird":
+                    Bar(19,12,13,10,edge);Bar(29,9,7,16,steel);
+                    Bar(36,13,8,8,Amber);Bar(44,15,6,4,edge);
+                    break;
+                case "M65 Vulcan":
+                    for(int i=0;i<3;i++)Bar(19,10+i*6,31,3,edge);
+                    Bar(26,8,5,19,steel);Bar(42,8,4,19,Amber);
+                    break;
+                default:
+                    Bar(19,14,28,6,edge);Bar(42,11,9,12,steel);Bar(47,13,4,8,Amber);
+                    break;
+            }
+            int series=System.Array.IndexOf(ConceptSeries.Guns,id);
+            for(int i=0;i<=series;i++)Bar(31+i*4,28,2,3,Mint);
+        }
         void Paint(Rect r,Color color){GUI.color=color;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;}
         void Text(string s,float x,float y,float w=700,float h=35,GUIStyle style=null){GUI.Label(new Rect(x,y,w,h),GameLanguage.Tr(s),style??textStyle);}
         static readonly Color Mint=new Color(.49f,.89f,.83f), Amber=new Color(1,.67f,.39f), Coral=new Color(1,.46f,.38f);
@@ -364,14 +580,19 @@ namespace TankiIntegration
         }
         void HudPanel(Rect rect,Color accent)
         {
-            Paint(rect,new Color(.023f,.053f,.08f,.92f));
+            Paint(new Rect(rect.x+2,rect.y+4,rect.width,rect.height),new Color(0,0,0,.24f));
+            Paint(rect,new Color(.016f,.046f,.067f,.96f));
+            Paint(new Rect(rect.x+4,rect.y+1,rect.width-4,rect.height*.44f),new Color(.21f,.44f,.53f,.14f));
+            Paint(new Rect(rect.xMax-22,rect.yMax-3,22,3),accent);
             Paint(new Rect(rect.x,rect.y,rect.width,1),new Color(.45f,.73f,.8f,.38f));
             Paint(new Rect(rect.x,rect.y,4,rect.height),accent);
         }
         void Gauge(Rect rect,float fraction,Color tint)
         {
             Paint(rect,new Color(.14f,.21f,.26f));
-            Paint(new Rect(rect.x,rect.y,rect.width*Mathf.Clamp01(fraction),rect.height),tint);
+            float filled=rect.width*Mathf.Clamp01(fraction);
+            Paint(new Rect(rect.x,rect.y,filled,rect.height),tint);
+            Paint(new Rect(rect.x,rect.y,filled,2),new Color(1,1,1,.44f));
             for(int i=1;i<10;i++)
                 Paint(new Rect(rect.x+rect.width*i*.1f,rect.y,2,rect.height),new Color(.02f,.06f,.08f,.72f));
         }
@@ -402,11 +623,19 @@ namespace TankiIntegration
                 Paint(new Rect(0,0,1600,12),hurt);Paint(new Rect(0,888,1600,12),hurt);
                 Paint(new Rect(0,12,12,876),hurt);Paint(new Rect(1588,12,12,876),hurt);
             }
+            if(Running)DamageBearing();ReplayHud();
+            if(Running && !focusHud && (radiation>.02f||PilotControls.Thermal||PilotControls.Night)){
+                string status=(PilotControls.Night?WardenText("НОЧЬ  ","NIGHT  "):"")+
+                    (PilotControls.Thermal?WardenText("ТЕПЛОВИЗОР  ","THERMAL  "):"")+
+                    (radiation>.02f?WardenText("БУРЯ  ","STORM  ")+Mathf.RoundToInt(radiation*100)+"%":"");
+                Paint(new Rect(28,278,402,33),ink);Text(status,39,279,392,31,smallStyle);
+            }
             if(focusHud && Running && !watching)Text(WardenText("F2   Вернуть интерфейс","F2   Restore HUD"),42,32,400,32,smallStyle);
             else
             {
                 HudPanel(new Rect(24,22,470,89),Mint);Text(MapName+"  /  ОПЕРАЦИЯ",42,32,440,32);Text(watching?"Наблюдение за другом":controlPoints.Count>0&&teamBattle?WardenText("Удерживайте точки до 100 очков","Hold points to reach 100"):Objective,42,71,430,30,smallStyle);
             }
+            if(trial!=null&&Running&&!focusHud)TrialHud();
             if(nextWave>0)Text("Подкрепление через "+Mathf.CeilToInt(nextWave-Time.time)+" с",42,124,450,35);
             if(Mission==2)Text("До базы: "+Mathf.RoundToInt(Vector3.Distance(playerTank.transform.position,spawnPoints[0]))+" м",42,159,450,35,smallStyle);
             HudPanel(new Rect(710,22,180,60),remaining<30&&Mission!=4?Coral:Mint);Text(Mission==4?"∞":((int)remaining/60).ToString("00")+":"+((int)remaining%60).ToString("00"),751,33,140,45,titleStyle);
@@ -415,15 +644,22 @@ namespace TankiIntegration
             Gauge(new Rect(42,810,365,12),playerTank.health/playerTank.maxHealth,Amber);
             Text("ЩИТ  "+Mathf.CeilToInt(playerTank.shield),42,831,160,30,smallStyle);
             Gauge(new Rect(205,842,202,8),playerTank.shield/Mathf.Max(1,playerTank.maxShield),Mint);
-            HudPanel(new Rect(1245,785,330,93),Mint);Text(playerTank.weaponName.ToUpperInvariant(),1264,796,300,35);
-            float reload=networkActive?networkReloadProgress:Mathf.Clamp01(1-(playerTank.nextShot-Time.time)/playerTank.Reload);Gauge(new Rect(1264,846,285,8),reload,Mint);
-            if(playerTank.ChargeProgress>0)Text("ЗАРЯД "+Mathf.RoundToInt(playerTank.ChargeProgress*100)+"%",1264,821,280,25,smallStyle);
+            HudPanel(new Rect(1245,769,330,109),Mint);
+            WeaponBadge(playerTank.weaponName);
+            Text(playerTank.weaponName.ToUpperInvariant(),1327,775,240,35);
+            float reload=networkActive?networkReloadProgress:Mathf.Clamp01(1-(playerTank.nextShot-Time.time)/playerTank.Reload);Gauge(new Rect(1264,851,285,9),reload,Mint);
+            string weaponStatus=playerTank.ChargeProgress>0
+                ?WardenText("ЗАРЯД ","CHARGE ")+Mathf.RoundToInt(playerTank.ChargeProgress*100)+"%"
+                :Time.time<playerTank.weaponDisabledUntil?WardenText("БЛОКИРОВКА","DISABLED")
+                :reload>=1?WardenText("ГОТОВО","READY"):WardenText("ПЕРЕЗАРЯДКА ","RELOAD ")+Mathf.FloorToInt(reload*100)+"%";
+            if(!playerTank.dead)Text(weaponStatus,1264,811,290,30,smallStyle);
             bool showKeys=!watching && !focusHud && (Mission==7 || state==State.Paused || elapsed<7&&!networkActive);
             int moduleY=showKeys?773:800;
             if(!watching && playerTank.module)HudPanel(new Rect(440,moduleY-10,790,888-moduleY),Mint);
             if(showKeys)Text(PilotControls.Key(0)+"/"+PilotControls.Key(1)+WardenText(" ход   "," drive   ")+PilotControls.Key(2)+"/"+PilotControls.Key(3)+WardenText(" поворот   "," turn   ")+PilotControls.Key(4)+WardenText(" огонь    "," fire    ")+PilotControls.Key(9)+WardenText(" меню"," menu"),447,851,785,30,smallStyle);
             // Small tactical radar: relative enemy positions, no hidden labels behind walls.
             HudPanel(new Rect(1374,99,200,200),Mint);Text("РАДАР",1385,105,170,25,smallStyle);
+            if(Event.current.type==EventType.Repaint)DrawTacticalPlate();
             for(int i=-2;i<=2;i++){
                 var grid=new Color(.42f,.83f,.88f,.14f);
                 Paint(new Rect(1474+36*i,128,1,154),grid);
@@ -436,19 +672,30 @@ namespace TankiIntegration
                 float angle=bearing+sign*.21f;
                 Paint(new Rect(1473+Mathf.Sin(angle)*i,196-Mathf.Cos(angle)*i,2,2),gold);
             }
-            foreach(var bot in bots.Where(b=>!b.dead))
-            {
-                Vector3 delta=Quaternion.Euler(0,-playerTank.transform.eulerAngles.y,0)*(bot.transform.position-playerTank.transform.position);
-                Vector2 d=Vector2.ClampMagnitude(new Vector2(delta.x,-delta.z)*1.1f,77);
-                bool friendly=networkActive&&!networkSolo?teamBattle&&bot.team==playerTank.team:bot.team==0;
-                Color teamColor=friendly?cyan:new Color(1,.37f,.2f);
-                if(friendly){
-                    Paint(new Rect(1468+d.x,196+d.y,12,2),cyan);Paint(new Rect(1473+d.x,191+d.y,2,12),cyan);
+            if(Event.current.type==EventType.Repaint){
+                var heading23=Quaternion.Euler(0,-playerTank.transform.eulerAngles.y,0);
+                bool scan23=playerTank.module&&playerTank.module.ActiveFor(9)>0;
+                foreach(var bot in bots){
+                    if(!bot||bot.dead)continue;
+                    bool friendly=SameSide(bot);
+                    if(!friendly&&bot.module&&bot.module.Invisible)continue;
+                    bool live=friendly||scan23||bot.localSight;
+                    if(!live&&bot.contactUntil<=Time.time)continue;
+                    var delta=heading23*((live?bot.transform.position:bot.contactPoint)-playerTank.transform.position);
+                    Vector2 d=Vector2.ClampMagnitude(new Vector2(delta.x,-delta.z)*1.1f,77);
+                    Color teamColor=friendly?cyan:live?new Color(1,.37f,.2f):new Color(1,.68f,.27f,.62f);
+                    if(friendly)Paint(new Rect(1468+d.x,198+d.y,12,2),cyan);
+                    Paint(new Rect(1471+d.x,194+d.y,6,6),teamColor);
+                    if(focusHud||!(bot.localSight||scan23))continue;
+                    var screen=cameraRig.WorldToViewportPoint(bot.Target+Vector3.up*1.5f);
+                    if(screen.z<=0||screen.x<0||screen.x>1||screen.y<0||screen.y>1)continue;
+                    float x=screen.x*1600,y=(1-screen.y)*900;
+                    Paint(new Rect(x-36,y,72,6),ink);Paint(new Rect(x-36,y,72*bot.health/bot.maxHealth,6),teamColor);
                 }
-                Paint(new Rect(1471+d.x,194+d.y,6,6),teamColor);
-                var screen=cameraRig.WorldToScreenPoint(bot.Target+Vector3.up*1.5f);
-                if(!focusHud && screen.z>0 && (CanSee(playerTank,bot)||playerTank.module&&playerTank.module.ActiveFor(9)>0))
-                {float x=screen.x/Screen.width*1600,y=(1-screen.y/Screen.height)*900;Paint(new Rect(x-36,y,72,6),ink);Paint(new Rect(x-36,y,72*bot.health/bot.maxHealth,6),teamColor);}
+                float jam23=(playerTank.turretJammed?1:radiation)*Mathf.Clamp01(PilotControls.Flash);
+                if(jam23>0)for(int k=0;k<4;k++)
+                    Paint(new Rect(1378,131+Mathf.Repeat(elapsedWeather*65+k*41,154),190,2+k),new Color(.53f,1,.78f,.28f*jam23));
+                EscortPanel();
             }
             TrainingHUD();
             if(networkActive){NetworkMenu();if(networkFinished)return;}
@@ -475,7 +722,8 @@ namespace TankiIntegration
                 }
                 if(!PointerOverUI && !playerTank.dead && AdminProfileSync.InputFocused)
                 {
-                    bool blocked=networkActive?barrelCovered:Physics.Linecast(playerTank.turret.position,playerTank.Muzzle,1<<WorldLayer);
+                    bool blocked=networkActive?barrelCovered:playerTank.Blocked(playerTank.NextOrigin,out _);
+                    int side=networkActive?nextSide:playerTank.NextSide;
                     if(blocked)Text(WardenText("Ствол за укрытием","Barrel blocked"),670,689,360,35,smallStyle);
                     var pointer=HudPointer;
                     float x=pointer.x,y=pointer.y,gap=5+5*(1-reload);
@@ -490,7 +738,27 @@ namespace TankiIntegration
                         Paint(new Rect(x-1-rim,y-gap-9-rim,w,len),tint);
                         Paint(new Rect(x-1-rim,y+gap-rim,w,len),tint);
                     }
-                    if(PilotControls.CenterDot)
+                    // The notch is on the side of the next barrel. A cross marks cover even without colour.
+                    if(side!=0)
+                    {
+                        float px=x+side*(gap+14);
+                        Paint(new Rect(px-3,y-6,6,12),ink);
+                        Paint(new Rect(px-1,y-4,2,8),color);
+                    }
+                    if(blocked)
+                    {
+                        for(int i=-4;i<=4;i+=2)
+                        {
+                            Paint(new Rect(x+i-1,y+i-1,3,3),Coral);
+                            Paint(new Rect(x+i-1,y-i-1,3,3),Coral);
+                        }
+                    }
+                    else if(reload<1)
+                    {
+                        Paint(new Rect(x-18,y+25,36,5),ink);
+                        Paint(new Rect(x-17,y+26,34*reload,3),Mint);
+                    }
+                    if(PilotControls.CenterDot && !blocked)
                     {
                         Paint(new Rect(x-2.5f,y-2.5f,5,5),ink);
                         Paint(new Rect(x-1.5f,y-1.5f,3,3),color);
@@ -517,6 +785,9 @@ namespace TankiIntegration
                 SoundControls();
                 Text("ПАУЗА",466,270,650,55,titleStyle);Text(networkActive?"Сетевой матч продолжается. Esc — вернуться.":"Бой остановлен. Продолжить — Esc.",466,350);
                 if(Button("ПРОДОЛЖИТЬ",466,470,646,true)){BattleSoundSettings.Save();state=State.Playing;}
+                if(trial!=null&&Button(WardenText("СМЕНИТЬ КОМПЛЕКТ · ","SWITCH KIT · ")+(trial.second?"A":"B"),466,400,646)){
+                    trial.second=!trial.second;RestartMission();return;
+                }
                 if(!networkActive&&Button("ЗАНОВО",466,558,300))RestartMission();if(Button("В АНГАР",812,558,300))ReturnToGarage();
             }
             else

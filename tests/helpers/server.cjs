@@ -11,7 +11,7 @@ async function fixture({web=false,maps}={}) {
     const index=path.join(root,'index.html');
     fs.writeFileSync(index,fs.readFileSync(index,'utf8').replace(/\{\{\{ (?:DATA_FILENAME|FRAMEWORK_FILENAME|CODE_FILENAME|LOADER_FILENAME) \}\}\}/g,'fixture-unity.js').replace(/\{\{\{ JSON.stringify\([^)]+\) \}\}\}/g,'"test"'));
   } else fs.writeFileSync(path.join(root,'index.html'),'Fixture');
-  const makeServer=()=>createServer({root,admin:{directory:path.join(directory,'accounts'),paints:{}},arena:{rules,maps:maps||{SandboxBattle:map,FoundryBattle:map,QuarryBattle:map}}});
+  const makeServer=()=>createServer({root,admin:{directory:path.join(directory,'accounts'),paints:{}},arena:{rules,maps:maps||Object.fromEntries(require('../../network/matchmaking.cjs').MAPS.map(name=>[name,map]))}});
   let server,url;
   async function start(){
     server=makeServer();

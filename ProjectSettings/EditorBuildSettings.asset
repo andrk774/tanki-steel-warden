@@ -29,4 +29,43 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/SandboxBattle.unity
     guid: 775bf9b40fa9a74459c54ce7f30d8859
+  - enabled: 1
+    path: Assets/Scenes/PolarBattle.unity
+    guid: fe52df248589fcfd6a97ef06a4df7058
+  - enabled: 1
+    path: Assets/Scenes/RuinsBattle.unity
+    guid: 072a9e29e98746f4eabd481b039c4ff1
+  - enabled: 1
+    path: Assets/Scenes/ForestBattle.unity
+    guid: 8444eb9e2d912e303bc39ecef8864da3
+  - enabled: 1
+    path: Assets/Scenes/VolcanoBattle.unity
+    guid: 1350715a546d3a3ccae63b35021b4ae9
+  - enabled: 1
+    path: Assets/Scenes/PortBattle.unity
+    guid: efd00f9018538bf23b1fda87723e8bc1
+  - enabled: 1
+    path: Assets/Scenes/NeonBattle.unity
+    guid: 62a27bb01b02db7e081e714e2d2a2a65
+  - enabled: 1
+    path: Assets/Scenes/HeliosBattle.unity
+    guid: a80be992a58ca8efcb9f663786caa1f6
+  - enabled: 1
+    path: Assets/Scenes/LockBattle.unity
+    guid: 60a068e7dd33e0384a6da864765e5102
+  - enabled: 1
+    path: Assets/Scenes/PripyatBattle.unity
+    guid: 9de311ed698163864b095e385dc230cb
+  - enabled: 1
+    path: Assets/Scenes/ChernobylBattle.unity
+    guid: f3811fbeef03f4ede876f4d866da3d52
+  - enabled: 1
+    path: Assets/Scenes/StationBattle.unity
+    guid: d344c8294a43f0bdca22029257f172ea
+  - enabled: 1
+    path: Assets/Scenes/BreakwaterBattle.unity
+    guid: a4456586f7d8986cabdd37c9cde2110c
+  - enabled: 1
+    path: Assets/Scenes/MesaBattle.unity
+    guid: 67cc0e1638cc677728d34dac2c682e09
   m_configObjects: {}

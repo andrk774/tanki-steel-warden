@@ -25,7 +25,7 @@ function render(map){
  return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',Buffer.concat([int(width),int(height),Buffer.from([8,2,0,0,0])])),
   chunk('IDAT',zlib.deflateSync(pixels)),chunk('IEND',Buffer.alloc(0))]);
 }
-for(const name of ['SandboxBattle','FoundryBattle','QuarryBattle']){
+for(const name of require('../network/matchmaking.cjs').MAPS){
  const map=geometry(source(name)),sites=points.captureSites(map,name);
  assert(sites.every(Boolean),name+' missing capture site');
  for(const p of sites)assert(sites.every(q=>p===q||Math.hypot(q.x-p.x,q.z-p.z)>16));

@@ -15,7 +15,7 @@ namespace TankiIntegration
         int equipmentCategory; // 0 hulls, 1 turrets, 2 paints
         bool confirmingPurchase;
         Text balanceLabel, partTitle, partStats, partStatus, previewTitle, actionLabel;
-        Button equipAction, hullTabButton, turretTabButton, paintTabButton;
+        Button testDrive, equipAction, hullTabButton, turretTabButton, paintTabButton;
         ScrollRect catalogScroll;
         RectTransform catalog;
         Image activeHeaderTab;
@@ -39,6 +39,7 @@ namespace TankiIntegration
             Label(ui,"Preview caption","ПРЕДПРОСМОТР КОМПЛЕКТАЦИИ",46,126,700,25,13,cyan);
             previewTitle=Label(ui,"Preview name","",44,158,950,48,30,Color.white,FontStyle.Bold);
             Label(ui,"Preview hint","Перетаскивание — поворот · Колесо — приближение",46,211,900,24,14,muted);
+            testDrive=Btn(ui,"Test drive",GameLanguage.Current=="en"?"TEST DRIVE A / B":"ИСПЫТАТЬ A / B",44,258,300,52,ink,TryCatalogPart);
             var detail=Panel(ui,"Part details",1230,132,325,460,ink);detail.raycastTarget=true;
             Panel(detail.transform,"Accent",0,0,325,3,cyan);
             partTitle=Label(detail.transform,"Part name","",22,23,281,45,27,Color.white,FontStyle.Bold);
@@ -66,6 +67,7 @@ namespace TankiIntegration
 
         void SwitchEquipmentTab(int category)
         {
+            testDrive.gameObject.SetActive(category!=2);
             equipmentCategory=category;confirmingPurchase=false;
             previewHull=info.chosenHull;previewTurret=info.chosenTurret;previewSkin=info.chosenSkin;
             foreach(Transform child in catalog) { child.gameObject.SetActive(false);Destroy(child.gameObject); }
@@ -84,7 +86,11 @@ namespace TankiIntegration
                 var thumb=Rect(card.transform,"Part thumbnail",8,2,188,95).gameObject.AddComponent<RawImage>();
                 thumb.texture=category==2?PaintSwatch(item as SkinCard):PartThumbnail(item);thumb.raycastTarget=false;
                 card.gameObject.AddComponent<DisplayCard>().image=thumb.rectTransform;
-                Panel(card.transform,"Edge",0,0,204,2,new Color(.43f,.82f,.98f,.55f)).raycastTarget=false;
+                Color rail=category==0?new Color(.42f,.88f,.79f):category==1?new Color(1,.6f,.18f):new Color(.74f,.63f,1);
+                Panel(card.transform,"Class rail",0,0,204,3,rail).raycastTarget=false;
+                Panel(card.transform,"Index plate",6,7,34,20,new Color(.02f,.05f,.08f,.91f)).raycastTarget=false;
+                Label(card.transform,"Index",(i+1).ToString("00"),11,6,30,21,13,rail,FontStyle.Bold);
+                Panel(card.transform,"Divider",12,95,180,1,new Color(.37f,.59f,.63f,.54f)).raycastTarget=false;
                 Panel(card.transform,"Bevel",0,149,204,2,new Color(0,0,0,.66f)).raycastTarget=false;
                 Label(card.transform,"Name",ItemName(item).ToUpperInvariant(),12,97,180,25,19,Color.white,FontStyle.Bold);
                 Label(card.transform,"State","",12,126,180,22,12,muted);
@@ -104,7 +110,7 @@ namespace TankiIntegration
         {
             float d=value-basis;
             string shade=(d>0)!=lower?"#77f6c1":"#ff9882";
-            return "\n"+title+"  "+value.ToString("0.##")+unit+(Mathf.Abs(d)<.005f?"":"  <color="+shade+">"+d.ToString("+0.##;-0.##")+"</color>");
+            return "\n"+title+"  "+basis.ToString("0.##")+" → "+value.ToString("0.##")+unit+(Mathf.Abs(d)<.005f?"":"  <color="+shade+">"+d.ToString("+0.##;-0.##")+"</color>");
         }
         static string ItemName(Object item) { return !item?"ШТАТНАЯ":item is TankHull h?h.Name:item is TankTurret t?t.Name:((SkinCard)item).Name; }
         bool IsOwned(Object item) { return !item || (item is TankHull h?info.tanksList.unlockedHulls.Contains(h):item is TankTurret t?info.tanksList.unlockedTurrets.Contains(t):info.skinsList.unlockedSkins.Contains((SkinCard)item)); }
@@ -133,16 +139,17 @@ namespace TankiIntegration
             previewTitle.text=previewHull.Name.ToUpperInvariant()+" / "+previewTurret.Name.ToUpperInvariant();
             partStatus.color=installed?cyan:purchased?gold:muted;
             partStatus.text=installed?"УСТАНОВЛЕНО НА ТАНК":purchased?"ДОСТУПНО · ПРЕДПРОСМОТР":"НЕ ПРИОБРЕТЕНО\nЦена: "+ItemPrice(item).ToString("N0")+" кристаллов";
-            partStats.fontSize=15;
+            partStats.fontSize=14;partStats.supportRichText=true;
             if(item is TankHull h)
             {
                 var current=info.chosenHull.Name;
                 float Armor(string id)=>BattleRules.Armor(id)*BattleRules.ArmorMultiplier(id);
                 float Speed(string id)=>BattleRules.MoveSpeed(id)*BattleRules.SpeedMultiplier(id);
-                float Turn(string id)=>85/Mathf.Sqrt(BattleMotion.Mass(id));
+                float Turn(string id)=>BattleRules.TurnSlow/Mathf.Sqrt(BattleMotion.Mass(id));
                 partStats.text=Comparison(h.Name,current)
                     +Row("Броня",Armor(h.Name),Armor(current))
                     +Row("Щит",BattleRules.Shield(h.Name),BattleRules.Shield(current))
+                    +"\n"+(GameLanguage.Current=="en"?"Mass factor":"Коэф. массы")+"  "+BattleMotion.Mass(current)+" → "+BattleMotion.Mass(h.Name)
                     +Row("Скорость",Speed(h.Name),Speed(current)," м/с")
                     +Row("Поворот",Turn(h.Name),Turn(current),"°/с");
             }
@@ -265,7 +272,10 @@ namespace TankiIntegration
             var stage=new GameObject("Thumbnail stage");stage.transform.position=new Vector3(1000,1000,1000);
             var part=Visual((detailed?detailed:original).transform,stage.transform);
             part.gameObject.SetActive(true);part.localPosition=Vector3.zero;part.localRotation=Quaternion.Euler(0,145,0);
-            BorealFinish.Thumbnail(part,item is TankTurret);
+            bool fitted=item is TankHull ? WardenModels.FitHull(part,ItemName(item),null)
+                                       : WardenModels.FitGun(part,ItemName(item));
+            if(!fitted)
+                BorealFinish.Thumbnail(part,item is TankTurret);
             foreach(Transform child in stage.GetComponentsInChildren<Transform>(true))child.gameObject.layer=31;
             var renderers=part.GetComponentsInChildren<Renderer>();var bounds=new Bounds(stage.transform.position,Vector3.one);
             if(renderers.Length>0) { bounds=renderers[0].bounds;foreach(var r in renderers)bounds.Encapsulate(r.bounds); }

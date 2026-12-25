@@ -9,13 +9,15 @@ namespace TankiIntegration
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void ArenaConnect(string target,string room,string hull,string gun,string map,int practice,int solo,int difficulty);
         [DllImport("__Internal")] static extern void ArenaSend(string message);
+        [DllImport("__Internal")] static extern void ArenaRetry();
         [DllImport("__Internal")] static extern void ArenaClose();
 #else
         static void ArenaConnect(string target,string room,string hull,string gun,string map,int practice,int solo,int difficulty){}
         static void ArenaSend(string message){}
+        static void ArenaRetry(){}
         static void ArenaClose(){}
 #endif
-        [System.Serializable] public class NetworkPlayer { [System.NonSerialized] public int sampleTick;public string id,name,hull,gun;public float x,y,z,yaw,aim,pitch,hp,maxHP,shield,maxShield,maxSpeed,speed,respawn,protection,charge,reloadProgress;public int kills,assists,captures,deaths,warp,team;public int[] moduleSlots;public float[] moduleCooldowns,moduleActive;}
+        [System.Serializable] public class NetworkPlayer { public float bearing;public bool engine,track,jammed;public int glance; [System.NonSerialized] public int sampleTick;public string id,name,hull,gun;public float x,y,z,yaw,aim,pitch,hp,maxHP,shield,maxShield,maxSpeed,speed,respawn,protection,charge,droneSeconds,reloadProgress;public int kills,assists,captures,deaths,warp,team;public int[] moduleSlots;public float[] moduleCooldowns,moduleActive;}
         [System.Serializable] public class NetworkShot {public string id,gun;public int side;public Vector3 a,b;public bool impact,launch,impactOnly,device;}
         [System.Serializable] public class NetworkBolt {public string id;public Vector3 position;}
         [System.Serializable] public class NetworkDevice {public string id;public int kind;public float x,y,z;}
@@ -24,11 +26,12 @@ namespace TankiIntegration
         [System.Serializable] public class RankProgress {public string ru,en; public int level,xp,start,next,earned,awarded,captures,killXP,assistXP,pointXP;}
         RankProgress battleRank;
         readonly Stack<Transform> turrets=new Stack<Transform>(),mines=new Stack<Transform>();
+        int nextSide;
         bool warming,barrelCovered,disconnected,canRematch,voted,trainingDrill;
         int countdown,votes,activeTime,requiredTime;
         float retryUntil;
         string disconnectedReason;
-        [System.Serializable] public class NetworkPacket {public string contract;public bool drill,obstructed,rematch,voted;public int coverStage,votes,activeSeconds,requiredSeconds,tick;public bool warming;public int countdown;public RankProgress progress;public int trainingStep;public NetworkReward reward;public SupplyPacket[] drops;public SupplyPacket lastDrop;public string type,id,room,message,map,match;public int protocol;public bool started,finished,developer,practice,solo,victory,draw,teamBattle,closed;public int mercy;public int award,wave;public float hold;public Vector3 objective;public ControlPoint[] points;public float[] scores;public float remaining;public NetworkPlayer[] players;public NetworkShot[] shots;public NetworkBolt[] projectiles;public NetworkDevice[] devices;}
+        [System.Serializable] public class NetworkPacket {public CupFrame cup;public int rubble;public string contract;public bool drill,obstructed,rematch,voted;public float incomingYaw;public int nextSide,coverStage,votes,activeSeconds,requiredSeconds,tick;public bool warming;public int countdown;public RankProgress progress;public int trainingStep;public NetworkReward reward;public SupplyPacket[] drops;public SupplyPacket lastDrop;public string type,id,room,message,map,match;public int protocol;public bool started,finished,developer,practice,solo,victory,draw,teamBattle,closed;public int mercy;public int award,wave;public float hold;public Vector3 objective;public ControlPoint[] points;public float[] scores;public float remaining;public NetworkPlayer[] players;public NetworkShot[] shots;public NetworkBolt[] projectiles;public NetworkDevice[] devices;}
         [System.Serializable] class NetworkInput {public string type="input";public float drive,turn,aim,pitch;public bool fire;}
         readonly Dictionary<string,Transform> moduleDevices=new Dictionary<string,Transform>();
         readonly Dictionary<string,BattleTank> peers=new Dictionary<string,BattleTank>();
@@ -53,7 +56,7 @@ namespace TankiIntegration
         public static Entry PendingEntry;
         bool watching,teamBattle,closedMatch;
         string roomName="sandbox",networkId,networkStatus="";
-        bool networkActive,networkStarted,networkFinished,networkSolo,soloVictory,soloDraw;float networkSendAt,lastPacket,networkReloadProgress;
+        bool networkActive,networkStarted,networkFinished,networkSolo,soloVictory,soloDraw;float networkSendAt,networkReloadProgress;
         public bool NetworkActive=>networkActive;
         void ConnectNetwork()
         {
@@ -66,19 +69,22 @@ namespace TankiIntegration
             playerTank.maxHealth=playerTank.health=BattleRules.Armor(playerTank.hullName);playerTank.maxShield=playerTank.shield=BattleRules.Shield(playerTank.hullName);playerTank.speed=BattleRules.MoveSpeed(playerTank.hullName);
             networkBoltMaterial=new Material(Shader.Find("Sprites/Default"));networkBoltMaterial.color=new Color(.1f,1,1);
             for(int i=0;i<networkBolts.Length;i++){var go=GameObject.CreatePrimitive(PrimitiveType.Sphere);go.name="Network plasma";go.transform.SetParent(transform);go.transform.localScale=Vector3.one*.35f;Destroy(go.GetComponent<Collider>());go.GetComponent<Renderer>().sharedMaterial=networkBoltMaterial;go.SetActive(false);networkBolts[i]=go.transform;}
-            lastPacket=Time.unscaledTime;
+            arenaStalled30=false;
             ArenaConnect(gameObject.name,roomName,GameInfoSaver.instance.chosenHull.Name,playerTank.weaponName,UnityEngine.SceneManagement.SceneManager.GetActiveScene().name,networkPractice?1:0,networkSolo?Mission:-1,Difficulty);
         }
         [UnityEngine.Scripting.Preserve]
-        public void OnArenaClosed(string reason){disconnected=true;disconnectedReason=reason;retryUntil=0;
+        public void OnArenaStall(string value){arenaStalled30=value=="1";}
+        bool arenaStalled30;
+        [UnityEngine.Scripting.Preserve]
+        public void OnArenaClosed(string reason){arenaStalled30=false;disconnected=true;disconnectedReason=reason;retryUntil=0;
             if(reason.StartsWith("retry:")&&int.TryParse(reason.Substring(6),out int seconds))retryUntil=Time.unscaledTime+seconds;
             networkStatus=reason;networkStarted=warming=false;Debug.Log("ARENA_CLOSED: "+reason);}
         [UnityEngine.Scripting.Preserve]
         public void OnArenaPacket(string json)
         {
             if(!networkActive)return;
-            var packet=JsonUtility.FromJson<NetworkPacket>(json);lastPacket=Time.unscaledTime;
-            if(packet.type=="welcome"){history.Clear();networkWarps.Clear();playback.Reset();latestTick=-1;disconnected=false;retryUntil=0;
+            var packet=JsonUtility.FromJson<NetworkPacket>(json);
+            if(packet.type=="welcome"){arenaStalled30=false;history.Clear();networkWarps.Clear();playback.Reset();latestTick=-1;disconnected=false;retryUntil=0;
                 if(networkId!=null){peers.Remove(networkId);targets.Remove(networkId);networkWarps.Remove(networkId);}
                 networkId=packet.id;serverDeveloper=packet.developer;networkPractice=packet.practice;peers[networkId]=playerTank;networkStatus="Ожидание второго игрока…";Debug.Log("ARENA_JOINED: "+packet.room+"; id="+networkId);return;
             }
@@ -91,10 +97,10 @@ namespace TankiIntegration
             if(packet.tick<latestTick)return;
             lastStateAt=Time.unscaledTime;
             if(packet.finished&&!networkFinished)resultAt=Time.unscaledTime;
-            latestTick=packet.tick;barrelCovered=packet.obstructed;trainingDrill=packet.drill;coverStage=packet.coverStage;
+            latestTick=packet.tick;barrelCovered=packet.obstructed;nextSide=packet.nextSide;trainingDrill=packet.drill;coverStage=packet.coverStage;
             activeTime=packet.activeSeconds;requiredTime=packet.requiredSeconds;
             canRematch=packet.rematch;votes=packet.votes;voted=packet.voted;
-            SyncSupplies(packet);
+            SyncRubble(packet.rubble);SyncSupplies(packet);
             if(Mission==7){trainingStep=packet.trainingStep;if(trainingStep==4&&!trainingDrill&&packet.finished)TrainingCompleted();}
             serverReward=packet.reward;warming=packet.warming;countdown=packet.countdown;battleRank=packet.progress;
             if(peers.Count!=packet.players.Length)Debug.Log("ARENA_PLAYERS: "+packet.players.Length);
@@ -105,6 +111,11 @@ namespace TankiIntegration
             if(teamBattle)networkStatus=(watching?"Наблюдение":closedMatch?"Закрытый бой":"Командный бой")+"  ·  "+(int)teamScores[0]+" : "+(int)teamScores[1]+(!networkStarted&&countdown==0?"  ·  Ожидание команд":"")+(packet.mercy>0?"  ·  До завершения "+packet.mercy+" с":"");
             else if(watching)networkStatus="Наблюдение за другом";
             if(warming&&countdown>0&&!teamBattle)networkStatus=WardenText("Комната  ·  ","Room  ·  ")+roomName;
+            if(packet.cup!=null && packet.cup.flags!=null && packet.cup.flags.Length==2){
+                if(cup==null)InstallCup(packet.cup);
+                cup=packet.cup;
+                networkStatus=cup.operation>0?cup.title+"  ·  "+cup.report:cup.title+"  ·  ФЛАГИ  "+(int)teamScores[0]+" : "+(int)teamScores[1]+"  ·  Вы "+(playerTank.team==0?"синие":"красные");
+            }
             if(ContractMode && !packet.finished)
                 networkStatus=packet.contract=="armor"?WardenText("+45 · сохраните 50% брони","+45 · keep 50% armor"):
                     WardenText("+45 · оставьте 20 с в запасе","+45 · finish with 20 s left");
@@ -113,11 +124,26 @@ namespace TankiIntegration
             {
                 if(!peers.TryGetValue(p.id,out var tank))
                 {
-                    tank=CreateTank(false,p.hull,p.gun,null,p.maxHP,p.maxShield,p.maxSpeed,new Vector3(p.x,p.y,p.z));
-                    tank.networked=true;tank.agent.enabled=false;peers.Add(p.id,tank);bots.Add(tank);
+                    // Remote replicas use server coordinates, which may be on a raised
+                    // arena or in mid-air. Initialise on the same valid pad as the local tank.
+                    tank=CreateTank(false,p.hull,p.gun,null,p.maxHP,p.maxShield,p.maxSpeed,spawnPoints[0]);
+                    tank.agent.enabled=false;
+                    tank.transform.position=new Vector3(p.x,p.y,p.z);
+                    if(p.id=="warden25"||p.id=="medic25")tank.IronArmor(p.id=="warden25");
+                    tank.networked=true;peers.Add(p.id,tank);bots.Add(tank);
                 }
+                tank.engineFault=p.engine;tank.trackFault=p.track;tank.turretJammed=p.jammed;
+                if(p.glance>tank.glances&&targets.ContainsKey(p.id)){
+                    effects.Armour(tank.Target+Vector3.up*.28f);
+                    effects.Deflection(tank.Target+Vector3.right*.48f,p.bearing);
+                }
+                tank.glances=p.glance;
                 if(p.charge>0 && tank.networkCharge<=0)effects.Charge(tank.EffectMuzzle);
-                if(targets.ContainsKey(p.id) && p.hp>0 && p.hp+p.shield<tank.health+tank.shield-.01f)effects.Hit(tank.Target,false);
+                if(targets.ContainsKey(p.id) && p.hp>0 && p.hp+p.shield<tank.health+tank.shield-.01f){effects.Armour(tank.Target);effects.Hit(tank.Target,false);}
+                float lost=tank.health+tank.shield-p.hp-p.shield;
+                if(p.id==networkId && targets.ContainsKey(p.id) && lost>.01f && p.hp>0 && !watching)
+                    PlayerDamaged(lost,new Vector3(Mathf.Sin(packet.incomingYaw),0,Mathf.Cos(packet.incomingYaw)));
+                if(p.hp<tank.health && targets.ContainsKey(p.id))tank.Scar(p.bearing);
                 bool wasDead=tank.dead;targets[p.id]=p;tank.team=p.team;tank.health=p.hp;tank.maxHealth=p.maxHP;tank.shield=p.shield;tank.maxShield=p.maxShield;tank.speed=p.maxSpeed;tank.networkCharge=p.charge/BattleRules.RailCharge;tank.dead=p.hp<=0;
                 tank.spawnProtectionUntil=Time.time+Mathf.Max(0,p.protection);
                 bool warped=!networkWarps.TryGetValue(p.id,out var previousWarp)||previousWarp!=p.warp;networkWarps[p.id]=p.warp;
@@ -125,12 +151,19 @@ namespace TankiIntegration
                 BufferMotion(p,snap);
                 if(snap)
                 {tank.transform.position=new Vector3(p.x,p.y,p.z);tank.transform.rotation=Quaternion.Euler(0,p.yaw*Mathf.Rad2Deg,0);tank.turret.rotation=Quaternion.Euler(0,p.aim*Mathf.Rad2Deg,0);tank.networkPitch=p.pitch;tank.chassis.ResetMotion();if(p.id==networkId&&!tank.dead)UpdateCamera(true);}
-                if(tank.dead && !wasDead)effects.Explosion(tank.Target);
+                if(tank.dead && !wasDead){
+                    effects.Explosion(tank.Target);
+                    if(p.id=="warden25"){
+                        effects.Explosion(tank.Target+2*tank.transform.right);
+                        effects.Explosion(tank.Target-2*tank.transform.right);
+                    }
+                }
                 tank.GetComponent<Collider>().enabled=!tank.dead;
-                if(p.id==networkId){networkReloadProgress=Mathf.Clamp01(p.reloadProgress);kills=p.kills;assists=p.assists;if(playerTank.module)playerTank.module.NetworkState(p.moduleSlots,p.moduleCooldowns,p.moduleActive);}
+                if(p.id==networkId){networkReloadProgress=Mathf.Clamp01(p.reloadProgress);if(p.kills>kills&&replay)replay.Mark();kills=p.kills;assists=p.assists;if(playerTank.module)playerTank.module.NetworkState(p.moduleSlots,p.moduleCooldowns,p.moduleActive);}
             }
             foreach(string id in peers.Keys.Where(id=>!packet.players.Any(p=>p.id==id)).ToArray())
             {if(peers[id]!=playerTank){bots.Remove(peers[id]);Destroy(peers[id].gameObject);}peers.Remove(id);targets.Remove(id);history.Remove(id);networkWarps.Remove(id);}
+            SyncShieldDrones(packet);
             if(packet.shots!=null)foreach(var shot in packet.shots)
             {
                 if(shot.impactOnly){effects.Impact(shot.b,shot.b-shot.a);effects.Hit(shot.b,false);continue;}
@@ -159,6 +192,11 @@ namespace TankiIntegration
                         var collider=go.GetComponent<Collider>();collider.enabled=false;Destroy(collider);
                         go.GetComponent<Renderer>().sharedMaterial=networkBoltMaterial;
                         go.transform.localScale=device.kind==12?new Vector3(1,1.5f,1):new Vector3(1.3f,.25f,1.3f);
+                        if(device.kind!=12){
+                            go.GetComponent<Renderer>().enabled=false;
+                            go.transform.localScale=Vector3.one;
+                            FieldArt.Mine(go.transform,false);
+                        }
                         visual=go.transform;
                     }
                     moduleDevices.Add(device.id,visual);
@@ -173,7 +211,6 @@ namespace TankiIntegration
         {
             AnimateSupplies();
             for(int i=0;i<networkBolts.Length;i++)if(networkBoltIds[i]!=null)networkBolts[i].position=Vector3.Lerp(networkBolts[i].position,networkBoltTargets[i],1-Mathf.Exp(-35*Time.unscaledDeltaTime));
-            if(Time.unscaledTime-lastPacket>5 && !networkFinished)networkStatus="Нет ответа сервера…";
             float smoothing=1-Mathf.Exp(-Mathf.Lerp(16,8,Mathf.Clamp01(PilotControls.Jitter/55))*Time.unscaledDeltaTime);
             float displayTick=playback.Advance(latestTick,PilotControls.Jitter,Time.unscaledTime-lastStateAt,Time.unscaledDeltaTime);
             foreach(var entry in targets)
@@ -214,16 +251,18 @@ namespace TankiIntegration
                 int left=Mathf.CeilToInt(retryUntil-Time.unscaledTime);
                 Paint(new Rect(420,268,760,200),new Color(.02f,.04f,.065f,.97f));
                 Text(left>0?WardenText("Возврат в матч · ","Reconnect · ")+left+" s":disconnectedReason,445,289,710,75);
-                if(Button("В АНГАР",465,390,665))ReturnToGarage();return;
+                if(left>0&&Button(WardenText("ПОВТОРИТЬ","RETRY"),465,390,316,true))ArenaRetry();
+                if(Button(WardenText("В АНГАР","GARAGE"),left>0?812:465,390,left>0?318:665))ReturnToGarage();
+                return;
             }
             if(!networkFinished&&!watching&&requiredTime>0){
                 Paint(new Rect(24,165,390,36),new Color(.02f,.04f,.065f,.9f));
                 Text(WardenText("Активность для награды ","Reward activity ")+activeTime+" / "+requiredTime+" s",36,169,365,30,smallStyle);
             }
-            DrawSupplyLabels();
+            DrawSupplyLabels();CupHud();
             if(Time.unscaledTime<supplyNoticeUntil)Text(supplyNotice,450,192,900,40,smallStyle);
             if(!networkFinished)HudPanel(new Rect(24,116,teamBattle?630:560,42),Mint);
-            if(!networkFinished)Text(networkStatus,42,121,810,35,smallStyle);
+            if(!networkFinished)Text(arenaStalled30&&!disconnected?"Нет ответа сервера…":networkStatus,42,121,810,35,smallStyle);
             if((!networkSolo || TeamMode) && playerTank.dead && targets.TryGetValue(networkId??"",out var self))Text("Возрождение: "+Mathf.CeilToInt(self.respawn)+" с",580,180,500,45,titleStyle);
             if(!networkFinished)
             {
@@ -260,7 +299,7 @@ namespace TankiIntegration
             ResultAccent(420,160,760,neutral||draw?Amber:won?Mint:Coral);
             Text(result,466,177,650,50,titleStyle);
             Text(WardenText("Техника     ·     Уничтожения / Помощь / Смерти / Захваты","Loadout     ·     Kills / Assists / Deaths / Captures"),466,235,660,32,smallStyle);
-            int row=0;foreach(var p in targets.Values.OrderByDescending(p=>p.captures).ThenByDescending(p=>p.kills).ThenBy(p=>p.deaths).Take(10))
+            int row=0;foreach(var p in targets.Values.OrderByDescending(p=>cup!=null&&p.id==networkId).ThenByDescending(p=>p.captures).ThenByDescending(p=>p.kills).ThenBy(p=>p.deaths).Take(10))
             {
                 float rise=ResultProgress(row*.035f);
                 bool mine=p.id==networkId&&!watching;

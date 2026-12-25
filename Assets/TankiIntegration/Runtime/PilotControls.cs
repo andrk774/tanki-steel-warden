@@ -13,6 +13,9 @@ namespace TankiIntegration
         static bool browser;
         public static float Flash=1,Motion=1,TextScale=1,Jitter;
         public static bool Busy;
+        public static int Pressure;
+        public static int Shadows=>Mathf.Clamp((int)values[14],0,2);
+        public static float Range=>Mathf.Clamp(values[15],130,440);
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] internal static extern void WardenMetrics(float fps,float allocatedMiB,float texturesMiB);
         [DllImport("__Internal")] static extern int WardenPoll([Out] float[] data);
@@ -40,6 +43,8 @@ namespace TankiIntegration
             if(!browser)return;
             Flash=values[9];Motion=values[10];TextScale=values[11];Jitter=values[17];
         }
+        public static bool Thermal=>browser&&((int)values[3]&256)!=0;
+        public static bool Night=>browser&&((int)values[3]&512)!=0;
         public static bool CenterDot=>browser && ((int)values[3]&128)!=0;
         public static bool Focus=>browser && ((int)values[3]&64)!=0;
         public static bool ToggleFocus(){
@@ -82,7 +87,7 @@ namespace TankiIntegration
         public static bool Adaptive=>browser&&values[13]>0;
         public static void Configure(Camera camera)
         {
-            Poll();Labels();Busy=false;
+            Poll();Labels();Busy=false;Pressure=0;
             if(!browser)return;
             Application.targetFrameRate=Target;
             camera.farClipPlane=Mathf.Clamp(values[15],130,440);
@@ -92,14 +97,33 @@ namespace TankiIntegration
         }
     }
 
+    // A slow frame alone should never toggle a quality tier.
+    internal struct FrameBudget
+    {
+        public int tier;
+        int slow,fast;
+        public int Observe(float fps,int goal,bool enabled)
+        {
+            if(!enabled||goal<=0){tier=slow=fast=0;return 0;}
+            slow=fps<goal*.84f?slow+1:0;
+            fast=fps>=goal*.96f?fast+1:0;
+            if(slow>=2 || slow>0&&fps<goal*.55f){if(tier<3)tier++;slow=0;}
+            if(fast>=4){if(tier>0)tier--;fast=0;}
+            return tier;
+        }
+    }
+
     public sealed partial class SandboxBattle
     {
+        FrameBudget budget;
         float sampleSeconds,resolutionScale=1;
-        int sampleFrames,initialWidth,initialHeight;
+        int sampleFrames,initialWidth,initialHeight,requestedWidth,requestedHeight;
         void MeasureFrames()
         {
             PilotControls.Poll();
-            if(!Running||!Application.isFocused)return;
+            if(!Running||!Application.isFocused||Screen.width<1||Screen.height<1){
+                sampleSeconds=0;sampleFrames=0;return;
+            }
             sampleSeconds+=Time.unscaledDeltaTime;sampleFrames++;
             if(sampleSeconds<2)return;
             float fps=sampleFrames/sampleSeconds;
@@ -107,21 +131,44 @@ namespace TankiIntegration
 #if UNITY_WEBGL && !UNITY_EDITOR
             PilotControls.WardenMetrics(fps,UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()/1048576f,
                 Texture.currentTextureMemory/1048576f);
-#endif
-            PilotControls.Busy=fps<PilotControls.Target*.84f;
-            if(!PilotControls.Adaptive||Screen.width<1||Screen.height<1)return;
-            if(initialWidth==0||Mathf.Abs(Screen.width/(float)Screen.height-initialWidth/(float)initialHeight)>.04f){
-                initialWidth=Screen.width;initialHeight=Screen.height;resolutionScale=1;
+            int tier=budget.Observe(fps,PilotControls.Target,PilotControls.Adaptive);
+            if(Application.targetFrameRate!=PilotControls.Target)Application.targetFrameRate=PilotControls.Target;
+            PilotControls.Busy=tier>=2;
+            PilotControls.Pressure=tier;
+            int level=BrowserGraphics.Level;
+            int shadows=Mathf.Max(0,PilotControls.Shadows-(tier>=2?1:0));
+            if(PilotControls.Target<=45){
+                shadows=Mathf.Min(shadows,1);
+                if(tier>0||level==0)shadows=0;
             }
-            float next=Mathf.Clamp(resolutionScale+(PilotControls.Busy?-.1f:fps>PilotControls.Target*.96f?.05f:0),.65f,1);
-            if(Mathf.Abs(next-resolutionScale)<.01f)return;
+            if(tier==3||(tier>=2&&PilotControls.Target<=45))shadows=0;
+            var mode=shadows==0?ShadowQuality.Disable:shadows==1?ShadowQuality.HardOnly:ShadowQuality.All;
+            if(QualitySettings.shadows!=mode)QualitySettings.shadows=mode;
+            float shadowRange=shadows==0?0:shadows==1?35:82;
+            QualitySettings.shadowDistance=tier==0?shadowRange:Mathf.Min(shadowRange,tier==1?30:18);
+            QualitySettings.lodBias=Mathf.Max(.5f,(level==0?.6f:level==1?1:1.5f)*(1-.18f*tier));
+            QualitySettings.pixelLightCount=PilotControls.Target==30?1:Mathf.Max(1,(level==0?1:level==1?2:4)-tier);
+            // Keep gameplay geometry visible even in economy mode.
+            cameraRig.farClipPlane=Mathf.Max(130,PilotControls.Range*(1-.15f*tier));
+            if(initialWidth==0||Mathf.Abs(Screen.width-requestedWidth)>2||Mathf.Abs(Screen.height-requestedHeight)>2){
+                initialWidth=requestedWidth=Screen.width;
+                initialHeight=requestedHeight=Screen.height;
+                resolutionScale=1;
+            }
+            // Skip one framebuffer resize on economy devices. Keep the HUD resolution floor.
+            float next=tier==0?1:PilotControls.Target<=45?(tier==1?.82f:.65f):tier==1?.9f:tier==2?.78f:.65f;
+            if(next==resolutionScale)return;
             resolutionScale=next;
-            Screen.SetResolution(Mathf.RoundToInt(initialWidth*next),Mathf.RoundToInt(initialHeight*next),Screen.fullScreen);
+            requestedWidth=Mathf.Max(1,Mathf.RoundToInt(initialWidth*next));
+            requestedHeight=Mathf.Max(1,Mathf.RoundToInt(initialHeight*next));
+            Screen.SetResolution(requestedWidth,requestedHeight,Screen.fullScreen);
+#endif
         }
         void ResetPilotGraphics()
         {
-            if(resolutionScale<1&&initialWidth>0)Screen.SetResolution(initialWidth,initialHeight,Screen.fullScreen);
-            PilotControls.Busy=false;
+            if(resolutionScale<1&&initialWidth>0&&Screen.width==requestedWidth&&Screen.height==requestedHeight)
+                Screen.SetResolution(initialWidth,initialHeight,Screen.fullScreen);
+            PilotControls.Busy=false;PilotControls.Pressure=0;
             BrowserGraphics.Apply();
         }
     }

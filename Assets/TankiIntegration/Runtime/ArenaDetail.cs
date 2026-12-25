@@ -10,13 +10,75 @@ namespace TankiIntegration
         float sunShadow;
         Transform oreCarrier;
         Light cargoLamp;
+        // Project onto actual surfaces, including rotated barriers. One mesh per arena.
+        void CoverMarkings(bool mill,bool pit)
+        {
+            var points=new List<Vector3>();
+            var triangles=new List<int>();
+            foreach(var cover in FindObjectsOfType<Collider>())
+            {
+                if(cover.gameObject.layer!=WorldLayer || cover.isTrigger)continue;
+                string label=cover.name;
+                if(label!="Cargo container" && label!="Central platform" && label!="Terrace" &&
+                   !label.StartsWith("Barrier_") && !label.StartsWith("Wall_E"))continue;
+                var bounds=cover.bounds;
+                float reach=bounds.extents.magnitude+1;
+                foreach(var normal in new[]{cover.transform.forward,-cover.transform.forward,
+                                           cover.transform.right,-cover.transform.right})
+                {
+                    if(Mathf.Abs(normal.y)>.05f)continue;
+                    Vector3 side=Vector3.Cross(Vector3.up,normal).normalized;
+                    float scale=Mathf.Min(1,bounds.size.y*.26f);
+                    Vector3 origin=bounds.center+Vector3.up*bounds.extents.y*.38f+normal*reach;
+                    void Panel(float x,float y,float w,float h,float skew)
+                    {
+                        int start=points.Count;
+                        for(int i=0;i<4;i++)
+                        {
+                            float v=i<2?-.5f:.5f;
+                            var p=origin+scale*(side*(x+(i==0||i==3?-.5f:.5f)*w+v*skew)+Vector3.up*(y+v*h));
+                            if(!cover.Raycast(new Ray(p,-normal),out var hit,2*reach) ||
+                               Vector3.Dot(hit.normal,normal)<.94f ||
+                               (i>0 && Mathf.Abs(Vector3.Dot(hit.point-points[start],normal))>.065f)){
+                                points.RemoveRange(start,points.Count-start);
+                                return;
+                            }
+                            points.Add(hit.point+hit.normal*.024f);
+                        }
+                        triangles.AddRange(new[]{start,start+1,start+2,start,start+2,start+3});
+                    }
+                    for(int i=-2;i<=2;i++)Panel(i*.43f,0,.24f,.54f,.25f);
+                    Panel(0,-.4f,2.3f,.052f,0);
+                    for(int sign=-1;sign<=1;sign+=2)Panel(sign*1.7f,0,.78f,.09f,0);
+                }
+            }
+            if(points.Count==0)return;
+            var mesh=new Mesh{name="Stencilled shield markings"};
+            mesh.SetVertices(points);mesh.SetTriangles(triangles,0);mesh.RecalculateNormals();
+            var coating=new Material(Shader.Find("Standard"));
+            coating.color=mill?new Color(.97f,.62f,.18f):pit?new Color(.32f,.18f,.095f):new Color(.92f,.80f,.52f);
+            coating.SetFloat("_Glossiness",.14f);
+            atmosphereAssets.Add(mesh);atmosphereAssets.Add(coating);
+            var markings=new GameObject("Cover warning paint");
+            markings.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var renderer=markings.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial=coating;
+            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
         void DressArena(Light sun)
         {
             string arena=SceneManager.GetActiveScene().name;
             bool mill=arena=="FoundryBattle",pit=arena=="QuarryBattle";
             sunTone=sun.color;
             sunShadow=sun.shadowStrength;
-            if(BrowserGraphics.Level==0){ BuildHorizon(mill,pit,null); return; }
+            if(frontier>=0){
+                FrontierArt();
+                if(BrowserGraphics.Level>0)FrontLandscape(false,false);
+                return;
+            }
+            if(BrowserGraphics.Level==0){BuildHorizon(mill,pit,null);return;}
+            FrontLandscape(mill,pit);
+            CoverMarkings(mill,pit);
             // Paint only short spans that fit a single surface. No new physics bodies.
             var verts=new List<Vector3>();
             var faces=new List<int>();

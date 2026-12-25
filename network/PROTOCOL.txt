@@ -7,7 +7,7 @@ not an authenticated public Internet service or the native Tanki X protocol.
 
 Join (one per connection):
 {"type":"join","protocol":2,"revision":3,"map":"SandboxBattle","room":"sandbox","hull":"Wasp","gun":"Smoky"}
-Maps: SandboxBattle, FoundryBattle, QuarryBattle. A room cannot mix maps.
+Maps: SandboxBattle, FoundryBattle, QuarryBattle, PolarBattle, RuinsBattle, ForestBattle, VolcanoBattle, PortBattle, NeonBattle, HeliosBattle, LockBattle, PripyatBattle, ChernobylBattle. A room cannot mix maps.
 Room names: 1–24 ASCII letters, digits, underscore or hyphen. Maximum 8 players.
 Allowed equipment and base stats: Builds/arena-rules.json, exported from BattleRules.
 All 35 muzzle layouts are exported from the actual hull/turret prefabs.
@@ -150,3 +150,8 @@ during a match because the server fixes the objective at room creation.
 Every qualifying win adds 45 crystals in reward.bonus. For "armor", finish
 with at least half of maximum HP. For "tempo", leave at least 20 seconds.
 Use reward.award for the final credit after the balance cap.
+
+HeliosBattle and LockBattle: kind 3 is a temporary shield drone at the central objective.
+In open battles it descends for five seconds starting at t=6 and recurs every 45 seconds if space allows.
+State players[].droneSeconds is optional. Six pulses restore 10% of maximum shield each, capped at maximum.
+The server handles proximity, cover, expiry and cancellation on destruction. There is no account reward.

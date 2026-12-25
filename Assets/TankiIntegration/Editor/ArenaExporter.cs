@@ -26,7 +26,7 @@ namespace TankiIntegration.Editor
             var paints=UnityEditor.AssetDatabase.FindAssets("t:SkinCard",new[]{PaintCatalog.Folder}).Select(id=>UnityEditor.AssetDatabase.LoadAssetAtPath<SkinCard>(UnityEditor.AssetDatabase.GUIDToAssetPath(id))).Where(s=>s&&!string.IsNullOrEmpty(s.Name)).GroupBy(s=>s.Name).Select(g=>new Paint{name=g.Key,price=g.First().Price}).ToArray();
             File.WriteAllText("Builds/account-catalog.json",JsonUtility.ToJson(new Catalog{paints=paints},true));
             ExportRules();
-            foreach(string name in new[]{"SandboxBattle","FoundryBattle","QuarryBattle"})ExportMap(name);
+            foreach(string name in new[]{"SandboxBattle","FoundryBattle","QuarryBattle"}.Concat(Frontiers.Names))ExportMap(name);
         }
         static void ExportRules()
         {
@@ -88,11 +88,38 @@ namespace TankiIntegration.Editor
                     else throw new InvalidOperationException("Unsupported arena collider: "+c.GetType()+" on "+c.name);
                 }
                 var points=new List<Vector3>(battle.spawnPoints);var path=new NavMeshPath();
+                bool frontier=Frontiers.Index(name)>=0;
+                Physics.SyncTransforms();
+                bool Covered(Vector3 p)=>Physics.Linecast(Vector3.up*1.5f,new Vector3(p.x,1.5f,p.z),1<<SandboxBattle.WorldLayer);
+                if(frontier && points.Any(p=>!Covered(p)))throw new InvalidOperationException(name+" exposed start");
                 for(int x=-80;x<=80;x+=12)for(int z=-80;z<=80;z+=12)
                 {
                     if(points.Count>=64)break;
                     if(!NavMesh.SamplePosition(new Vector3(x,1,z),out var hit,3,NavMesh.AllAreas))continue;
+                    // SamplePosition can snap a candidate exactly onto an edge. The
+                    // server treats a movement segment starting on that edge as blocked.
+                    if(!NavMesh.FindClosestEdge(hit.position,out var edge,NavMesh.AllAreas) || edge.distance<1f)continue;
                     if(points.Any(p=>Vector3.Distance(p,hit.position)<9))continue;
+                    bool exit=false;
+                    for(int i=0;i<16 && !exit;i++)
+                    {
+                        float angle=i*Mathf.PI/8;
+                        var end=hit.position+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*8;
+                        exit=!NavMesh.Raycast(hit.position,end,out _,NavMesh.AllAreas);
+                    }
+                    if(!exit)continue;
+                    if(frontier){
+                        // Only add a reserve start together with its opposite.
+                        var p=hit.position;
+                        var q=new Vector3(-p.x,p.y,-p.z);
+                        if(p.x>=0||p.sqrMagnitude<400||!Covered(p)||!Covered(q)||points.Any(v=>Vector3.Distance(v,q)<9))continue;
+                        if(!NavMesh.SamplePosition(q,out var twin,.1f,NavMesh.AllAreas) ||
+                           !NavMesh.FindClosestEdge(q,out var edge2,NavMesh.AllAreas)||edge2.distance<1)continue;
+                        if(!NavMesh.CalculatePath(points[0],p,NavMesh.AllAreas,path)||path.status!=NavMeshPathStatus.PathComplete)continue;
+                        if(!NavMesh.CalculatePath(points[0],q,NavMesh.AllAreas,path)||path.status!=NavMeshPathStatus.PathComplete)continue;
+                        points.Add(p);points.Add(q);
+                        continue;
+                    }
                     if(NavMesh.CalculatePath(points[0],hit.position,NavMesh.AllAreas,path) && path.status==NavMeshPathStatus.PathComplete)points.Add(hit.position);
                 }
                 Physics.SyncTransforms();bool backfaces=Physics.queriesHitBackfaces;Physics.queriesHitBackfaces=true;

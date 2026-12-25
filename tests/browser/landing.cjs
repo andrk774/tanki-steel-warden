@@ -5,11 +5,15 @@ const {fixture}=require('../helpers/server.cjs');
 (async()=>{
   const f=await fixture({web:true});const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||undefined});
   try {
-    for(const width of [390,768,1280]) {
-      const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});const errors=[],buildRequests=[];
+    for(const width of [390,768,844,1280]) {
+      const page=await browser.newPage({viewport:{width,height:width===844?390:900},reducedMotion:'reduce'});const errors=[],buildRequests=[];
       page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(r.url().includes('/Build/'))buildRequests.push(r.url());});
       await page.goto(f.url);await page.locator('.sw-hero img').waitFor();
       assert.equal(await page.title(),'Steel Warden — Играть');
+      if(width===844){
+        const play=await page.locator('.sw-hero [data-play]').boundingBox();
+        assert(play&&play.y>=0&&play.y+play.height<=390,'Landscape CTA must be above the fold');
+      }
       await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement.className),'sw-skip');
       assert.equal(await page.locator('.sw-mode-grid article').count(),5);
       assert(await page.locator('.sw-hero img').evaluate(i=>i.complete&&i.naturalWidth>0));

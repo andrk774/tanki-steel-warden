@@ -41,7 +41,7 @@ namespace TankiIntegration
             if(Mission!=6)return;
             string scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
             var centre=new Vector3(0,3,0);
-            var desired=scene=="FoundryBattle"?new[]{new Vector3(-30,0,12),centre,new Vector3(30,0,12)}:
+            var desired=Frontiers.Index(scene)>=0?Frontiers.Points(Frontiers.Index(scene)):scene=="FoundryBattle"?new[]{new Vector3(-30,0,12),centre,new Vector3(30,0,12)}:
                 scene=="QuarryBattle"?new[]{new Vector3(-24,0,-18),centre,new Vector3(24,0,14)}:
                 new[]{new Vector3(-24,3,10),centre,new Vector3(30,0,-8)};
             for(int i=0;i<3;i++)

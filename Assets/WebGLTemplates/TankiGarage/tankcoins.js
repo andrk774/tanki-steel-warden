@@ -46,14 +46,27 @@ const dialog=document.createElement('dialog');dialog.className='sw-store';dialog
  window.addEventListener('tanki-profile',e=>update(e.detail));
  new MutationObserver(()=>{if(profile)update(profile);}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  function button(label,fn){const b=document.createElement('button');b.textContent=label;b.style.cssText='display:block;width:100%;margin-top:14px;padding:12px;background:#e6b657;border:0;border-radius:5px;color:#101b25;cursor:pointer;font:600 15px system-ui';b.onclick=fn;dialog.append(b);return b;}
+ function offer(label,fn,type){
+  const b=button(label,fn);
+  const badges={
+   premium:['#ffbf4e','M7 13 15 20 24 7 33 20 41 13 36 32H12ZM13 35H35V39H13Z'],
+   name:['#ffe5a2','M24 4 30 17 44 19 34 29 36 43 24 36 12 43 14 29 4 19 18 17Z'],
+   container:['#76e7d2','M5 10H43V18H5ZM7 21H41V39H7ZM20 21V30H28V21Z']
+  };
+  const [tone,path]=badges[type];b.classList.add('offer');b.style.setProperty('--tone',tone);
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 48 48');svg.setAttribute('aria-hidden','true');
+  svg.innerHTML='<path fill="#081c26" stroke="currentColor" d="M24 1 46 13V35L24 47 2 35V13Z"/><path fill="currentColor" fill-rule="evenodd" transform="translate(6 6) scale(.75)" d="'+path+'"/>';
+  b.prepend(svg);return b;
+ }
  function render(){dialog.replaceChildren();const title=document.createElement('h2');title.textContent=t('Танкоины','Tankoins');dialog.append(title);
   const text=document.createElement('p');text.textContent=t('Баланс: ','Balance: ')+(profile.tankcoins||0)+'. '+t('Выдаёт администратор. Оплаты деньгами нет.','Granted by an administrator. No real-money payments.');dialog.append(text);
   const premium=document.createElement('p');premium.textContent=t('Премиум: +150% кристаллов за сетевой бой.','Premium: +150% crystals per online battle.');if(profile.premiumUntil>Date.now())premium.textContent+=' '+t('До ','Until ')+new Date(profile.premiumUntil).toLocaleString(en()?'en-US':'ru-RU');dialog.append(premium);
-  button(t('7 дней премиума · 100 танкоинов','7 days premium · 100 tankoins'),()=>buy('premium','7days'));
-  const gold=button(t('Золотое имя в панели аккаунта · 50','Golden name in account bar · 50'),()=>buy('cosmetic','gold-name'));gold.disabled=profile.cosmetics?.includes('gold-name');if(gold.disabled)gold.textContent=t('Золотое имя приобретено','Golden name owned');
+  offer(t('7 дней премиума · 100 танкоинов','7 days premium · 100 tankoins'),()=>buy('premium','7days'),'premium');
+  const gold=offer(t('Золотое имя в панели аккаунта · 50','Golden name in account bar · 50'),()=>buy('cosmetic','gold-name'),'name');gold.disabled=profile.cosmetics?.includes('gold-name');if(gold.disabled)gold.textContent=t('Золотое имя приобретено','Golden name owned');
   const odds=document.createElement('p');odds.textContent=t('Контейнер: случайная окраска или скин. Шансы указаны в списке наград. Повтор: 50 кристаллов.','Container: random paint or skin. See reward probabilities below. Duplicate: 50 crystals.');dialog.append(odds);const rewards=document.createElement('details'),summary=document.createElement('summary');summary.textContent=t('Возможные окраски','Possible paints');const list=document.createElement('p');list.textContent=profile.paintOdds?profile.paintOdds.map(p=>p.name+' — '+(p.chance*100).toFixed(2)+'%').join(', '):(profile.availablePaints||[]).join(', ');rewards.append(summary,list);dialog.append(rewards);
   const owned=profile.containers?.paint||0;
-  button(owned?t('Открыть бесплатно · в наличии: ','Open free · available: ')+owned:t('Открыть контейнер · 150 кристаллов','Open container · 150 crystals'),()=>buy('container','paint'));
+  offer(owned?t('Открыть бесплатно · в наличии: ','Open free · available: ')+owned:t('Открыть контейнер · 150 кристаллов','Open container · 150 crystals'),()=>buy('container','paint'),'container');
   button(t('Закрыть','Close'),()=>dialog.close());const status=document.createElement('p');status.id='shop-status';status.setAttribute('role','status');dialog.append(status);
  }
  async function buy(category,item){if(busy)return;busy=true;const opening=category==='container'?stage():null;dialog.querySelectorAll('button').forEach(b=>b.disabled=true);try{

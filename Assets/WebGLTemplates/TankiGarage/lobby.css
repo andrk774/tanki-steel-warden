@@ -3,7 +3,7 @@
 /* Command room */
 .sw-lobby{padding:0 28px 24px;max-height:90dvh;border-color:#526560;border-radius:12px;background:#101b1c;box-shadow:0 24px 90px #000a;scrollbar-color:#647871 #172626}
 .sw-lobby::backdrop{background:rgba(4,10,13,.82)}
-.sw-lobby header{margin:0 -28px;padding:32px 28px;min-height:126px;background:linear-gradient(90deg,#0e191bf5,#10201d66 76%,#0e191b99),url(landing/battle.jpg) center 48%/cover;border-bottom:2px solid #ee9d63}
+.sw-lobby header{margin:0 -28px;padding:32px 28px;min-height:126px;background:linear-gradient(90deg,#0e191bf5,#10201d66 76%,#0e191b99),url(warden-arrival.jpg) center 48%/cover;border-bottom:2px solid #ee9d63}
 .sw-lobby h2{font-size:clamp(24px,4vw,36px);color:#fff;text-shadow:0 2px 8px #0009}
 .sw-lobby h3{letter-spacing:.02em;color:#f5f1e7;margin:20px 0 6px}
 .sw-lobby p{margin:9px 0 14px}
@@ -67,4 +67,17 @@ body:not(.sw-ready) .sw-lobby-launcher{top:calc(11% + 55px)}
  .sw-room-art{width:84px;height:56px}
  .sw-room-seats{grid-column:1/-1}
  .sw-lobby .sw-match-card button{grid-column:1/-1}
+}
+
+.sw-server-info{font:13px/1.5 monospace;color:#8de8dc;overflow-wrap:anywhere;margin:6px 0 12px}
+.sw-lobby .sw-lobby-controls [hidden]{display:none}
+.sw-lobby .sw-lobby-selected.sw-match-card{display:flow-root;overflow-wrap:anywhere}
+.sw-lobby-selected .sw-room-seats{clear:both;padding-top:8px}
+.sw-lobby-selected .sw-countdown{font-size:13px;float:none;display:block;margin-bottom:6px}
+.sw-lobby-selected p{margin:4px 0 10px}
+.sw-lobby .sw-lobby-status:empty{display:none}
+@media(max-width:600px){
+ .sw-lobby-selected .sw-room-art{width:68px;height:44px}
+ .sw-lobby-selected h3{margin-bottom:0}
+ .sw-lobby-selected .sw-enter{clear:both}
 }

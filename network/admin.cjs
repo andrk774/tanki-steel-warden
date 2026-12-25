@@ -67,7 +67,8 @@ function createAdmin(options={}){
     if(req.method!=='POST'){reply(405,{error:'post_required'});return true;}
     const m=await body(req);if(!arena?.lobby){reply(503,{error:'server_unavailable'});return true;}
     try{
-     const snapshot=arena.lobby.handle(p,m,db.players);
+     const snapshot=arena.lobby.handle(p,m,db.players,lobby.squadIds(p));
+     snapshot.leaderboard=require('./cup.cjs').board(db.players);
      snapshot.sites=Object.fromEntries([...arena.maps].map(([name,ctx])=>{
       const preview={map:name};require('./control-points.cjs').install(preview,ctx.data,ctx.sim);
       return [name,preview.points.map(point=>point.p)];
@@ -306,6 +307,7 @@ function createAdmin(options={}){
    if(ranked&&eligible.includes(result)){
     const won=rewards.wonMatch(room,result,eligible);
     if(room.teamBattle&&room.scores[0]!==room.scores[1])p.rating=Math.max(0,(p.rating||0)+(won?25:-10));
+    if(room.front)require("./cup.cjs").record(p,result,room);
     record(p,result,won,room);community.contribute(db,p);result.award=reward.award;changed=true;
    }
    if(!reward.award){if(result.xpAward!==undefined)p.revision++;continue;}

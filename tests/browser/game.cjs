@@ -26,14 +26,23 @@ async function main(){
   }
   for(let cycle=0;cycle<10;cycle++){
    const map=['SandboxBattle','FoundryBattle','QuarryBattle'][cycle%3];
-   for(const page of pages){
+   // Open both room lists before reserving. On software WebGL, loading the
+   // second garage can otherwise consume the first client's reservation.
+   await Promise.all(pages.map(async page=>{
     await page.locator('#steel-hangar [data-action=rooms]').click();
     await page.locator('.sw-lobby select').first().selectOption(map);
+   }));
+   for(const page of pages){
     await page.locator('.sw-lobby-controls button').first().click();
-    await page.locator('.sw-enter').click();
+    await page.locator('.sw-enter').waitFor();
    }
+   await Promise.all(pages.map(page=>page.locator('.sw-enter').click()));
    await Promise.all(pages.map(p=>p.waitForFunction(m=>document.body.dataset.tankiScene===m&&window.tankiArena?.readyState===1,map)));
-   const pair=[...server.arena.rooms].find(([,r])=>r.map===map&&r.players.size===2);
+   // WebSocket.OPEN precedes server acceptance of the join packet.
+   const joined=()=>[...server.arena.rooms].find(([,r])=>r.map===map&&r.players.size===2);
+   const deadline=Date.now()+10000;
+   while(!joined()&&Date.now()<deadline)await pause(50);
+   const pair=joined();
    assert(pair,'both Unity players must join the same room');
    for(let i=0;i<6;i++){
     const res=await fetch(url+'/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'load'+cycle+'_'+i,password:'local-test-only'})});
@@ -50,9 +59,29 @@ async function main(){
    await page.keyboard.press('F8');
    await page.waitForFunction(()=>!!document.fullscreenElement);
    await page.mouse.wheel(0,-120);await page.keyboard.press('Home');
-   await page.keyboard.press('Enter');await page.keyboard.press('Escape');
+   await page.locator('#unity-canvas').focus();
+   await page.keyboard.press('Enter');
+   await page.locator('.server-chat-panel[open]').waitFor();
+   await page.keyboard.press('Escape');
+   await page.locator('.server-chat-panel').waitFor({state:'hidden'});
    await page.evaluate(async()=>{if(document.fullscreenElement)await document.exitFullscreen();});
-   await page.keyboard.press('p');await pause(350);await page.keyboard.press('p');
+   // The bridge consumes taps as a bit mask. Two P presses within one
+   // slow frame would collapse into a single pause. Observe both reads.
+   await page.locator('#unity-canvas').focus();
+   await page.evaluate(()=>{
+    const pilot=window.wardenPilot,read=pilot.read;
+    window.pauseReads=0;
+    pilot.read=function(){
+     const sample=read.call(this);
+     if(sample[3]&16 && ++window.pauseReads===2)pilot.read=read;
+     return sample;
+    };
+   });
+   for(const count of [1,2]){
+    await page.keyboard.press('p');
+    await page.waitForFunction(n=>window.pauseReads>=n,count);
+   }
+   await page.evaluate(()=>{window.wardenMetrics=null;});
    await page.waitForFunction(()=>window.wardenMetrics?.fps>0);
    const frames=await page.evaluate(()=>new Promise(resolve=>{
     const start=performance.now(),d=[];let last=start;
@@ -62,6 +91,7 @@ async function main(){
    }));
    assert.equal(pair[1].players.size,8);
    report.push({cycle,map,...frames});console.log(report.at(-1));
+   fs.writeFileSync('Builds/frames.json',JSON.stringify(report,null,2));
    await page.screenshot({path:'Builds/quality-'+map+'.png'});
    clearInterval(interval);await Promise.all(bots.splice(0).map(c=>c.close()));
    for(const p of pages){
@@ -72,7 +102,6 @@ async function main(){
     await p.locator('#steel-hangar [data-action=rooms]').waitFor();
    }
   }
-  fs.writeFileSync('Builds/frames.json',JSON.stringify(report,null,2));
  }finally{
   clearInterval(interval);await browser?.close();
   for(const ws of server.arena.wss.clients)ws.terminate();

@@ -17,6 +17,22 @@ static class PresentationMotionTests
     }
     static void Main()
     {
+        var profile=new float[]{0,.08f,0,-.05f,0,0};
+        float gradient;
+        for(int i=0;i<profile.Length;i++){
+            float u=2f*i/(profile.Length-1)-1;
+            Check(Math.Abs(RunningGear.Profile(profile,u,out gradient)-profile[i])<.00001f,"belt meets each axle");
+            Check(Math.Abs(gradient)<.00001f,"smooth junction");
+        }
+        for(int i=0;i<=200;i++){
+            float u=i*.01f-1;
+            float y=RunningGear.Profile(profile,u,out gradient);
+            Check(y>=-.05001f && y<=.08001f,"bounded independent wheel travel");
+            float unused;
+            float dy=(RunningGear.Profile(profile,u+.0001f,out unused)-RunningGear.Profile(profile,u-.0001f,out unused))/.0002f;
+            Check(Math.Abs(dy-gradient)<.001f,"shoe follows tangent");
+        }
+        Check(RunningGear.TurnLoad(0,85)==1 && Math.Abs(RunningGear.TurnLoad(-85,85)-.86f)<.00001f,"turn scrub");
         Check(RunningGear.Stroke(-1,2,1,-2)==-1 && RunningGear.Stroke(-1,2,1,2)==1,"end stops");
         Check(RunningGear.Stroke(-1,2,1,0)==2,"centre contact");
         Check(RunningGear.Slope(1)==0 && RunningGear.Slope(-1)==0,"no kink at sprockets");
@@ -34,7 +50,35 @@ static class PresentationMotionTests
             Check(x>=3 && x<=5,"no overshoot before reversing");
             Check(SnapshotCurve.Sample(-5,3,3,8,1,1,t)==3,"stationary tank stays still");
         }
+        Check(RunningGear.ForwardArc(2,0,0)==0,"sideways slide");
+        Check(RunningGear.ForwardArc(0,0,1)==0,"pivot has no forward travel");
+        foreach(int steps in new[]{1,5,30,60,120})
+        foreach(int direction in new[]{-1,1})
+        foreach(int steering in new[]{-1,1})
+        {
+            double angle=steering*Math.PI/(2*steps);
+            double radius=direction*steering*4;
+            float right=(float)(radius*(Math.Cos(angle)-1));
+            float forward=(float)(radius*Math.Sin(angle));
+            float total=steps*RunningGear.ForwardArc(right,forward,(float)angle);
+            Check(Math.Abs(total-direction*2*Math.PI)<.00001,"quarter turn across uneven snapshot rates");
+        }
         foreach(int fps in new[]{30,60,120}){
+            var run=new TrialRun();
+            float dt=1f/fps;
+            run.Step(dt,180,5,10,0);
+            Check(run.Stage==0,"moving turns do not count");
+            for(int i=0;i<fps*2;i++)run.Step(dt,90*dt,0,30,0);
+            Check(Math.Abs(run.Turn-2)<.001,"pivot time");
+            run.Step(dt,0,6,3,0);
+            run.Step(dt,0,6,10,0);
+            for(int i=0;i<fps;i++)run.Step(dt,0,6*(1-(i+1)*dt),10,0);
+            Check(run.Stage==3&&Math.Abs(run.Brake-1)<.05,"braking time");
+            run.Shot(.5f);run.Step(1,0,0,0,0);
+            Check(run.Stage==3,"frontal shot ignored");
+            run.Shot(-1);
+            for(int i=0;i<fps;i++)run.Step(dt,0,0,0,i<fps/2?1:0);
+            Check(run.Stage==4&&Math.Abs(run.Recovery-.65f)<.07,"side shot settles");
             var stroke=new BarrelStroke();
             stroke.Start(.15f);
             float previous=.15f;
