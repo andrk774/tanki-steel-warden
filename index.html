@@ -25,7 +25,7 @@
 <script>
 const canvas=document.getElementById('unity-canvas');
 const compactDevice=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
-const config={dataUrl:'release-b0759e293420d3ba/Build/WebGLStaging.data',frameworkUrl:'release-b0759e293420d3ba/Build/WebGLStaging.framework.js',codeUrl:'release-b0759e293420d3ba/Build/WebGLStaging.wasm',streamingAssetsUrl:'release-b0759e293420d3ba/StreamingAssets',companyName:"LocalTankiProject",productName:"Steel Warden",productVersion:"33",devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5)};
+const config={dataUrl:'release-006aefd2f5259703/Build/WebGLStaging.data',frameworkUrl:'release-006aefd2f5259703/Build/WebGLStaging.framework.js',codeUrl:'release-006aefd2f5259703/Build/WebGLStaging.wasm',streamingAssetsUrl:'release-006aefd2f5259703/StreamingAssets',companyName:"LocalTankiProject",productName:"Steel Warden",productVersion:"33",devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5)};
 // Limit the Unity buffer on touch devices. DOM menus retain native resolution.
 if(compactDevice||matchMedia('(pointer: coarse)').matches){
  const budget=compactDevice?640000:1000000;
@@ -44,5 +44,5 @@ function resizeWardenBuffer(){
 }
 resizeWardenBuffer();
 window.addEventListener('resize',resizeWardenBuffer);
-const loader=document.createElement('script');loader.src='release-b0759e293420d3ba/Build/WebGLStaging.loader.js';
+const loader=document.createElement('script');loader.src='release-006aefd2f5259703/Build/WebGLStaging.loader.js';
 </script><link rel="stylesheet" href="pilot.css"><script src="guest.js?v=33"></script><script src="pilot.js?v=33"></script><script src="briefing.js?v=33"></script><script src="startup.js?v=2"></script><script src="landing.js?v=33"></script></body></html>
