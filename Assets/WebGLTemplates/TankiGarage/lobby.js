@@ -188,9 +188,9 @@
   for(const [id,ru,en] of [
     ['AuroraBattle','Радар и ангары','Radar & hangars'],
     ['GlacierBattle','Промёрзший канал','Frozen canal'],
-    ['StationBattle','Депо и пути','Depot & rails'],
-    ['BreakwaterBattle','Три моста','Three bridges'],
-    ['MesaBattle','Песчаные склоны','Sandy slopes']
+    ['StationBattle','Тормози до рельсов','Brake before the rails'],
+    ['BreakwaterBattle','Выровняй корпус до моста','Line up before the bridge'],
+    ['MesaBattle','Разгоняйся по центру','Build speed in the centre']
   ]){
     const btn=el('button');btn.type='button';btn.dataset.steel=id;
     btn.append(roomArt(id),el('strong',mapName(id)),el('small',text(ru,en)+'  →'));

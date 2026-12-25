@@ -12,6 +12,29 @@ test('training advances ordered checkpoints and does not count earlier actions',
  training.advance(room,p);assert.equal(room.training.step,3);
  p.moduleActivations++;training.advance(room,p);assert.equal(room.training.step,4);assert(room.finished&&room.victory);
 });
+test('flank drill locks the selected route and cannot award progress or skip a module',()=>{
+ for(const side of [0,1]){
+  const map={move:(p,x,z)=>({x:p.x+x,y:p.y,z:p.z+z})};
+  const room={map:'SandboxBattle',projectiles:[]},p={x:0,y:0,z:0,yaw:0,aim:0};
+  training.install(room,p);
+  training.repeat(room,p,5,map);assert(!room.drill);
+  p.z=10;training.advance(room,p);p.aim=1;training.advance(room,p);p.shotsFired=1;training.advance(room,p);
+  training.repeat(room,p,5,{move:p=>p});assert(!room.drill);
+  training.repeat(room,p,5,map);
+  const routes=room.training.flanks;
+  assert.equal(routes.length,2);
+  Object.assign(p,routes[side].ring);training.advance(room,p);
+  assert.equal(room.training.flanks.length,2);
+  Object.assign(p,routes[side].gate);training.advance(room,p);
+  assert.deepEqual(room.training.flanks,[routes[side]]);
+  Object.assign(p,routes[1-side].ring);training.advance(room,p);assert(room.drill);
+  p.moduleActivations=1;Object.assign(p,routes[side].ring);training.advance(room,p);
+  training.advance(room,p);
+  assert(!room.drill&&!room.finished&&!room.training.flanks);assert.equal(room.training.step,3);
+  training.repeat(room,p,5,map);training.repeat(room,p,-1);
+  assert.equal(room.training.step,3);assert(!room.drill);
+ }
+});
 test('reward explanations match solo, multiplayer, premium and no-award rules',()=>{
  const profile={balance:100},p={id:'p',accountId:'a',activeSeconds:60,kills:2};
  const solo={solo:0,difficulty:0,victory:true,finished:true};
@@ -39,7 +62,12 @@ test('ordinary account completes training through real movement, firing and modu
   await c.wait(p=>p.type==='state'&&p.trainingStep===1,8000);
   input={...input,drive:0,aim:Math.PI/2};await c.wait(p=>p.type==='state'&&p.trainingStep===2);
   input={...input,fire:true};await c.wait(p=>p.type==='state'&&p.trainingStep===3);
-  input={...input,fire:false};c.send({type:'module',slot:2});
+  input={...input,fire:false};c.send({type:'repeat-step',step:5});
+  const fork=await c.wait(p=>p.type==='state'&&p.trainingStep===5&&p.drill);
+  assert.equal(fork.flanks.length,2);
+  c.send({type:'repeat-step',step:-1});
+  await c.wait(p=>p.type==='state'&&p.trainingStep===3&&!p.drill&&!p.flanks);
+  c.send({type:'module',slot:2});
   const complete=await c.wait(p=>p.type==='state'&&p.finished);assert.equal(complete.trainingStep,4);assert.equal(complete.reward.reason,'training');assert.equal(complete.reward.award,0);
   const profile=await f.request('/auth/me',undefined,account.cookie);assert.equal(profile.data.trainingCompleted,true);assert.equal(profile.data.balance,0);
   const room=f.server.arena.rooms.get('training');assert.equal(room.players.size,1);assert.equal(room.rewardResults.size,1);

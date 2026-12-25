@@ -362,16 +362,17 @@ namespace TankiIntegration
             Quaternion rotation=model.rotation;model.rotation=Quaternion.identity;
             if(preview) { preview.SetActive(false);ReleasePreviewObject(preview); }
             preview=new GameObject("Equipped tank preview");preview.transform.SetParent(model,false);
-            var shownSkin=rewardPaint?rewardPaint:equipmentRoot?previewSkin:info.chosenSkin;
+            bool comparing=equipmentRoot && pinnedHull;
+            var shownSkin=rewardPaint?rewardPaint:equipmentRoot?(viewPinned?pinnedSkin:previewSkin):info.chosenSkin;
             var appearance=draft??WardenStyle.Active;
-            var style=rewardPaint || (equipmentRoot && equipmentCategory==2) ? new WardenStyle() : appearance;
+            var style=rewardPaint || (equipmentRoot && (comparing||equipmentCategory==2||previewSkin!=info.chosenSkin)) ? new WardenStyle() : appearance;
             var baseSkin=style.Resolve(false,shownSkin);
             var topSkin=style.Resolve(true,shownSkin);
-            var shownHull=equipmentRoot && previewHull ? previewHull : info.chosenHull;
-            var shownTurret=equipmentRoot && previewTurret ? previewTurret : info.chosenTurret;
+            var shownHull=equipmentRoot && previewHull ? (viewPinned?pinnedHull:previewHull) : info.chosenHull;
+            var shownTurret=equipmentRoot && previewTurret ? (viewPinned?pinnedGun:previewTurret) : info.chosenTurret;
             // A part being browsed must still show the actual equipment before purchase.
-            var customHull=equipmentRoot && equipmentCategory==0 ? null : WorkshopModels.Load(appearance.bodyModel,"Hull");
-            var customGun=equipmentRoot && equipmentCategory==1 ? null : WorkshopModels.Load(appearance.towerModel,"Turret");
+            var customHull=equipmentRoot && (comparing||equipmentCategory==0||shownHull!=info.chosenHull) ? null : WorkshopModels.Load(appearance.bodyModel,"Hull");
+            var customGun=equipmentRoot && (comparing||equipmentCategory==1||shownTurret!=info.chosenTurret) ? null : WorkshopModels.Load(appearance.towerModel,"Turret");
             var hullAsset=customHull?customHull:Resources.Load<GameObject>("GarageParts/"+shownHull.Name);
             var turretAsset=customGun?customGun:Resources.Load<GameObject>("GarageParts/"+shownTurret.Name);
             var hull=Visual(hullAsset?hullAsset.transform:shownHull.prefabOfHull.transform,preview.transform);
@@ -541,6 +542,7 @@ namespace TankiIntegration
             Label(p,"Sortie help","Сражение с ботами\nВыберите доступный полигон",32,164,630,70,19,muted);
             Btn(p,"Previous","<",32,255,70,48,ink,()=>{ChangeLevel(-1);ShowSortie();});
             Btn(p,"Next",">",118,255,70,48,ink,()=>{ChangeLevel(1);ShowSortie();});
+            Btn(p,"Winter freight",GameLanguage.Current=="en"?"WINTER FREIGHT":"ЗИМНИЙ РЕЙС",212,255,448,48,ink,OnWinterFreight);
             Btn(p,"Training",AdminProfileSync.TrainingCompleted?"ПОВТОРИТЬ ОБУЧЕНИЕ":"ПЕРВЫЙ БОЙ · ОБУЧЕНИЕ",32,320,300,60,ink,StartTraining);
             Btn(p,"Start","ИГРАТЬ",355,320,305,60,gold,()=>{CloseModal();StartCoroutine(Launch());});
         }

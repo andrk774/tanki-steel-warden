@@ -40,13 +40,13 @@ namespace TankiIntegration
         void Start()
         {
             string map=gameObject.scene.name;
-            dustTint=map=="FoundryBattle"?new Color(.48f,.43f,.4f,.16f):
+            dustTint=map=="FoundryBattle"?new Color(.69f,.42f,.23f,.12f):
                 map=="QuarryBattle"?new Color(.72f,.59f,.4f,.22f):new Color(.56f,.52f,.43f,.17f);
             tank=GetComponent<BattleTank>();
             SetupContact(map);
             var go=new GameObject("Track dust");go.transform.SetParent(transform,false);
             dust=go.AddComponent<ParticleSystem>();dust.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main=dust.main;main.startLifetime=1.1f;main.startSpeed=.35f;main.startSize=.65f;main.startColor=dustTint;main.simulationSpace=ParticleSystemSimulationSpace.World;main.maxParticles=48;main.playOnAwake=false;
+            var main=dust.main;main.startLifetime=map=="FoundryBattle"?.65f:1.1f;main.startSpeed=.35f;main.startSize=.65f;main.startColor=dustTint;main.simulationSpace=ParticleSystemSimulationSpace.World;main.maxParticles=48;main.playOnAwake=false;
             var shape=dust.shape;shape.enabled=false;var emission=dust.emission;emission.enabled=false;
             var size=dust.sizeOverLifetime;size.enabled=true;size.size=new ParticleSystem.MinMaxCurve(1,AnimationCurve.Linear(0,.3f,1,1.8f));
             var alpha=dust.colorOverLifetime;alpha.enabled=true;var gradient=new Gradient();gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},new[]{new GradientAlphaKey(0,0),new GradientAlphaKey(.6f,.15f),new GradientAlphaKey(0,1)});alpha.color=gradient;

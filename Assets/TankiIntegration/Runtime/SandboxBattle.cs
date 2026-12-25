@@ -29,13 +29,19 @@ namespace TankiIntegration
         void Director(){
             if(playerTank.dead&&!lastDeath&&replay)replay.Mark();
             lastDeath=playerTank.dead;
+            if(!CanSurvey(watching,Running,networkFinished))flankView=false;
             if(!watching&&!playerTank.dead){observerTarget=null;return;}
             if(!Running)return;
-            if(Input.GetKeyDown(KeyCode.C)&&AdminProfileSync.InputFocused){
+            if(watching && AdminProfileSync.InputFocused && Input.GetKeyDown(KeyCode.V))ChangeView(!flankView);
+            if(flankView && CanSurvey(watching,Running,networkFinished) && !Input.GetKeyDown(KeyCode.C)){
+                SurveyCamera();return;
+            }
+            if((Input.GetKeyDown(KeyCode.C)&&AdminProfileSync.InputFocused)||(watching&&observerTarget&&observerTarget.dead)){
+                ChangeView(false);
                 int at=observerTarget?bots.IndexOf(observerTarget)+1:0;
                 observerTarget=null;
-                for(int j=at;j<bots.Count;j++){
-                    var ally=bots[j];
+                for(int j=0;j<bots.Count;j++){
+                    var ally=bots[(at+j)%bots.Count];
                     if(ally && !ally.dead && (watching||teamBattle&&ally.team==playerTank.team)){
                         observerTarget=ally;break;
                     }
@@ -48,7 +54,13 @@ namespace TankiIntegration
             cameraRig.transform.LookAt(focus);
         }
         void ReplayHud(){
-            if(focusHud||!Running)return;
+            if(!Running)return;
+            if(CanSurvey(watching,Running,networkFinished)){
+                if(Command(new Rect(28,274,234,48),flankView?WardenText("V  К МАШИНЕ","V  FOLLOW"):WardenText("V  ФЛАНГИ","V  FLANKS"),flankView))
+                    ChangeView(!flankView);
+                SurveyMarks();
+            }
+            if(focusHud)return;
             var frame=replay?replay.Current:null;
             if(frame){
                 Paint(new Rect(485,145,630,382),new Color(.02f,.036f,.05f,.96f));
@@ -81,7 +93,12 @@ namespace TankiIntegration
         // OnGUI uses a 1600 x 900 reference surface, including the pause hit area.
         static readonly Rect PauseArea=new Rect(1430,24,145,54);
         static Vector2 HudPointer => new Vector2(PilotControls.Aim.x*1600f/Screen.width,(1-PilotControls.Aim.y/Screen.height)*900f);
-        public bool PointerOverUI => !Running || PauseArea.Contains(new Vector2(Input.mousePosition.x*1600f/Screen.width,(1-Input.mousePosition.y/Screen.height)*900f));
+        public bool PointerOverUI {
+            get{
+                var mouse=new Vector2(Input.mousePosition.x*1600f/Screen.width,(1-Input.mousePosition.y/Screen.height)*900f);
+                return !Running || PauseArea.Contains(mouse) || (Mission==7||winterRide) && new Rect(435,145,820,130).Contains(mouse);
+            }
+        }
 
         void Start()
         {
@@ -98,7 +115,9 @@ namespace TankiIntegration
             if(entry!=null){Mission=3;roomName=entry.room;watching=!string.IsNullOrEmpty(entry.watch);}
             trial=entry==null&&SceneManager.GetActiveScene().name==SceneName?PendingTrial:null;
             PendingTrial=null;
-            if(trial!=null)Mission=4;
+            winterRide=PendingWinter&&entry==null&&SceneManager.GetActiveScene().name=="FoundryBattle";
+            PendingWinter=false;
+            if(trial!=null||winterRide)Mission=4;
             string hull=trial!=null?trial.Hull:watching?entry.hull:info.chosenHull.Name;
             playerTank=CreateTank(true,hull,trial!=null?trial.Gun:watching?entry.gun:info.chosenTurret.Name,watching?null:info.chosenSkin,BattleRules.Armor(hull)*BattleRules.ArmorMultiplier(hull),BattleRules.Shield(hull),BattleRules.MoveSpeed(hull)*BattleRules.SpeedMultiplier(hull),spawnPoints[0]);
             playerTank.module=playerTank.gameObject.AddComponent<BattleModule>();playerTank.module.Initialize(playerTank);
@@ -137,7 +156,11 @@ namespace TankiIntegration
                 replay=cameraRig.gameObject.AddComponent<ReplayStrip>();
             Debug.Log("WARDEN_V25: replay="+(replay!=null)+" target="+PilotControls.Target);focusHud=PilotControls.Focus;
             TrainingCheckpoint(0);
-            if(trial!=null)StartTrial();
+            if(winterRide){
+                freightStage=Mathf.Clamp(PlayerPrefs.GetInt(FreightKey),0,3);
+                state=State.Playing;
+            }
+            else if(trial!=null)StartTrial();
             else if(entry!=null)ConnectNetwork();
             else if(BattleEntry.AutoStart)
             {
@@ -173,7 +196,8 @@ namespace TankiIntegration
             {
                 elapsed+=Time.deltaTime;remaining=Mission==4?0:Mathf.Max(0,OperationSeconds-elapsed);
                 if(Mission!=4 && remaining<=0){if(TeamMode)FinishTeams("Время боя истекло");else Finish(false,"Время операции истекло");}
-                if(trial!=null)MeasureTrial();
+                if(winterRide)FreightProgress();
+                else if(trial!=null)MeasureTrial();
                 else if(Mission==7)AdvanceTraining();else AdvanceMission();
             }
             // Read-only development telemetry supports browser verification without gameplay shortcuts.
@@ -684,6 +708,7 @@ namespace TankiIntegration
                 HudPanel(new Rect(24,22,470,89),Mint);Text(MapName+"  /  ОПЕРАЦИЯ",42,32,440,32);Text(watching?"Наблюдение за другом":controlPoints.Count>0&&teamBattle?WardenText("Удерживайте точки до 100 очков","Hold points to reach 100"):Objective,42,71,430,30,smallStyle);
             }
             if(trial!=null&&Running&&!focusHud)TrialHud();
+            if(winterRide&&Running)FreightHud();
             if(nextWave>0)Text("Подкрепление через "+Mathf.CeilToInt(nextWave-Time.time)+" с",42,124,450,35);
             if(Mission==2)Text("До базы: "+Mathf.RoundToInt(Vector3.Distance(playerTank.transform.position,spawnPoints[0]))+" м",42,159,450,35,smallStyle);
             if(!dials){HudPanel(new Rect(710,22,180,60),remaining<30&&Mission!=4?Coral:Mint);Text(Mission==4?"∞":((int)remaining/60).ToString("00")+":"+((int)remaining%60).ToString("00"),751,33,140,45,titleStyle);}

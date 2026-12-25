@@ -14,6 +14,15 @@ namespace TankiIntegration
             [System.NonSerialized] public int arcSteps=-1;
             public int blue,red;
             [System.NonSerialized] public bool underAttack;
+            [System.NonSerialized] bool inContest;
+            [System.NonSerialized] float signalUntil;
+            public bool ContestPulse(float now)
+            {
+                bool active=blue>0 && red>0;
+                if(active&&!inContest)signalUntil=now+1.5f;
+                inContest=active;
+                return active&&now<signalUntil;
+            }
             public int Tick(bool friendly,bool enemy,float dt)=>Tick(friendly?1:0,enemy?1:0,dt);
             public int Tick(int friendly,int enemy,float dt)
             {
@@ -165,6 +174,7 @@ namespace TankiIntegration
                 point.underAttack=danger;
                 Color tint=Mathf.Abs(point.control)<.001f?Color.gray:(point.control>0)==(side==0)?Color.cyan:new Color(1,.38f,.16f);
                 bool contested=point.blue>0 && point.red>0;
+                if(point.ContestPulse(Time.time))PointSignal(point,i);
                 DrawControlRing(point,tint,contested);
                 if(contested)tint=new Color(1,.76f,.25f);
                 float left=657+i*98;

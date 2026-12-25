@@ -8,6 +8,7 @@ if(source!==live)for(const f of fs.readdirSync(build).filter(f=>f.endsWith(".fra
 }
 const digest=crypto.createHash('sha256');for(const file of fs.readdirSync(build).filter(f=>/\.(wasm|data|js)$/.test(f)).sort())digest.update(fs.readFileSync(path.join(build,file)));
 const name='release-'+digest.digest('hex').slice(0,16),destination=path.join(live,name);
+fs.mkdirSync(live,{recursive:true});
 if(!fs.existsSync(destination)){fs.mkdirSync(destination);fs.cpSync(build,path.join(destination,'Build'),{recursive:true});if(fs.existsSync(path.join(source,'StreamingAssets')))fs.cpSync(path.join(source,'StreamingAssets'),path.join(destination,'StreamingAssets'),{recursive:true});}
 for(const f of fs.readdirSync(source)){if(f==='index.html'||!fs.statSync(path.join(source,f)).isFile())continue;if(source!==live)fs.copyFileSync(path.join(source,f),path.join(live,f));}
 for(const dir of ['landing','avatars','media'])if(source!==live&&fs.existsSync(path.join(source,dir)))fs.cpSync(path.join(source,dir),path.join(live,dir),{recursive:true});

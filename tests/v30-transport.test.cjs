@@ -41,6 +41,14 @@ test('unresponsive open socket closes and existing retry re-joins same room',()=
  assert.equal(h.timers.size,0);h.socket.receive('state');assert.equal(h.calls.length,3);
  h.api.ArenaClose();h.advance(9);assert.equal(h.window.tankiArena,null);
 });
+test('return to the garage explicitly releases the arena slot with a normal close',()=>{
+ const h=harness();
+ h.api.ArenaClose();
+ assert.equal(h.socket.code,1000);
+ assert.equal(h.window.tankiArena,null);
+ assert.equal(h.timers.size,0);
+ assert.equal(h.calls.length,0);
+});
 test('normal room exit does not arm a reconnect',()=>{
  const h=harness();h.socket.close(1000);h.api.ArenaRetry();assert.equal(h.timers.size,0);
 });

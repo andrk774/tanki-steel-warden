@@ -6,7 +6,7 @@ namespace TankiIntegration
     // One visual mesh for the works. The source arena still owns all collisions and navigation.
     internal sealed class FoundryArt : MonoBehaviour
     {
-        const int Bay = 0, Steel = 1, Paint = 2;
+        const int Bay = 0, Steel = 1, Paint = 2, Beacon = 3;
         Mesh mesh;
         Material[] materials;
 
@@ -23,7 +23,7 @@ namespace TankiIntegration
         {
             var vertices = new List<Vector3>();
             var uv = new List<Vector2>();
-            var triangles = new[] { new List<int>(), new List<int>(), new List<int>() };
+            var triangles = new[] { new List<int>(), new List<int>(), new List<int>(), new List<int>() };
 
             // Winding follows the cross product of the local horizontal and vertical axes.
             void Panel(int part, Vector3 origin, Vector3 across, Vector3 up, int repeats = 1)
@@ -52,7 +52,7 @@ namespace TankiIntegration
                 Panel(part, a+x, -x, y, bays);
                 Panel(part, a, z, y, Mathf.Max(1, Mathf.RoundToInt(d/h)));
                 Panel(part, a+x+z, -z, y, Mathf.Max(1, Mathf.RoundToInt(d/h)));
-                Panel(Steel, a+y+z, x, -z);
+                Panel(part==Beacon?Beacon:Steel, a+y+z, x, -z);
             }
 
             void Band(Vector3 centre, float radius, float height, int part)
@@ -71,7 +71,27 @@ namespace TankiIntegration
             foreach (Transform child in terrain)
             {
                 var p = child.position;
-                if (child.name == "Cargo container")
+                if (child.name == "Ramp")
+                {
+                    // Local top face of the actual sloped box, no new collision or realtime lights.
+                    float downhill=child.forward.y<0?1:-1;
+                    foreach(int side in new[]{-1,1}){
+                        // Twin broken tread marks on each climb, batched with the ramp trim.
+                        for(int i=0;i<23;i++){
+                            var tread=child.TransformPoint(new Vector3(side*.093f,.538f,.46f-.04f*i));
+                            Panel(Steel,tread-child.right*.34f,child.right*.68f,-child.forward*.2f);
+                        }
+                        for(int i=0;i<9;i++){
+                            var at=child.TransformPoint(new Vector3(side*.455f-.011f,.56f,.48f-.11f*i));
+                            Panel(Paint,at,child.right*.32f,-child.forward*.95f);
+                        }
+                        var post=child.TransformPoint(new Vector3(side*.515f,.5f,.435f*downhill));
+                        Block(Steel,post,.36f,1.25f,.36f);
+                        Block(Beacon,post+Vector3.up*.78f,.41f,.16f,.41f);
+                        Block(Beacon,post+Vector3.up*1.1f,.52f,.33f,.52f);
+                    }
+                }
+                else if (child.name == "Cargo container")
                 {
                     // Follow the existing footprint. The ribs remain visible outside the cladding.
                     var size = child.lossyScale;
@@ -142,8 +162,11 @@ namespace TankiIntegration
             materials = new[] {
                 new Material(standard) { mainTexture = Resources.Load<Texture2D>("WorldArt/Factory") },
                 new Material(standard) { color = new Color(.21f,.26f,.3f) },
-                new Material(standard) { color = new Color(.95f,.51f,.09f) }
+                new Material(standard) { color = new Color(.95f,.51f,.09f) },
+                new Material(standard) { color = new Color(1,.77f,.18f) }
             };
+            materials[Beacon].EnableKeyword("_EMISSION");
+            materials[Beacon].SetColor("_EmissionColor",new Color(1,.58f,.07f));
             foreach (var surface in materials) surface.SetFloat("_Glossiness", .23f);
             gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = gameObject.AddComponent<MeshRenderer>();

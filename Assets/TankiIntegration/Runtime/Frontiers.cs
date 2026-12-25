@@ -144,6 +144,20 @@ namespace TankiIntegration
                 }
                 if(child.name=="Bridge"){
                     art.Box(b.center,b.size,ink);
+                    // Breakwater has continuous deck-height ground on both banks.
+                    // The turn pads reuse it, keeping the navmesh and server surface identical.
+                    if(i==11 && Mathf.Abs(z)<.1f)foreach(int side in new[]{-1,1}){
+                        float pad=side*11.5f;
+                        B(pad,.012f,0,11,.024f,10,skin);
+                        foreach(int edge in new[]{-1,1}){
+                            B(pad,.04f,edge*4.85f,11,.035f,.20f,light);
+                            for(int n=0;n<5;n++)B(side*(7+n*2),.044f,edge*2.25f,1.14f,.042f,.18f,light);
+                        }
+                        for(int k=0;k<8;k++){
+                            float angle=k*Mathf.PI/4;
+                            B(pad+Mathf.Cos(angle)*3,.04f,Mathf.Sin(angle)*3,.24f,.035f,1.48f,ink,-45*k);
+                        }
+                    }
                     for(int t=-6;t<6;t++)B(t+.5f,.02f,z,.94f,.04f,d,i==2?C(0x775036):skin);
                     foreach(int s in new[]{-1,1})B(0,.05f,z+s*(d/2-.45f),12,.05f,.24f,light);
                     continue;

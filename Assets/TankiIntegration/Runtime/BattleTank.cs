@@ -150,6 +150,10 @@ namespace TankiIntegration
                 BorealFinish.Apply(r,hull,topPart,skin,properties);
                 style.Apply(r,top,properties);
                 if(!player)properties.SetColor("_PaintColor",new Color(.77f,.87f,.82f));
+                else if(SandboxBattle.FrostPaint){
+                    properties.SetColor("_PaintColor",top?new Color(.53f,.84f,1):new Color(.88f,.97f,1));
+                    properties.SetFloat("_Smoothness",.82f);
+                }
                 r.SetPropertyBlock(properties);
             }
             var box=gameObject.AddComponent<BoxCollider>();box.center=new Vector3(0,1.1f,0);box.size=new Vector3(3.2f,2.2f,4.6f);
