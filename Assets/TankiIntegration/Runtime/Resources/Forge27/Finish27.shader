@@ -55,7 +55,11 @@ Shader "Steel Warden/Forge27" {
     half3 env=reflect(-d,n);
     half horizon=smoothstep(-.17,.42,env.y);
     o.light.rgb+=lerp(half3(.05,.033,.018),half3(.074,.111,.15),horizon)*ambient;
+    // Keep the ice horizon and warm reflected sun on different sides of the hull.
     half edge=1-saturate(dot(n,d));
+    half iceBand=saturate(1.0h-abs(env.y-.065h)*6.0h);
+    half warmSide=saturate(dot(env,l)*1.8h-.8h);
+    o.light.rgb+=ambient*iceBand*iceBand*lerp(half3(.08,.17,.26),half3(.31,.18,.075),warmSide);
     half h=saturate(dot(n,normalize(l+d)));
     half h4=h*h*h*h;
     half shine=h4*h4;
@@ -85,7 +89,11 @@ Shader "Steel Warden/Forge27" {
     half3 fleck=tex2D(_SWAlloy,i.dirtUV.xy).rgb;
     half wear=clamp(.92+1.27*(fleck.g-.34),.54,1.39);
     #ifdef STEEL_ARMOR
-     a=lerp(a*wear,half3(.36,.42,.46),smoothstep(.68,.94,fleck.b)*.52);
+     half scuff=smoothstep(.68,.94,fleck.b);
+     a=lerp(a*wear,half3(.36,.42,.46),scuff*.52);
+     // Silver edges catch the sun. Reuse the wear map, including on mobile.
+     i.light.a*=lerp(.88h,1.38h,scuff);
+     i.light.rgb+=half3(.018,.032,.05)*scuff*(1-dirt);
     #else
      half canopy=step(1.5,_Material35);
      half foot=1-smoothstep(.02,.33,i.dirtUV.z);
@@ -96,7 +104,10 @@ Shader "Steel Warden/Forge27" {
      half3 leaf=a*half3(.81,1.09,.82)*(.77+.56*fleck.g);
      a=lerp(shell,leaf,canopy)*(1-.28*foot);
      half frost=i.plate.g*saturate(.46+stone.g-oxide);
-     a=lerp(a*half3(.83,.93,1.07),half3(.72,.85,.94)*(.8+.36*stone.g),frost);
+     half3 snow=lerp(half3(.44,.61,.78),half3(.90,.94,.98),saturate(stone.g+.36*frost));
+     half crust=saturate(1-abs(frost-.46)*5);
+     a=lerp(a*half3(.83,.93,1.07),snow*(.8+.32*stone.g),frost);
+     a*=1-.13*crust*(1-stone.r);
     #endif
     fixed4 col=fixed4(a*i.light.rgb+i.light.a*half3(.94,.96,1),1);
     UNITY_APPLY_FOG(i.fogCoord,col);
