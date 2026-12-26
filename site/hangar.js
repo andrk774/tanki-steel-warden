@@ -108,7 +108,7 @@
    row.querySelector('b').textContent=fmt(Math.round(v[id]*10)/10)+(id==='speed'?t(' м/с',' m/s'):'');
   }
   get('.orbit span').textContent=t('Вращайте танк мышью','Drag to rotate');
-  get('.version').textContent='v37.1 · '+t('Титаны','Titans');
+  get('.version').textContent='v38 · '+t('Возрождение','Rebirth');
   labels();dock();
  }
  hu.addEventListener('click',e=>{
@@ -116,8 +116,10 @@
   $('#unity-canvas').focus();window.unityInstance.SendMessage('Game language','HangarAction',b.dataset.action);
  });
  // Styling is local to this player on this device. The server still owns the inventory.
- const series=['','Phantom','Boreal','Obsidian','Valkyrie','Industrial','Cyber'];
- const swatches=[['#7750af','#d393ff'],['#2e898b','#ffaf40'],['#2d3038','#fa4340'],['#e5ebe9','#c79248'],['#c76025','#ffbc36'],['#17293d','#12f5eb']];
+ const hulls38=['Wasp','Hornet','Hunter','Viking','Dictator','Titan','Mammoth','H01','H02','H03','H04','H05','H06'];
+ const guns38=['Smoky','Twins','Railgun','Firebird','M65 Vulcan','T01','T02','T03','T04','T05','T06'];
+ const series=['','Phantom','Boreal','Obsidian','Valkyrie','Industrial','Cyber','Glacier','Caldera','Pulsar'];
+ const swatches=[['#422e69','#b181ff'],['#337f80','#ffa635'],['#282a31','#eb3932'],['#e4ebe9','#be823b'],['#c06423','#ffc441'],['#1f2938','#00eeea'],['#15404d','#aeffe8'],['#513636','#ffc064'],['#243655','#f4529d']];
  const element=(tag,cls,content)=>{
   const node=document.createElement(tag);if(cls)node.className=cls;
   if(content!==undefined)node.textContent=content;return node;
@@ -183,7 +185,8 @@
  const send=cmd=>window.unityInstance?.SendMessage('Game language','HangarAction','style:'+cmd);
  const tools=element('div','bay-tools'),drawer=element('section','design-drawer');
  const styleBtn=button('atelier','',()=>openWorkshop()),viewBtn=button('studio','',()=>inspect());
- tools.append(styleBtn,viewBtn);get('.parts').append(tools);
+ const leagueBtn=button('league-btn','',null);leagueBtn.id='league38-open';leagueBtn.setAttribute('aria-haspopup','dialog');
+ tools.append(styleBtn,viewBtn,leagueBtn);get('.parts').append(tools);
  const study=element('a','sw-workshop-link',t('3D-стенд','3D studio'));
  study.href='media/studio.html';study.target='_blank';study.rel='noopener';
  hu.querySelector('footer').prepend(study);
@@ -192,7 +195,7 @@
  let updateFinishes=null,draft=null,view=false,preview=false,edited='body',editTimer;
  const cameraBar=element('nav','sw-camera');
  cameraBar.hidden=true;document.body.append(cameraBar);
- const views=[['front','Спереди','Front'],['side','Сбоку','Side'],['rear','Сзади','Rear'],
+ const views=[['loadout','Мой танк','Loadout'],['walker','Шагоход','Walker'],['heavy','Бастион','Bastion'],['front','Спереди','Front'],['side','Сбоку','Side'],['rear','Сзади','Rear'],
   ['top','Сверху','Top'],['tracks','Ходовая','Tracks'],['gun','Орудие','Gun'],['rotate','Обзор 360°','Orbit 360°'],['closer','+','+'],['farther','−','−'],['reset','Сброс','Reset'],['exit','В ангар','Back']];
  for(const [key] of views){
   const b=button('camera-'+key,'',()=>{
@@ -222,12 +225,17 @@
   get('[data-action=training]').textContent=t('Обучение','Training');
   pilot.title=t('Пульт пилота','Pilot console');pilot.setAttribute('aria-label',pilot.title);
   get('[data-action=rooms]').textContent=t('Комнаты','Rooms');
+  leagueBtn.textContent=t('Лига','League');
   styleBtn.textContent=t('Мастерская','Workshop');
   viewBtn.textContent=t('Осмотр','Inspect');
   viewBtn.title=t('Скрыть меню. Для выхода нажмите Esc или дважды коснитесь экрана','Hide UI. Press Esc or double tap to exit');
   const s=data.style;
-  if(s&&(s.body||s.tower||s.bodyPaint||s.towerPaint)){
-   const title=['body','tower'].map(k=>series[s[k]]||s[k+'Paint']||data.paint||t('Штатная','Default'));
+  window.wardenPilot?.skins?.((s?.moduleSkins||[]).map(n=>swatches[n-1]));
+  if(s&&(s.body||s.tower||s.bodyPaint||s.towerPaint||s.partSkins?.length)){
+   const title=['body','tower'].map((k,i)=>{
+    const item=s.partSkins?.find(p=>p.part===(i?data.gun:data.hull));
+    return (item?series[item.finish]:(series[s[k]]||s[k+'Paint']))||data.paint||t('Штатная','Default');
+   });
    const b=get('[data-action=paint]');b.title=title.join(' / ');
    b.querySelector('strong').textContent=title[0]===title[1]?title[0]:b.title;
   }
@@ -301,6 +309,10 @@
  function openWorkshop(){
   openDrawer(t('Мастерская','Workshop'),t('Персонализация','Customisation'));
   draft={body:0,tower:0,bodyPaint:'',towerPaint:'',bodyModel:'',towerModel:'',sticker:0,crest:0,bay:0,number:0,...data.style};
+  draft.partSkins=(draft.partSkins||[]).map(row=>({...row}));
+  draft.moduleSkins=Array.from({length:17},(_,i)=>draft.moduleSkins?.[i]||0);
+  let part='',moduleId=-1;
+  const moduleNames=window.wardenPilot?.moduleNames||[];
   send('editing');
   const models=data.models||[];
   const geometry=element('div','wd-geometry');
@@ -314,23 +326,68 @@
    }));
   }
   const tabs=element('div','design-tabs'),grid=element('div','design-finish'),options=element('div','design-owned');
+  const scope=element('div','wd-scope');
+  function value(){
+   if(edited==='modules')return moduleId<0?draft.moduleSkins.every(n=>n===draft.moduleSkins[0])?draft.moduleSkins[0]:-1:draft.moduleSkins[moduleId];
+   return draft.partSkins.find(o=>o.part===part)?.finish??draft[edited];
+  }
+  function choose(n,paint=''){
+   if(edited==='modules'){
+    if(moduleId<0)draft.moduleSkins.fill(n);else draft.moduleSkins[moduleId]=n;
+   }else if(part){
+    draft.partSkins=draft.partSkins.filter(o=>o.part!==part);
+    if(n>=0)draft.partSkins.push({part,finish:n});
+   }else{
+    const hull=edited==='body';
+    draft[edited]=n;draft[edited+'Paint']=paint;
+    draft.partSkins=draft.partSkins.filter(o=>hulls38.includes(o.part)!==hull);
+   }
+   refresh();if(edited!=='modules')previewStyle();
+  }
   function refresh(){
+   const n=value();
    for(const b of tabs.children)b.setAttribute('aria-pressed',b.dataset.piece===edited);
-   for(const b of grid.children)b.setAttribute('aria-pressed',+b.dataset.finish===draft[edited]);
+   for(const b of grid.children)b.setAttribute('aria-pressed',+b.dataset.finish===n);
+   const hint=t('Одинаковый скин для всей категории заменит индивидуальные настройки.','A category finish replaces individual settings.');
+   if(edited==='modules'){
+    options.replaceChildren(button('wd-restore',t('Штатный вид','Factory finish'),()=>choose(0)));
+    const tiles=element('div','wd-devices');
+    moduleNames.forEach((name,i)=>{
+     const b=button('wd-device',t(...name),()=>{moduleId=i;refresh();});
+     const skin=draft.moduleSkins[i],pair=swatches[skin-1];
+     b.dataset.device=i;b.setAttribute('aria-pressed',i===moduleId);
+     b.style.setProperty('--trim',pair?.[1]||'#5d7b91');
+     b.style.setProperty('--coat',pair?.[0]||'#142538');
+     b.append(element('small','',series[skin]||t('Штатный','Default')));
+     tiles.append(b);
+    });
+    scope.replaceChildren(select(t('Модуль','Module'),'wd-target',[[-1,t('Все модули · 17','All modules · 17')],...moduleNames.map((a,i)=>[i,t(...a)])],moduleId,v=>{moduleId=+v;refresh();}));
+    if(moduleId<0)scope.append(element('div','wd-note',hint));
+    options.append(tiles);
+    return;
+   }
+   const hull=edited==='body',current=hull?data.hull:data.gun;
+   const all=hull?hulls38:guns38;
+   const parts=[...new Set([current,...all])].filter(Boolean);
+   const label=hull?t('Все корпуса','All hulls'):t('Все пушки','All guns');
+   scope.replaceChildren(select(t('Применить к','Apply to'),'wd-target',[['',label+' · '+parts.length],...parts.map(id=>[id,id+(id===current?t(' · установлен',' · equipped'):'')])],part,v=>{part=v;refresh();previewStyle();}));
+   if(!part)scope.append(element('div','wd-note',hint));
+   if(part){
+    options.replaceChildren(button('wd-restore',t('Вернуть общий скин','Use category finish'),()=>choose(-1)));
+    if(part!==current)scope.append(element('div','wd-note',t('Скин появится при установке детали.','Equip this part to see the finish.')));
+    return;
+   }
    const choices=[['',t('Общая окраска','Equipped paint')],...(data.paints||[]).filter(Boolean).map(v=>[v,v])];
-   if(draft[edited])choices.unshift(['*',series[draft[edited]]]);
-   options.replaceChildren(select(t('Окраска из гаража','Garage paint'),'wd-paint',choices,draft[edited]?'*':draft[edited+'Paint'],v=>{
-    if(v==='*')return;
-    draft[edited]=0;draft[edited+'Paint']=v;refresh();previewStyle();
+   if(n)choices.unshift(['*',series[n]]);
+   options.replaceChildren(select(t('Окраска из гаража','Garage paint'),'wd-paint',choices,n?'*':draft[edited+'Paint'],v=>{
+    if(v!=='*')choose(0,v);
    }));
   }
-  for(const [key,value] of [['body',t('Корпус','Hull')],['tower',t('Башня','Turret')]]){
-   const b=button('piece-tab',value,()=>{edited=key;refresh();});b.dataset.piece=key;tabs.append(b);
+  for(const [key,label] of [['body',t('Корпус','Hull')],['tower',t('Пушка','Gun')],['modules',t('Модули','Modules')]]){
+   const b=button('piece-tab',label,()=>{edited=key;part='';moduleId=-1;refresh();});b.dataset.piece=key;tabs.append(b);
   }
   series.slice(1).forEach((title,i)=>{
-   const swatch=button('wd-swatch',title,()=>{
-    draft[edited]=i+1;draft[edited+'Paint']='';refresh();previewStyle();
-   });
+   const swatch=button('wd-swatch',title,()=>choose(i+1));
    swatch.dataset.finish=i+1;swatch.style.setProperty('--enamel',swatches[i][0]);swatch.style.setProperty('--band',swatches[i][1]);grid.append(swatch);
   });
   updateFinishes=refresh;refresh();
@@ -354,7 +411,7 @@
   const actions=element('div','wd-bay actions');
   actions.append(button('discard',t('Отмена','Cancel'),()=>closeDrawer()),button('save-style',t('Применить','Apply'),()=>closeDrawer(true)));
   if(geometry.childElementCount)drawer.append(geometry);
-  drawer.append(tabs,grid,options,marks,bay,element('div','wd-note',t('Внешний вид виден только вам и не меняет характеристики. Выход из осмотра — Esc или двойное касание.','Local appearance only. Stats stay the same. Press Esc or double tap to exit inspection.')),actions);
+  drawer.append(tabs,scope,grid,options,marks,bay,element('div','wd-note',t('Внешний вид виден только вам и не меняет характеристики. Выход из осмотра — Esc или двойное касание.','Local appearance only. Stats stay the same. Press Esc or double tap to exit inspection.')),actions);
  }
  async function refreshProfile(){
   try{

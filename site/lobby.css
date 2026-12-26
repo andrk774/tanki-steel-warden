@@ -106,5 +106,37 @@ body:not(.sw-ready) .sw-lobby-launcher{top:calc(11% + 55px)}
   .sw-lobby .rigs strong{font-size:17px;margin:1px 0}
   .sw-lobby .sw-lobby-selected .atlas-map{float:none;max-width:100%;width:100%}
 }
+/* Titans. The map and objective change together before reserving a seat. */
+.sw-lobby .titans .iron-head h3:before{clip-path:polygon(50% 0,96% 15%,83% 70%,50% 100%,17% 70%,4% 15%)}
+.sw-lobby .titan-modes,.sw-lobby .titan-sectors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px}
+.sw-lobby .titans :is([data-sport],[data-sector]){
+  position:relative;min-width:0;display:flex;align-items:center;justify-content:center;
+  gap:7px;padding:8px 4px;font-size:13px;font-weight:650;line-height:1.25;
+  background:linear-gradient(135deg,#182e40,#101d2b);border-color:#3d5669;color:#c1d4e3
+}
+.sw-lobby .titans [data-sport] svg{width:21px;height:21px;flex:none;color:#8ab8c8}
+.sw-lobby .titans [data-sport][aria-pressed=true]{background:linear-gradient(130deg,#ffcd78,#ffa348);color:#211708;border-color:#ffd58d}
+.sw-lobby .titans [data-sport][aria-pressed=true] svg{color:inherit}
+.sw-lobby .titans [data-sector]{flex-direction:column;gap:4px;padding:7px 4px 9px}
+.sw-lobby .titans [data-sector] .atlas-map{height:80px;max-height:80px}
+.sw-lobby .titans [data-sector][aria-pressed=true]{background:#1c3748;border-color:var(--terrain);color:white;box-shadow:inset 0 -3px var(--terrain)}
+.sw-lobby .titans [data-sector][aria-pressed=true]:after{content:'✓';position:absolute;right:4px;top:4px;width:19px;height:19px;line-height:19px;background:var(--terrain);color:#101a23;border-radius:50%}
+.sw-lobby .titans :is(.titan-hint,.titan-objective){line-height:1.4;margin:8px 0 12px;color:#d3e3ed}
+.sw-lobby .titans .titan-hint{color:#9dcbd9}
+.sw-lobby .titans h4{margin:14px 0 8px;font-size:15px}
+.sw-lobby .titans .rigs{margin-bottom:10px}
+.sw-lobby .sw-join-rigs{display:flex;gap:6px;flex-wrap:wrap}
+.sw-lobby .sw-join-rigs button{font-size:13px;padding:6px 9px}
+@media(max-width:720px){
+ .sw-lobby .titan-modes,.sw-lobby .titan-sectors{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ .sw-lobby .titans [data-sector] .atlas-map{height:58px}
+ .sw-lobby .titans [data-sector]{padding:4px 3px 7px}
+ .sw-lobby .titans [data-sport] svg{width:17px;height:17px}
+ .sw-lobby .sw-join-rigs{grid-column:1/-1}
+}
+@media(max-width:385px){
+ .sw-lobby .titans :is([data-sport],[data-sector]){font-size:12px;gap:3px}
+ .sw-lobby .titans [data-sport] svg{display:none}
+}
 
 .flag-cup details,#steel-hangar .wallet .coins{display:none!important}

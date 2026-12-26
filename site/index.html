@@ -1,13 +1,15 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Steel Warden — танковый WebGL-прототип. Собери танк, освой пять операций и играй вместе с друзьями."><title>Steel Warden v37.1 · Титаны</title>
-<link rel="stylesheet" href="loading.css?v=37.1">
-<link rel="stylesheet" href="interface.css?v=37.1">
+<html lang="ru"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Steel Warden — танковый WebGL-прототип. Собери танк, освой пять операций и играй вместе с друзьями."><title>Steel Warden v38 · Возрождение</title>
+<link rel="stylesheet" href="loading.css?v=38">
+<link rel="stylesheet" href="interface.css?v=38">
+<script defer src="skills38.js?v=38"></script>
+<script defer src="league38.js?v=38"></script>
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="0"></canvas>
 <div id="unity-loading-bar" hidden>
   <div class="load-brand">
-    <small>ТИТАНЫ   /   37.1</small>
+    <small>ВОЗРОЖДЕНИЕ   /   38</small>
     <h1>STEEL<br>WARDEN</h1>
   </div>
   <div class="load-info">
@@ -25,7 +27,7 @@
 <script>
 const canvas=document.getElementById('unity-canvas');
 const compactDevice=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
-const config={dataUrl:'release-82e814bf674f95a9/Build/WebGLStaging.data',frameworkUrl:'release-82e814bf674f95a9/Build/WebGLStaging.framework.js',codeUrl:'release-82e814bf674f95a9/Build/WebGLStaging.wasm',streamingAssetsUrl:'release-82e814bf674f95a9/StreamingAssets',companyName:"LocalTankiProject",productName:"Steel Warden",productVersion:"37.1",devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5)};
+const config={dataUrl:'release-4f60a2f16d097e7f/Build/WebGLStaging.data',frameworkUrl:'release-4f60a2f16d097e7f/Build/WebGLStaging.framework.js',codeUrl:'release-4f60a2f16d097e7f/Build/WebGLStaging.wasm',streamingAssetsUrl:'release-4f60a2f16d097e7f/StreamingAssets',companyName:"LocalTankiProject",productName:"Steel Warden",productVersion:"38",devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5)};
 // Limit the Unity buffer on touch devices. DOM menus retain native resolution.
 if(compactDevice||matchMedia('(pointer: coarse)').matches){
  config.webglContextAttributes={powerPreference:'high-performance',antialias:false,alpha:false};
@@ -45,5 +47,5 @@ function resizeWardenBuffer(){
 }
 resizeWardenBuffer();
 window.addEventListener('resize',resizeWardenBuffer);
-const loader=document.createElement('script');loader.src='release-82e814bf674f95a9/Build/WebGLStaging.loader.js';
-</script><link rel="stylesheet" href="pilot.css?v=37.1"><script src="guest.js?v=37.1"></script><script src="pilot.js?v=37.1"></script><script src="briefing.js?v=37.1"></script><script src="startup.js?v=2"></script><script src="landing.js?v=37.1"></script></body></html>
+const loader=document.createElement('script');loader.src='release-4f60a2f16d097e7f/Build/WebGLStaging.loader.js';
+</script><link rel="stylesheet" href="pilot.css?v=38"><script src="guest.js?v=38"></script><script src="pilot.js?v=38"></script><script src="briefing.js?v=38"></script><script src="startup.js?v=2"></script><script src="landing.js?v=38"></script></body></html>

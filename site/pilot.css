@@ -233,3 +233,7 @@ body[data-tanki-scene="ChernobylBattle"] .pilot-net{top:41%;font-size:clamp(9px,
 .pilot-touch .shoot::after{width:52%;height:52%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='white'%3E%3Cpath d='M12 12Q21 3 29 3Q29 11 20 20ZM4 20l6-6 8 8-6 6Zm3 6 4 4-2 2-8-8 2-2Z'/%3E%3C/svg%3E")}
 .pilot-touch .shoot:active::after{transform:scale(.82)}
 body .pilot-touch .mod[data-module]:not([data-module="-1"])::before{width:22px;height:22px}
+body .pilot-touch .mod[data-finish],body .sw-slots>div[data-finish]{background:linear-gradient(132deg,#08131fd9,#020b16aa),var(--finish38);box-shadow:inset 3px 0 var(--band38)}
+body .pilot-touch .mod[data-finish]:not(.boosted,.recharging)::before,body .sw-slots>div[data-finish]::before{color:var(--band38)}
+.sw-task .target38:not([hidden]){position:absolute;right:.6em;top:calc(50% - .75em);width:1.5em;height:1.5em;clip-path:polygon(50% 0,95% 94%,50% 70%,5% 94%);background:#ffc161}
+.sw-task:has(.target38:not([hidden])) :is(b,span){padding-right:2em}

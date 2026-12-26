@@ -436,7 +436,7 @@ var require_titans = __commonJS({
     function drones(room, dt) {
       for (const p of room.players.values()) {
         p.repair = 0;
-        if (p.hp <= 0 || p.hp >= p.maxHP || p.disconnectedUntil || p.falling || p.flight || p.carrier || p.empUntil > room.elapsed || room.elapsed - p.lastHit < 5 || p.repairSupply <= 0) continue;
+        if (p.hp <= 0 || p.hp >= p.maxHP || p.disconnectedUntil || p.falling || p.flight || p.jump || p.flipped || p.carrier || p.empUntil > room.elapsed || room.elapsed - p.lastHit < 5 || p.repairSupply <= 0) continue;
         const amount = Math.min(p.maxHP * 0.02 * dt, p.maxHP - p.hp, p.repairSupply);
         p.hp = Math.min(p.maxHP, p.hp + amount);
         p.repairSupply -= amount;
@@ -444,6 +444,89 @@ var require_titans = __commonJS({
       }
     }
     module2.exports = { ATLAS, TEAM_SIZE, WALKER, HEAVY, valid, equipBot, spawn, drones };
+  }
+});
+
+// network/combat-modules.cjs
+var require_combat_modules = __commonJS({
+  "network/combat-modules.cjs"(exports2, module2) {
+    var cooldown = [18, 24, 30, 35, 28, 22, 28, 25, 16, 20, 30, 32, 35, 24, 28, 0, 0];
+    var duration = [15, 7, 4, 1, 1, 6, 8, 8, 25, 10, 4, 7, 15, 6, 25, 0, 0];
+    var active = (p, id, now) => (p.moduleEnds?.[id] || 0) > now;
+    var power = (p, id) => 1 + 0.1 * ((p.moduleLevels?.[id] || 1) - 1);
+    var damageScale = (p, now) => active(p, 7, now) ? 1 + 0.3 * power(p, 7) : 1;
+    var reduction = (p, now) => (p.moduleSlots?.[5] === 16 ? 1 - 0.05 * power(p, 16) : 1) * (active(p, 6, now) ? 1 - 0.4 * power(p, 6) : 1) * (active(p, 11, now) ? 0.65 : 1);
+    var reload = (p, now) => (p.moduleSlots?.[4] === 15 ? 1 - 0.05 * power(p, 15) : 1) * (active(p, 13, now) ? 0.5 : 1);
+    function createModules(map, damage) {
+      let serial = 0;
+      const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+      const clear = (a, b) => {
+        const o = { x: a.x, y: a.y + 1, z: a.z }, v = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, d = Math.hypot(v.x, v.y, v.z);
+        return d < 0.01 || map.cast(o, { x: v.x / d, y: v.y / d, z: v.z / d }, d).distance >= d - 0.1;
+      };
+      function activate(room, p, slot) {
+        if (!room.started || room.finished || p.hp <= 0 || !Number.isInteger(slot) || slot < 0 || slot > 3 || !p.moduleSlots) return false;
+        const id = p.moduleSlots[slot], now = room.elapsed, k = power(p, id);
+        p.moduleReady ??= Array(17).fill(0);
+        p.moduleEnds ??= Array(17).fill(0);
+        if (!Number.isInteger(id) || id < 0 || id >= 15 || p.moduleReady[id] > now) return false;
+        if ([0, 8, 12, 14].includes(id)) {
+          room.devices ??= [];
+          if (room.devices.length >= 64 || room.devices.filter((d) => d.owner === p.id).length >= 8) return false;
+          const position = map.move(p, -Math.sin(p.yaw) * 3, -Math.cos(p.yaw) * 3);
+          room.devices.push({ id: String(++serial), kind: id, owner: p.id, ...position, expires: now + duration[id] * k, next: 0, power: k });
+        } else if (id === 3) p.hp = Math.min(p.maxHP, p.hp + p.maxHP * 0.35 * k);
+        else if (id === 4) p.shield = Math.min(p.maxShield, p.shield + p.maxShield * 0.6 * k);
+        else if (id === 10) {
+          for (const target of room.players.values()) if (target !== p && (!room.teamBattle && room.solo === void 0 || target.team !== p.team) && target.hp > 0 && distance(p, target) < 18 && clear(p, target)) target.empUntil = now + 4 * k;
+        }
+        if (id === 13) p.cooldown = 0;
+        p.moduleReady[id] = now + cooldown[id] / k;
+        p.moduleEnds[id] = now + duration[id] * k;
+        return true;
+      }
+      function tick(room, dt) {
+        const now = room.elapsed;
+        room.devices ??= [];
+        for (let i = room.devices.length - 1; i >= 0; i--) {
+          const device = room.devices[i], owner = room.players.get(device.owner);
+          if (!owner || device.expires <= now) {
+            room.devices.splice(i, 1);
+            continue;
+          }
+          let target = null, best = device.kind === 12 ? 30 : device.kind === 0 ? 100 : 4;
+          for (const p of room.players.values()) {
+            if (p === owner || (room.teamBattle || room.solo !== void 0) && p.team === owner.team || p.hp <= 0 || active(p, 1, now)) continue;
+            const d = distance(device, p);
+            if (d < best && clear(device, p)) {
+              best = d;
+              target = p;
+            }
+          }
+          if (!target) continue;
+          if (device.kind === 0 && best > 3.5) {
+            const dx = target.x - device.x, dz = target.z - device.z;
+            Object.assign(device, map.move(device, dx / best * 11 * dt, dz / best * 11 * dt));
+            continue;
+          }
+          if (device.kind === 12) {
+            if (now < device.next) continue;
+            device.next = now + 1;
+            damage(room, target, owner, 18 * device.power, { x: target.x - device.x, y: 0, z: target.z - device.z });
+            room.shots.push({ id: owner.id, gun: "Smoky", a: { x: device.x, y: device.y + 1, z: device.z }, b: { x: target.x, y: target.y + 1, z: target.z }, impact: true, device: true });
+            continue;
+          }
+          for (const p of room.players.values()) if (p !== owner && (!room.teamBattle && room.solo === void 0 || p.team !== owner.team) && p.hp > 0 && distance(device, p) < 7 && clear(device, p)) {
+            if (device.kind === 14) p.slowUntil = now + 5 * device.power;
+            else damage(room, p, owner, 100 * device.power * (1 - 0.7 * distance(device, p) / 7), { x: p.x - device.x, y: 0, z: p.z - device.z });
+          }
+          room.shots.push({ id: owner.id, gun: "Smoky", a: device, b: device, impact: true, impactOnly: true });
+          room.devices.splice(i, 1);
+        }
+      }
+      return { activate, tick };
+    }
+    module2.exports = { createModules, active, power, damageScale, reduction, reload };
   }
 });
 
@@ -455,6 +538,255 @@ var require_equipment_series = __commonJS({
     var guns2 = ["T01", "T02", "T03", "T04", "T05", "T06"];
     var weaponBase = (id) => ({ T01: "Smoky", T02: "Twins", T03: "Railgun", T04: "Firebird", T05: "M65 Vulcan", T06: "Twins" })[id] || id;
     module2.exports = { hulls: hulls2, guns: guns2, weaponBase };
+  }
+});
+
+// network/mobility.cjs
+var require_mobility = __commonJS({
+  "network/mobility.cjs"(exports2, module2) {
+    "use strict";
+    var { V } = require_geometry();
+    var { active } = require_combat_modules();
+    var { weaponBase } = require_equipment_series();
+    var { ATLAS } = require_titans();
+    var skills = ["jump", "shield", "emp", "drone"];
+    var cooldowns = [7, 16, 18, 22];
+    var rad = Math.PI / 180;
+    var clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    var approach = (from, to, delta) => from + clamp(to - from, -delta, delta);
+    var alive = (r, p) => r.started && !r.finished && p.hp > 0 && !p.disconnectedUntil && !p.flight && !p.falling;
+    function spawn(p) {
+      p.skillReady ??= [0, 0, 0, 0];
+      p.barrierUntil = p.pulseUntil = p.combatUntil = p.empSafe = 0;
+      p.perch = null;
+      p.roll = p.nose = p.throttle = p.tiltVelocity = 0;
+      p.flipped = false;
+      p.flipLock = 0;
+    }
+    function packet(r, p, viewer) {
+      const remaining = (end) => Math.max(0, (end || 0) - r.elapsed);
+      const effect = (end) => p.hp > 0 && !r.finished ? remaining(end) : 0;
+      return {
+        rig: p.rig,
+        repair: r.finished ? 0 : p.repair,
+        roll: p.roll,
+        nose: p.nose,
+        jet: !!(p.hp > 0 && p.jump?.jet),
+        flipped: !!(p.hp > 0 && p.flipped),
+        barrier: effect(p.barrierUntil),
+        emp: effect(p.empUntil),
+        pulse: effect(p.pulseUntil),
+        combatDrone: effect(p.combatUntil),
+        skillLocked: p === viewer ? !!(p.falling || p.flight) : void 0,
+        skillCooldowns: p === viewer ? p.skillReady?.map(remaining) : void 0
+      };
+    }
+    function recover(r, p) {
+      p.flipped = false;
+      p.roll = p.nose = p.tiltVelocity = 0;
+      p.flipLock = r.elapsed + 2;
+    }
+    function launch(p, velocity, boost) {
+      const forward = p.speed + Math.sign(p.drive) * boost;
+      const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+      p.jump = { jet: true, velocity, vx: s * forward + c * p.driftSpeed, vz: c * forward - s * p.driftSpeed };
+      p.perch = null;
+    }
+    function pulse(r, p, map) {
+      p.pulseUntil = r.elapsed + 0.8;
+      for (const t of r.players.values()) {
+        if (t === p || t.team === p.team || !alive(r, t) || t.protectedUntil > r.elapsed || t.empSafe > r.elapsed) continue;
+        const delta = V.sub(t, p), d = V.length(delta);
+        if (d > 18 || map.cast({ x: p.x, y: p.y + 1, z: p.z }, V.unit(delta), d).distance < d - 0.01) continue;
+        t.empUntil = Math.max(t.empUntil || 0, r.elapsed + 3);
+        t.empSafe = t.empUntil + 3;
+        t.barrierUntil = t.combatUntil = 0;
+        t.charge = 0;
+        t.charging = false;
+      }
+    }
+    function use(r, p, ctx, skill) {
+      const slot = skills.indexOf(skill);
+      if (r.atlas !== ATLAS || slot < 0 || !alive(r, p) || r.players.get(p.id) !== p || p.empUntil > r.elapsed || p.skillReady[slot] > r.elapsed || p.flipped && slot !== 0) return false;
+      switch (skill) {
+        case "jump":
+          if (p.jump) return false;
+          if (p.flipped) recover(r, p);
+          else launch(p, 16, 5);
+          break;
+        case "shield":
+          p.barrierUntil = r.elapsed + 4;
+          break;
+        case "emp":
+          pulse(r, p, ctx.map);
+          break;
+        case "drone":
+          p.combatUntil = r.elapsed + 9;
+          p.nextBurst = r.elapsed;
+          break;
+      }
+      p.skillReady[slot] = r.elapsed + cooldowns[slot];
+      return true;
+    }
+    function drones(r, trace, damage) {
+      for (const p of r.players.values()) {
+        if (!(p.combatUntil > r.elapsed) || p.nextBurst > r.elapsed || !alive(r, p) || p.empUntil > r.elapsed || p.flipped) continue;
+        p.nextBurst = r.elapsed + 0.75;
+        const a = { x: p.x, y: p.y + 3.5, z: p.z };
+        let range = 26, target = null;
+        for (const t2 of r.players.values()) {
+          if (t2 === p || p.team === t2.team || !alive(r, t2) || active(t2, 1, r.elapsed) || t2.protectedUntil > r.elapsed) continue;
+          const delta = V.sub({ x: t2.x, y: t2.y + 1, z: t2.z }, a), distance = V.length(delta);
+          if (distance >= range || distance < 0.01) continue;
+          const dir2 = V.unit(delta), hit = trace(r, a, dir2, distance, p);
+          if (hit.victim === t2) {
+            target = { t: t2, dir: dir2, b: hit.point };
+            range = distance;
+          }
+        }
+        if (!target) continue;
+        const { t, dir, b } = target;
+        damage(r, t, p, 14 * (p.botDamage || 1), dir, true);
+        r.shots.push({ id: p.id, gun: "Smoky", a, b, impact: true, device: true, drone: true });
+      }
+    }
+    function grip(sector, x) {
+      const a = Math.abs(x);
+      if (sector === 1) return 0.56 + 0.27 * clamp((a - 10) / 8, 0, 1);
+      if (sector === 2) return 0.94 - 0.29 * clamp((a - 28) / 16, 0, 1);
+      return sector === 3 ? 0.74 : 1;
+    }
+    function recoil(p, d) {
+      const base = weaponBase(p.gun);
+      const kick = (base === "Railgun" ? 5.8 : base === "Smoky" ? 3.4 : base === "Twins" ? 0.65 : 0.16) / Math.sqrt(p.mass);
+      if (!p.jump && d.y < -0.34 && (base === "Smoky" || base === "Railgun")) launch(p, 6, 0);
+      if (p.jump) {
+        const j = p.jump;
+        j.vx -= d.x * kick;
+        j.vz -= d.z * kick;
+        j.velocity = clamp(j.velocity - d.y * kick, -32, 19);
+      } else {
+        p.impact.x -= d.x * kick * 0.42;
+        p.impact.z -= d.z * kick * 0.42;
+      }
+      p.nose += kick * 0.8;
+    }
+    function tip(r, p, dir, impulse) {
+      if (!r.started || p.flipped || p.flight || p.falling || p.jump || p.flipLock > r.elapsed) return;
+      const side = (dir.x * Math.cos(p.yaw) - dir.z * Math.sin(p.yaw)) * impulse;
+      p.tiltVelocity = clamp(p.tiltVelocity - side * 21, -140, 140);
+      if (Math.abs(side) < 4.9 || p.barrierUntil > r.elapsed || p.protectedUntil > r.elapsed) return;
+      p.flipped = true;
+      p.tipSign = -Math.sign(side);
+      p.recovery = 0;
+      p.speed = p.driftSpeed = p.throttle = p.turnSpeed = p.charge = 0;
+      p.charging = false;
+    }
+    function suspension(r, p, dt, oldSpeed) {
+      if (p.flipped) {
+        if (p.recovery === 0 && Math.abs(p.roll) < 180) {
+          p.roll = approach(p.roll, p.tipSign * 180, 480 * dt);
+        } else {
+          p.recovery += dt * (Math.max(Math.abs(p.drive), Math.abs(p.turn)) > 0.2 ? 1.4 : 0.28);
+          p.roll = p.tipSign * 180 * (1 - clamp((p.recovery - 0.55) / 0.45, 0, 1));
+          if (p.recovery >= 1) recover(r, p);
+        }
+        return;
+      }
+      const s = Math.sin(p.yaw), c = Math.cos(p.yaw), n = p.normal;
+      const bank = -Math.atan2(n.x * c - n.z * s, n.y) / rad;
+      const lean = bank + clamp(p.turnSpeed * rad * p.speed * 0.74 / Math.sqrt(p.mass), -10, 10);
+      p.tiltVelocity += (lean - p.roll) * 85 * dt;
+      p.tiltVelocity *= Math.exp(-12 * dt);
+      p.roll = clamp(p.roll + p.tiltVelocity * dt, -28, 28);
+      const pitch = -Math.atan2(n.x * s + n.z * c, n.y) / rad + clamp((p.speed - oldSpeed) * 0.54 / dt, -6, 5);
+      p.nose += (pitch - p.nose) * (1 - Math.exp(-8 * dt));
+    }
+    function collision(r, p, q, n, closing) {
+      const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+      closing -= V.dot(n, q.impact) + q.driftSpeed * (Math.cos(q.yaw) * n.x - Math.sin(q.yaw) * n.z);
+      if (closing <= 0) return;
+      const impulse = 1.1 * closing * p.mass * q.mass / (p.mass + q.mass);
+      p.speed -= (s * n.x + c * n.z) * impulse / p.mass;
+      p.driftSpeed = clamp(p.driftSpeed - (c * n.x - s * n.z) * impulse / p.mass, -5, 5);
+      const kick = impulse / q.mass;
+      q.impact = V.add(q.impact, V.mul(n, kick));
+      if (V.length(q.impact) > 7) q.impact = V.mul(V.unit(q.impact), 7);
+      tip(r, q, n, kick);
+      tip(r, p, n, -impulse / p.mass);
+    }
+    var baseY = 240;
+    function bounds(map, x, z, y) {
+      let floor = map.floor(x, z, y), ceiling = Infinity, blocked = false, perch = null;
+      function check(t) {
+        if (Math.abs(x - t[0]) > t[2] / 2 + 1.75 || Math.abs(z - t[1]) > t[3] / 2 + 1.75) return;
+        const bottom = baseY + t[6], top = bottom + t[5];
+        if (y >= top - 1e-3) {
+          if (floor == null || top > floor) {
+            floor = top;
+            perch = t;
+          }
+        } else if (y + 2.2 <= bottom + 1e-3) ceiling = Math.min(ceiling, bottom - 2.2);
+        else blocked = true;
+      }
+      for (const t of map.blocks || []) check(t);
+      for (const t of map.roofs || []) check(t);
+      if (floor != null && floor > y + 0.81) blocked = true;
+      return { floor, ceiling, blocked, perch };
+    }
+    function move(map, p, dx, dz) {
+      if (!p.perch) return map.move(p, dx, dz);
+      for (const [x, z] of [[p.x + dx, p.z + dz], [p.x + dx, p.z], [p.x, p.z + dz]]) {
+        const b = bounds(map, x, z, p.y);
+        if (b.blocked) continue;
+        if (b.floor == null || b.floor < p.y - 0.81) {
+          launch(p, 0, 0);
+          return { x, y: p.y, z };
+        }
+        p.perch = b.perch;
+        return { x, y: b.floor, z };
+      }
+      return { x: p.x, y: p.y, z: p.z };
+    }
+    function air(r, p, map, dt) {
+      const j = p.jump, gravity = r.sector === 3 ? 17 : 25;
+      p.turnSpeed = approach(p.turnSpeed, 38 * p.turn, dt * 112);
+      const heading = p.yaw + p.turnSpeed * rad * dt, s = Math.sin(heading), c = Math.cos(heading);
+      p.yaw = Math.atan2(s, c);
+      j.vx += p.impact.x + s * p.drive * dt * 2;
+      j.vz += p.impact.z + c * p.drive * dt * 2;
+      p.impact = { x: 0, y: 0, z: 0 };
+      const limit = Math.min(1, 24 / (Math.hypot(j.vx, j.vz) || 1));
+      j.vx *= limit;
+      j.vz *= limit;
+      const x = p.x + j.vx * dt, z = p.z + j.vz * dt;
+      if (!bounds(map, x, p.z, p.y).blocked) p.x = x;
+      else j.vx = 0;
+      const b = bounds(map, p.x, z, p.y);
+      if (!b.blocked) p.z = z;
+      else j.vz = 0;
+      const support = b.blocked ? bounds(map, p.x, p.z, p.y) : b;
+      p.y += dt * (j.velocity - 0.5 * gravity * dt);
+      j.velocity -= gravity * dt;
+      if (p.y >= support.ceiling) {
+        p.y = support.ceiling;
+        j.velocity = Math.min(0, j.velocity);
+      }
+      p.speed = j.vx * s + j.vz * c;
+      p.driftSpeed = clamp(j.vx * c - j.vz * s, -5, 5);
+      p.roll *= Math.exp(-3 * dt);
+      p.nose = clamp(j.velocity * 0.7, -14, 14);
+      if (support.floor != null && p.y <= support.floor) {
+        p.y = support.floor;
+        p.perch = support.perch;
+        p.jump = null;
+        p.padReady = r.elapsed + 0.35;
+      } else if (support.floor == null && p.y < baseY) {
+        p.jump = null;
+        p.falling = dt;
+      }
+    }
+    module2.exports = { spawn, packet, use, drones, grip, recoil, tip, suspension, collision, move, air };
   }
 });
 
@@ -711,89 +1043,6 @@ var require_control_points = __commonJS({
       room.draw = room.scores[0] === room.scores[1];
     }
     module2.exports = { install, advance, finalize, captureSites };
-  }
-});
-
-// network/combat-modules.cjs
-var require_combat_modules = __commonJS({
-  "network/combat-modules.cjs"(exports2, module2) {
-    var cooldown = [18, 24, 30, 35, 28, 22, 28, 25, 16, 20, 30, 32, 35, 24, 28, 0, 0];
-    var duration = [15, 7, 4, 1, 1, 6, 8, 8, 25, 10, 4, 7, 15, 6, 25, 0, 0];
-    var active = (p, id, now) => (p.moduleEnds?.[id] || 0) > now;
-    var power = (p, id) => 1 + 0.1 * ((p.moduleLevels?.[id] || 1) - 1);
-    var damageScale = (p, now) => active(p, 7, now) ? 1 + 0.3 * power(p, 7) : 1;
-    var reduction = (p, now) => (p.moduleSlots?.[5] === 16 ? 1 - 0.05 * power(p, 16) : 1) * (active(p, 6, now) ? 1 - 0.4 * power(p, 6) : 1) * (active(p, 11, now) ? 0.65 : 1);
-    var reload = (p, now) => (p.moduleSlots?.[4] === 15 ? 1 - 0.05 * power(p, 15) : 1) * (active(p, 13, now) ? 0.5 : 1);
-    function createModules(map, damage) {
-      let serial = 0;
-      const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-      const clear = (a, b) => {
-        const o = { x: a.x, y: a.y + 1, z: a.z }, v = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, d = Math.hypot(v.x, v.y, v.z);
-        return d < 0.01 || map.cast(o, { x: v.x / d, y: v.y / d, z: v.z / d }, d).distance >= d - 0.1;
-      };
-      function activate(room, p, slot) {
-        if (!room.started || room.finished || p.hp <= 0 || !Number.isInteger(slot) || slot < 0 || slot > 3 || !p.moduleSlots) return false;
-        const id = p.moduleSlots[slot], now = room.elapsed, k = power(p, id);
-        p.moduleReady ??= Array(17).fill(0);
-        p.moduleEnds ??= Array(17).fill(0);
-        if (!Number.isInteger(id) || id < 0 || id >= 15 || p.moduleReady[id] > now) return false;
-        if ([0, 8, 12, 14].includes(id)) {
-          room.devices ??= [];
-          if (room.devices.length >= 64 || room.devices.filter((d) => d.owner === p.id).length >= 8) return false;
-          const position = map.move(p, -Math.sin(p.yaw) * 3, -Math.cos(p.yaw) * 3);
-          room.devices.push({ id: String(++serial), kind: id, owner: p.id, ...position, expires: now + duration[id] * k, next: 0, power: k });
-        } else if (id === 3) p.hp = Math.min(p.maxHP, p.hp + p.maxHP * 0.35 * k);
-        else if (id === 4) p.shield = Math.min(p.maxShield, p.shield + p.maxShield * 0.6 * k);
-        else if (id === 10) {
-          for (const target of room.players.values()) if (target !== p && (!room.teamBattle && room.solo === void 0 || target.team !== p.team) && target.hp > 0 && distance(p, target) < 18 && clear(p, target)) target.empUntil = now + 4 * k;
-        }
-        if (id === 13) p.cooldown = 0;
-        p.moduleReady[id] = now + cooldown[id] / k;
-        p.moduleEnds[id] = now + duration[id] * k;
-        return true;
-      }
-      function tick(room, dt) {
-        const now = room.elapsed;
-        room.devices ??= [];
-        for (let i = room.devices.length - 1; i >= 0; i--) {
-          const device = room.devices[i], owner = room.players.get(device.owner);
-          if (!owner || device.expires <= now) {
-            room.devices.splice(i, 1);
-            continue;
-          }
-          let target = null, best = device.kind === 12 ? 30 : device.kind === 0 ? 100 : 4;
-          for (const p of room.players.values()) {
-            if (p === owner || (room.teamBattle || room.solo !== void 0) && p.team === owner.team || p.hp <= 0 || active(p, 1, now)) continue;
-            const d = distance(device, p);
-            if (d < best && clear(device, p)) {
-              best = d;
-              target = p;
-            }
-          }
-          if (!target) continue;
-          if (device.kind === 0 && best > 3.5) {
-            const dx = target.x - device.x, dz = target.z - device.z;
-            Object.assign(device, map.move(device, dx / best * 11 * dt, dz / best * 11 * dt));
-            continue;
-          }
-          if (device.kind === 12) {
-            if (now < device.next) continue;
-            device.next = now + 1;
-            damage(room, target, owner, 18 * device.power, { x: target.x - device.x, y: 0, z: target.z - device.z });
-            room.shots.push({ id: owner.id, gun: "Smoky", a: { x: device.x, y: device.y + 1, z: device.z }, b: { x: target.x, y: target.y + 1, z: target.z }, impact: true, device: true });
-            continue;
-          }
-          for (const p of room.players.values()) if (p !== owner && (!room.teamBattle && room.solo === void 0 || p.team !== owner.team) && p.hp > 0 && distance(device, p) < 7 && clear(device, p)) {
-            if (device.kind === 14) p.slowUntil = now + 5 * device.power;
-            else damage(room, p, owner, 100 * device.power * (1 - 0.7 * distance(device, p) / 7), { x: p.x - device.x, y: 0, z: p.z - device.z });
-          }
-          room.shots.push({ id: owner.id, gun: "Smoky", a: device, b: device, impact: true, impactOnly: true });
-          room.devices.splice(i, 1);
-        }
-      }
-      return { activate, tick };
-    }
-    module2.exports = { createModules, active, power, damageScale, reduction, reload };
   }
 });
 
@@ -1057,6 +1306,7 @@ var require_simulation = __commonJS({
     "use strict";
     var iron = require_iron();
     var titans = require_titans();
+    var mobility = require_mobility();
     var { V, capsule } = require_geometry();
     var { weaponBase } = require_equipment_series();
     var progression = require_progression();
@@ -1197,7 +1447,10 @@ var require_simulation = __commonJS({
         p.contributions?.clear();
         Object.assign(p, choices[0], { carrier: false, engineUntil: 0, trackUntil: 0, jamUntil: 0, jamReady: 0, glance: 0, droneUntil: 0, yaw: 0, aim: 0, desiredAim: 0, pitch: 0, hp: h.hp * (1 + 0.08 * (p.hullLevel || 0)), maxHP: h.hp * (1 + 0.08 * (p.hullLevel || 0)), shield: h.shield, maxShield: h.shield, maxSpeed: h.speed * (1 + 0.02 * (p.hullLevel || 0)), mass: h.mass, speed: 0, driftSpeed: 0, turnSpeed: 0, drive: 0, turn: 0, fire: false, cooldown: 1, reloadDuration: 1, charge: 0, charging: false, respawn: 0, lastHit: -20, impact: { x: 0, y: 0, z: 0 }, normal: { x: 0, y: 1, z: 0 }, barrel: 0 });
         if (room.operation) iron.spawn(p);
-        if (room.atlas === titans.ATLAS) titans.spawn(p);
+        if (room.atlas === titans.ATLAS) {
+          titans.spawn(p);
+          mobility.spawn(p);
+        }
         if (room.atlas) p.yaw = p.aim = p.desiredAim = Math.atan2(-p.x, -p.z);
         return true;
       }
@@ -1213,16 +1466,19 @@ var require_simulation = __commonJS({
         }
         return { distance, victim, point: V.add(o, V.mul(d, distance)), impact: distance < range };
       }
-      function damage(room, p, owner, amount, dir) {
+      function damage(room, p, owner, amount, dir, drone = false) {
+        const titan = room.atlas === titans.ATLAS;
+        if (titan && p.barrierUntil > room.elapsed) return;
         if (room.warming || room.finished || p.hp <= 0 || modules.active(p, 2, room.elapsed) || (room.solo !== void 0 || room.teamBattle) && p.team === owner.team || p.protectedUntil > room.elapsed) return;
-        if ((zone(room) || room.front) && p.shield <= 0 && amount > 0) {
+        const source = drone ? null : weaponBase(owner.gun);
+        if (!drone && (zone(room) || room.front) && p.shield <= 0 && amount > 0) {
           const facing = dir.x * Math.sin(p.aim) + dir.z * Math.cos(p.aim);
-          if (facing < -0.76 && weaponBase(owner.gun) === "Railgun" && room.elapsed >= (p.jamReady || 0)) {
+          if (facing < -0.76 && source === "Railgun" && room.elapsed >= (p.jamReady || 0)) {
             p.jamUntil = room.elapsed + 1.6;
             p.jamReady = room.elapsed + 8;
           }
           const along = dir.x * Math.sin(p.yaw) + dir.z * Math.cos(p.yaw);
-          if (Math.abs(along) < 0.16 && weaponBase(owner.gun) === "Smoky") {
+          if (Math.abs(along) < 0.16 && source === "Smoky") {
             amount *= 0.68;
             p.glance = (p.glance || 0) + 1;
           }
@@ -1237,7 +1493,8 @@ var require_simulation = __commonJS({
         p.shield -= absorbed;
         p.hp = Math.max(0, p.hp - amount + absorbed);
         progression.track(room, p, owner, before - p.hp);
-        const strength = weaponBase(owner.gun) === "Railgun" ? 2.5 : weaponBase(owner.gun) === "Smoky" ? 1.4 : 0.15;
+        const strength = source === "Railgun" ? 2.5 : source === "Smoky" ? 1.4 : 0.15;
+        if (titan && !drone) mobility.tip(room, p, dir, strength * 2.1 / p.mass);
         p.impact = V.add(p.impact, V.mul(V.unit({ x: dir.x, y: 0, z: dir.z }), strength / p.mass));
         if (V.length(p.impact) > 3) p.impact = V.mul(V.unit(p.impact), 3);
         if (p.hp === 0) {
@@ -1279,6 +1536,7 @@ var require_simulation = __commonJS({
           room.shots.push({ id: p.id, gun: p.gun, side: m.side, a: m.pivot, b: block, impact: true });
           return;
         }
+        if (room.atlas === titans.ATLAS) mobility.recoil(p, d);
         if (weaponBase(p.gun) === "Twins") {
           if (room.projectiles.length < 64) room.projectiles.push({ id: String(++boltId), owner: p, position: m.origin, direction: d, remaining: w.range, damage: w.damage * (1 + 0.06 * (p.gunLevel || 0)) * modules.damageScale(p, room.elapsed) * (p.botDamage || 1) });
           room.shots.push({ id: p.id, gun: p.gun, side: m.side, a: m.origin, b: m.origin, impact: false, launch: true });
@@ -1323,6 +1581,73 @@ var require_simulation = __commonJS({
           else p.respawn = 0.05;
         }
       }
+      function push(p, dt, titan) {
+        const speed = V.length(p.impact);
+        if (speed <= 1e-3) return;
+        const step = Math.min(dt, speed / 6), travel = step * (1 - 3 * step / speed);
+        const dx = p.impact.x * travel, dz = p.impact.z * travel;
+        Object.assign(p, titan ? mobility.move(map, p, dx, dz) : map.move(p, dx, dz));
+        p.impact = V.mul(V.unit(p.impact), Math.max(0, speed - 6 * dt));
+      }
+      function drive(room, p, players, dt, titan) {
+        const oldSpeed = p.speed, normal = titan && p.perch ? { x: 0, y: 1, z: 0 } : map.support(p, p.yaw);
+        p.normal = V.unit(V.add(V.mul(p.normal, Math.exp(-8 * dt)), V.mul(normal, 1 - Math.exp(-8 * dt))));
+        if (titan && p.flipped) {
+          mobility.suspension(room, p, dt, oldSpeed);
+          push(p, dt, titan);
+          return;
+        }
+        const offsetX = 1.25 * Math.cos(p.yaw);
+        const surfaceAt = titan ? mobility.grip : groundGrip, terrain = titan ? room.sector : room.atlas === 4 ? "PolarBattle" : room.map;
+        const leftGrip = surfaceAt(terrain, p.x - offsetX), rightGrip = surfaceAt(terrain, p.x + offsetX);
+        const surface = (leftGrip + rightGrip) * 0.5;
+        const grip = clamp(p.normal.y, 0.65, 1) * surface, slope = Math.sin(p.yaw) * p.normal.x + Math.cos(p.yaw) * p.normal.z, slopeFactor = clamp(1 + slope * Math.sign(p.drive) * 0.65, 0.65, 1.12), turnLoad = 1 - 0.14 * clamp(Math.abs(p.turnSpeed) * Math.sqrt(p.mass) / rules.turnSlow, 0, 1) ** 2, target = p.drive * (p.carrier ? 1.2 : 1) * (p.wing === 2 ? 1.28 : 1) * (p.engineUntil > room.elapsed ? 0.68 : 1) * p.maxSpeed * turnLoad * (p.drive < 0 ? rules.reverse : 1) * slopeFactor * (modules.active(p, 5, room.elapsed) ? 1 + 0.4 * modules.power(p, 5) : 1) * (p.slowUntil > room.elapsed ? 0.4 : 1);
+        const braking = p.drive !== 0 && Math.sign(p.drive) !== Math.sign(p.speed) && Math.abs(p.speed) > 0.1;
+        const lateral = clamp(Math.abs(p.turnSpeed * p.speed) * rad / 9.81, 0, 1);
+        const traction = grip * Math.sqrt(1 - 0.36 * lateral * lateral);
+        if (titan) p.throttle = braking ? 0 : approach(p.throttle, Math.abs(p.drive), dt * 3.6 / Math.sqrt(p.mass));
+        const rate = braking ? rules.braking : p.drive === 0 ? rules.coasting : rules.acceleration * (titan ? 0.35 + 0.65 * p.throttle : 1);
+        const grade = clamp(slope * Math.sign(p.speed), -0.35, 0.35);
+        const resistance = braking || p.drive === 0 ? 1 - grade * 0.8 : 1;
+        p.speed = approach(p.speed, braking ? 0 : target, dt * rate * resistance * traction / Math.sqrt(p.mass));
+        const steer = (p.trackUntil > room.elapsed ? 0.55 : 1) * (rules.turnSlow + (rules.turnFast - rules.turnSlow) * clamp(Math.abs(p.speed) / p.maxSpeed, 0, 1)) / Math.sqrt(p.mass);
+        p.turnSpeed = approach(p.turnSpeed, p.turn * steer + (leftGrip - rightGrip) * p.speed * 3, dt * (p.turn === 0 ? rules.turnBraking : rules.turnAcceleration) * grip / Math.sqrt(p.mass));
+        p.yaw = wrap(p.yaw + p.turnSpeed * rad * dt);
+        push(p, dt, titan);
+        if (titan && p.jump) return;
+        const skid = clamp(-p.turnSpeed * rad * p.speed * ((titan ? 1.12 : 1) - surface) * 0.52, -2.8, 2.8);
+        p.driftSpeed = skid + ((p.driftSpeed || 0) - skid) * Math.exp(-(3 + 6 * surface) * dt);
+        const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+        const dx = (sin * p.speed + cos * p.driftSpeed) * dt, dz = (cos * p.speed - sin * p.driftSpeed) * dt;
+        const next = titan ? mobility.move(map, p, dx, dz) : map.move(p, dx, dz);
+        const hullPose = { ...next, scale: p.scale, yaw: p.yaw };
+        const obstacle = players.find((o) => o !== p && o.hp > 0 && nearHull(hullPose, o) && Math.hypot(next.x - o.x, next.z - o.z) < Math.hypot(p.x - o.x, p.z - o.z) && contact(hullPose, o));
+        if (obstacle) {
+          if (room.front) {
+            const n = V.unit({ x: obstacle.x - p.x, y: 0, z: obstacle.z - p.z });
+            const closing = (sin * p.speed + cos * p.driftSpeed - Math.sin(obstacle.yaw) * obstacle.speed) * n.x + (cos * p.speed - sin * p.driftSpeed - Math.cos(obstacle.yaw) * obstacle.speed) * n.z;
+            if (titan) mobility.collision(room, p, obstacle, n, closing);
+            else {
+              const push2 = Math.min(3.6, Math.max(0, closing) * p.mass / (p.mass + obstacle.mass));
+              obstacle.impact = V.add(obstacle.impact, V.mul(n, push2));
+              if (V.length(obstacle.impact) > 4) obstacle.impact = V.mul(V.unit(obstacle.impact), 4);
+            }
+          }
+          if (!titan || !room.front) p.driftSpeed = p.speed = 0;
+        } else {
+          if (titan) {
+            const loss = { x: (p.x + dx - next.x) / dt, y: 0, z: (p.z + dz - next.z) / dt };
+            if (V.length(loss) > 0.01) {
+              p.speed -= sin * loss.x + cos * loss.z;
+              p.driftSpeed -= cos * loss.x - sin * loss.z;
+              mobility.tip(room, p, V.unit(loss), -V.length(loss));
+            }
+          }
+          if (Math.hypot(next.x - p.x, next.z - p.z) < 1e-4) p.driftSpeed = p.speed = 0;
+          Object.assign(p, next);
+        }
+        if (titan) mobility.suspension(room, p, dt, oldSpeed);
+      }
       function tick(room, dt, now) {
         if (room.finished) return;
         if (!room.started) {
@@ -1339,7 +1664,7 @@ var require_simulation = __commonJS({
           room.projectiles.length = 0;
           return;
         }
-        const players = [...room.players.values()];
+        const players = [...room.players.values()], titan = room.atlas === titans.ATLAS;
         for (const p of players) {
           if (p.hp <= 0) {
             if (p.boss || p.medic || room.operation === 1 && p.team) continue;
@@ -1357,54 +1682,21 @@ var require_simulation = __commonJS({
             p.cooldown -= dt;
             continue;
           }
-          if (developer.step(p, map, dt)) continue;
+          if (!(titan && p.jump?.jet) && developer.step(p, map, dt)) continue;
           if (now - p.lastInput > 500) {
             p.drive = p.turn = 0;
             p.fire = false;
           }
           if (!(p.jamUntil > room.elapsed)) p.aim = wrap(p.aim + clamp(wrap(p.desiredAim - p.aim), -rules.turretSpeed * rad * dt, rules.turretSpeed * rad * dt));
-          const normal = map.support(p, p.yaw);
-          p.normal = V.unit(V.add(V.mul(p.normal, Math.exp(-8 * dt)), V.mul(normal, 1 - Math.exp(-8 * dt))));
-          const offsetX = 1.25 * Math.cos(p.yaw);
-          const leftGrip = groundGrip(room.atlas === 4 ? "PolarBattle" : room.map, p.x - offsetX), rightGrip = groundGrip(room.atlas === 4 ? "PolarBattle" : room.map, p.x + offsetX);
-          const surface = (leftGrip + rightGrip) * 0.5;
-          const grip = clamp(p.normal.y, 0.65, 1) * surface, slope = Math.sin(p.yaw) * p.normal.x + Math.cos(p.yaw) * p.normal.z, slopeFactor = clamp(1 + slope * Math.sign(p.drive) * 0.65, 0.65, 1.12), turnLoad = 1 - 0.14 * clamp(Math.abs(p.turnSpeed) * Math.sqrt(p.mass) / rules.turnSlow, 0, 1) ** 2, target = p.drive * (p.carrier ? 1.2 : 1) * (p.wing === 2 ? 1.28 : 1) * (p.engineUntil > room.elapsed ? 0.68 : 1) * p.maxSpeed * turnLoad * (p.drive < 0 ? rules.reverse : 1) * slopeFactor * (modules.active(p, 5, room.elapsed) ? 1 + 0.4 * modules.power(p, 5) : 1) * (p.slowUntil > room.elapsed ? 0.4 : 1);
-          const braking = p.drive !== 0 && Math.sign(p.drive) !== Math.sign(p.speed) && Math.abs(p.speed) > 0.1;
-          const lateral = clamp(Math.abs(p.turnSpeed * p.speed) * rad / 9.81, 0, 1);
-          const traction = grip * Math.sqrt(1 - 0.36 * lateral * lateral);
-          const rate = braking ? rules.braking : p.drive === 0 ? rules.coasting : rules.acceleration;
-          const grade = clamp(slope * Math.sign(p.speed), -0.35, 0.35);
-          const resistance = braking || p.drive === 0 ? 1 - grade * 0.8 : 1;
-          p.speed = approach(p.speed, braking ? 0 : target, dt * rate * resistance * traction / Math.sqrt(p.mass));
-          const steer = (p.trackUntil > room.elapsed ? 0.55 : 1) * (rules.turnSlow + (rules.turnFast - rules.turnSlow) * clamp(Math.abs(p.speed) / p.maxSpeed, 0, 1)) / Math.sqrt(p.mass);
-          p.turnSpeed = approach(p.turnSpeed, p.turn * steer + (leftGrip - rightGrip) * p.speed * 3, dt * (p.turn === 0 ? rules.turnBraking : rules.turnAcceleration) * grip / Math.sqrt(p.mass));
-          p.yaw = wrap(p.yaw + p.turnSpeed * rad * dt);
-          if (V.length(p.impact) > 1e-3) {
-            const speed = V.length(p.impact), step = Math.min(dt, speed / 6), travel = step * (1 - 3 * step / speed);
-            Object.assign(p, map.move(p, p.impact.x * travel, p.impact.z * travel));
-            p.impact = V.mul(V.unit(p.impact), Math.max(0, V.length(p.impact) - 6 * dt));
-          }
-          const skid = clamp(-p.turnSpeed * rad * p.speed * (1 - surface) * 0.52, -2.8, 2.8);
-          p.driftSpeed = skid + ((p.driftSpeed || 0) - skid) * Math.exp(-(3 + 6 * surface) * dt);
-          const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
-          const next = map.move(p, (sin * p.speed + cos * p.driftSpeed) * dt, (cos * p.speed - sin * p.driftSpeed) * dt);
-          const hullPose = { ...next, scale: p.scale, yaw: p.yaw };
-          const obstacle = players.find((o) => o !== p && o.hp > 0 && nearHull(hullPose, o) && Math.hypot(next.x - o.x, next.z - o.z) < Math.hypot(p.x - o.x, p.z - o.z) && contact(hullPose, o));
-          if (obstacle) {
-            if (room.front) {
-              const n = V.unit({ x: obstacle.x - p.x, y: 0, z: obstacle.z - p.z });
-              const closing = (sin * p.speed + cos * p.driftSpeed - Math.sin(obstacle.yaw) * obstacle.speed) * n.x + (cos * p.speed - sin * p.driftSpeed - Math.cos(obstacle.yaw) * obstacle.speed) * n.z;
-              const push = Math.min(3.6, Math.max(0, closing) * p.mass / (p.mass + obstacle.mass));
-              obstacle.impact = V.add(obstacle.impact, V.mul(n, push));
-              if (V.length(obstacle.impact) > 4) obstacle.impact = V.mul(V.unit(obstacle.impact), 4);
-            }
-            p.driftSpeed = p.speed = 0;
-          } else {
-            if (Math.hypot(next.x - p.x, next.z - p.z) < 1e-4) p.driftSpeed = p.speed = 0;
-            Object.assign(p, next);
-          }
-          if (room.elapsed - p.lastHit > rules.shieldDelay) p.shield = Math.min(p.maxShield, p.shield + p.maxShield * rules.shieldRate * dt);
+          if (titan && p.jump?.jet) mobility.air(room, p, map, dt);
+          else drive(room, p, players, dt, titan);
+          if (!(titan && p.empUntil > room.elapsed) && room.elapsed - p.lastHit > rules.shieldDelay) p.shield = Math.min(p.maxShield, p.shield + p.maxShield * rules.shieldRate * dt);
           p.cooldown -= dt;
+          if (titan && (p.flipped || p.falling)) {
+            p.charge = 0;
+            p.charging = false;
+            continue;
+          }
           if (!p.fire || p.empUntil > room.elapsed) {
             p.charge = 0;
             p.charging = false;
@@ -1425,6 +1717,7 @@ var require_simulation = __commonJS({
           for (const s of room.shots) if (!s.launch) breakPath(room, s.a, s.b, 0.08);
         }
         abilities.tick(room, dt);
+        if (titan) mobility.drones(room, trace, damage);
         for (let a = 0; a < players.length; a++) for (let b = a + 1; b < players.length; b++) {
           const p = players[a], q = players[b];
           if (p.hp <= 0 || q.hp <= 0 || p.jump || q.jump || p.falling || q.falling || p.flight || q.flight) continue;
@@ -1484,8 +1777,46 @@ var require_simulation = __commonJS({
           points: room.points,
           scores: room.scores,
           draw: !!room.draw,
-          devices: (room.devices || []).map((d) => ({ id: d.id, kind: d.kind, x: d.x, y: d.y, z: d.z })),
-          players: [...room.players.values()].filter((p) => !viewer || p === viewer || !modules.active(p, 1, room.elapsed) || modules.active(viewer, 9, room.elapsed)).map((p) => ({ ...Object.fromEntries(["id", "name", "hull", "gun", "team", "x", "y", "z", "yaw", "aim", "pitch", "hp", "maxHP", "shield", "maxShield", "maxSpeed", "speed", "kills", "assists", "captures", "deaths", "respawn", "charge", "warp"].map((k) => [k, p[k]])), ...room.atlas === titans.ATLAS ? { rig: p.rig, repair: room.finished ? 0 : p.repair } : {}, bearing: p.incomingYaw || 0, engine: p.engineUntil > room.elapsed, track: p.trackUntil > room.elapsed, jammed: p.hp > 0 && p.jamUntil > room.elapsed, glance: p.glance || 0, droneSeconds: p.hp > 0 && p.droneUntil > room.elapsed ? p.droneUntil - room.elapsed : void 0, protection: p.hp > 0 ? Math.max(0, (p.protectedUntil || 0) - room.elapsed) : 0, reloadProgress: p === viewer ? clamp(1 - p.cooldown / (p.reloadDuration || 1), 0, 1) : void 0, moduleSlots: p === viewer ? p.moduleSlots : void 0, moduleCooldowns: p === viewer ? p.moduleSlots?.slice(0, 4).map((id) => Math.max(0, (p.moduleReady?.[id] || 0) - room.elapsed)) : void 0, moduleActive: p === viewer ? p.moduleSlots?.slice(0, 4).map((id) => Math.max(0, (p.moduleEnds?.[id] || 0) - room.elapsed)) : void 0 })),
+          devices: (room.devices || []).map((d) => ({ id: d.id, kind: d.kind, owner: d.owner, x: d.x, y: d.y, z: d.z })),
+          // No intermediate key/value arrays in the 20 Hz replication path.
+          players: [...room.players.values()].filter((p) => !viewer || p === viewer || !modules.active(p, 1, room.elapsed) || modules.active(viewer, 9, room.elapsed)).map((p) => ({
+            id: p.id,
+            name: p.name,
+            hull: p.hull,
+            gun: p.gun,
+            team: p.team,
+            x: p.x,
+            y: p.y,
+            z: p.z,
+            yaw: p.yaw,
+            aim: p.aim,
+            pitch: p.pitch,
+            hp: p.hp,
+            maxHP: p.maxHP,
+            shield: p.shield,
+            maxShield: p.maxShield,
+            maxSpeed: p.maxSpeed,
+            speed: p.speed,
+            kills: p.kills,
+            assists: p.assists,
+            captures: p.captures,
+            deaths: p.deaths,
+            respawn: p.respawn,
+            charge: p.charge,
+            warp: p.warp,
+            ...room.atlas === titans.ATLAS ? mobility.packet(room, p, viewer) : {},
+            bearing: p.incomingYaw || 0,
+            engine: p.engineUntil > room.elapsed,
+            track: p.trackUntil > room.elapsed,
+            jammed: p.hp > 0 && p.jamUntil > room.elapsed,
+            glance: p.glance || 0,
+            droneSeconds: p.hp > 0 && p.droneUntil > room.elapsed ? p.droneUntil - room.elapsed : void 0,
+            protection: p.hp > 0 ? Math.max(0, (p.protectedUntil || 0) - room.elapsed) : 0,
+            reloadProgress: p === viewer ? clamp(1 - p.cooldown / (p.reloadDuration || 1), 0, 1) : void 0,
+            moduleSlots: p === viewer ? p.moduleSlots : void 0,
+            moduleCooldowns: p === viewer ? p.moduleSlots?.slice(0, 4).map((id) => Math.max(0, (p.moduleReady?.[id] || 0) - room.elapsed)) : void 0,
+            moduleActive: p === viewer ? p.moduleSlots?.slice(0, 4).map((id) => Math.max(0, (p.moduleEnds?.[id] || 0) - room.elapsed)) : void 0
+          })),
           shots: room.shots,
           projectiles: room.projectiles.map((b) => ({ id: b.id, position: b.position }))
         };
@@ -1493,9 +1824,255 @@ var require_simulation = __commonJS({
       return { captureSites: (name) => points.captureSites(map, name), visiblePoint, spawn, tick, packet, trace, damage, hulls: hulls2, weapons, muzzleHeight: (p) => {
         const l = layouts.get(p.hull + "|" + p.gun);
         return p.y + (l.pivot.y + l.muzzle.y) * (p.scale || 1);
-      }, activate: abilities.activate };
+      }, activate(r, p, slot) {
+        if (r.atlas === titans.ATLAS) {
+          if (p.empUntil > r.elapsed || p.flipped || p.falling || p.flight) return false;
+          if ((p.jump || p.perch) && [0, 8, 12, 14].includes(p.moduleSlots?.[slot])) return false;
+        }
+        return abilities.activate(r, p, slot);
+      } };
     }
     module2.exports = { groundGrip, createSimulation, contact, tankHit, wrap, clamp };
+  }
+});
+
+// network/rebirth.cjs
+var require_rebirth = __commonJS({
+  "network/rebirth.cjs"(exports2, module2) {
+    "use strict";
+    var { award } = require_progression();
+    var { ATLAS } = require_titans();
+    var RUGBY = 1;
+    var SIEGE = 2;
+    var JUGGERNAUT = 3;
+    var dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    var pos = ({ x, y, z }) => ({ x, y, z });
+    var grounded = (p) => p.hp > 0 && !p.disconnectedUntil && !p.jump && !p.falling && !p.flight && !p.flipped;
+    var reveal = (p) => {
+      if (p.moduleEnds) p.moduleEnds[1] = 0;
+    };
+    function setup(r, ctx) {
+      const home = ctx.drops[0].p;
+      if (r.sport === RUGBY) r.ball = { home, pos: home, bearer: "", reset: 0 };
+      if (r.sport === SIEGE) r.siege = { zone: home, owner: -1, progress: 0, contested: false, held: [0, 0] };
+      if (r.sport === JUGGERNAUT) r.champions = ["", ""];
+    }
+    function packet(r, p) {
+      const out = { passTo: p?.carrier && !r.finished ? p.passTo || "" : "" };
+      if (r.atlas === ATLAS) Object.assign(out, { sport: r.sport ?? 0, sector: r.sector ?? 0 });
+      if (r.ball) out.ball = r.ball;
+      if (r.siege) {
+        const { zone, owner, progress: progress2, contested } = r.siege;
+        Object.assign(out, { zone, owner, progress: progress2, contested, radius: 8 });
+      }
+      if (r.champions) out.champions = r.champions;
+      return out;
+    }
+    function finish(r) {
+      r.finished = true;
+      r.early = true;
+      r.projectiles.length = 0;
+    }
+    function marked(r, p) {
+      return r.ball?.bearer === p.id || r.champions?.[p.team] === p.id || r.flags.some((f) => f.bearer === p.id);
+    }
+    var relays = /* @__PURE__ */ new WeakMap();
+    function reset(f) {
+      relays.delete(f);
+      f.pos = f.home;
+      f.bearer = "";
+      f.reset = 0;
+    }
+    function destination(r, p) {
+      return r.flags[r.ball ? 1 - p.team : p.team].home;
+    }
+    function carry(f, p) {
+      f.bearer = p.id;
+      f.reset = 0;
+      f.pos = pos(p);
+      p.carrier = p.onObjective = true;
+      reveal(p);
+    }
+    function progress(f, point) {
+      const relay = relays.get(f);
+      if (!relay) return;
+      const remaining = dist(point, relay.target);
+      if (relay.best - remaining >= 5) relay.contributors.add(f.bearer);
+      relay.best = Math.min(relay.best, remaining);
+    }
+    function target(r, p, ctx) {
+      if (!r.front || r.operation || !r.started || r.finished || !p?.carrier || p.empUntil > r.elapsed || !grounded(p) || r.players.get(p.id) !== p) return;
+      const f = r.ball || r.flags[1 - p.team];
+      if (f.bearer !== p.id || !relays.has(f) || relays.get(f).ready > r.elapsed || !Number.isFinite(p.aim)) return;
+      let best, range = 24;
+      for (const q of r.players.values()) {
+        if (q === p || q.team !== p.team || q.carrier || !grounded(q)) continue;
+        const d = dist(p, q);
+        if (d > range || Math.sin(p.aim) * (q.x - p.x) + Math.cos(p.aim) * (q.z - p.z) < d * Math.SQRT1_2) continue;
+        if (!ctx.sim.visiblePoint(p, { x: q.x, y: q.y + 1.2, z: q.z })) continue;
+        best = q;
+        range = d;
+      }
+      return best;
+    }
+    function transfer(r, p, q) {
+      const f = r.ball || r.flags[1 - p.team];
+      progress(f, q);
+      relays.get(f).ready = r.elapsed + 1;
+      p.carrier = p.onObjective = false;
+      p.passTo = q.passTo = "";
+      carry(f, q);
+    }
+    function pass(r, p, ctx) {
+      const q = target(r, p, ctx);
+      if (!q) return false;
+      transfer(r, p, q);
+      return true;
+    }
+    function possession(r, ctx, dt, live, near) {
+      const objects = r.ball ? [r.ball] : r.flags;
+      for (const [i, f] of objects.entries()) {
+        if (f.bearer) {
+          const p = r.players.get(f.bearer);
+          if (!p || p.hp <= 0 || p.disconnectedUntil || p.falling) {
+            if (r.atlas && ctx.map.floor(f.pos.x, f.pos.z) == null) {
+              reset(f);
+              continue;
+            }
+            progress(f, f.pos);
+            f.bearer = "";
+            f.reset = r.atlas ? 5 : 8;
+            continue;
+          }
+          carry(f, p);
+          continue;
+        }
+        if (f.reset > 0) {
+          f.reset -= dt;
+          if (f.reset <= 1e-7 || !r.ball && live.some((t) => t.team === i && near(t, f.pos))) {
+            reset(f);
+            continue;
+          }
+        }
+        const thief = live.find((t) => (r.ball || t.team !== i) && near(t, f.pos));
+        if (!thief) continue;
+        const goal2 = destination(r, thief);
+        if (relays.get(f)?.target !== goal2) relays.set(f, { target: goal2, best: dist(f.pos, goal2), contributors: /* @__PURE__ */ new Set() });
+        carry(f, thief);
+        if (thief.relayAt == null || r.elapsed - thief.relayAt > 24) {
+          thief.relayAt = r.elapsed;
+          thief.protectedUntil = Math.max(thief.protectedUntil || 0, r.elapsed + 3);
+          thief.shield = Math.min(thief.maxShield, thief.shield + (r.atlas ? 130 : 45));
+        }
+      }
+      for (const f of objects) if (f.bearer) {
+        const p = r.players.get(f.bearer), home = r.flags[p.team];
+        if (!grounded(p)) continue;
+        const goal2 = destination(r, p);
+        if ((r.ball || !home.bearer && !home.reset) && near(p, goal2)) {
+          p.carrier = false;
+          r.scores[p.team]++;
+          p.captures = (p.captures || 0) + 1;
+          for (const id of relays.get(f)?.contributors || []) {
+            const helper = r.players.get(id);
+            if (helper && helper !== p && helper.team === p.team) {
+              helper.assists = (helper.assists || 0) + 1;
+              award(r, helper, 7, "assistXP");
+            }
+          }
+          award(r, p, 25, "pointXP");
+          reset(f);
+          if (r.scores[p.team] >= 3) return finish(r);
+          continue;
+        }
+        if (p.bot && r.atlas !== ATLAS) continue;
+        const q = target(r, p, ctx);
+        if (p.bot && q && dist(q, goal2) + 5 < dist(p, goal2)) transfer(r, p, q);
+        else p.passTo = q?.id || "";
+      }
+    }
+    function siege(r, dt, live) {
+      const s = r.siege, inside = live.filter((p) => dist(p, s.zone) <= 8 && Math.abs(p.y - s.zone.y) < 2);
+      for (const p of inside) {
+        p.onObjective = true;
+        reveal(p);
+      }
+      const balance = inside.reduce((n, p) => n + (p.team ? 1 : -1), 0);
+      s.contested = inside.length > 0 && balance === 0;
+      if (!balance) return;
+      const team = Number(balance > 0);
+      const side = team ? 1 : -1;
+      if (s.progress !== side) {
+        const next = s.progress + side * dt / 4;
+        s.progress = Math.abs(next) < 1e-7 ? 0 : Math.abs(next) >= 1 - 1e-7 ? side : next;
+        if (s.owner !== team && s.progress * side >= 0) s.owner = -1;
+        if (s.progress === side && s.owner !== team) {
+          s.owner = team;
+          for (const p of inside) if (p.team === team) {
+            p.captures = (p.captures || 0) + 1;
+            award(r, p, 10, "pointXP");
+          }
+        }
+        return;
+      }
+      s.held[team] += dt;
+      r.scores[team] = Math.min(60, Math.floor(s.held[team] + 1e-7));
+      if (r.scores[team] >= 60) finish(r);
+    }
+    function juggernaut(r, live) {
+      for (const team of [0, 1]) {
+        const leader = r.players.get(r.champions[team]);
+        if (leader?.hp > 0) {
+          reveal(leader);
+          continue;
+        }
+        if (leader) r.scores[1 - team]++;
+        r.champions[team] = "";
+        const next = live.filter((p) => p.team === team).sort((a, b) => (a.turnsAsChampion || 0) - (b.turnsAsChampion || 0) || Number(a.bot || false) - Number(b.bot || false) || b.hp - a.hp)[0];
+        if (!next) continue;
+        next.turnsAsChampion = (next.turnsAsChampion || 0) + 1;
+        r.champions[team] = next.id;
+        next.hp *= 2;
+        next.maxHP *= 2;
+        reveal(next);
+      }
+      if (r.scores.some((n) => n >= 3)) finish(r);
+    }
+    function advance(r, ctx, dt, live, near) {
+      for (const p of r.players.values()) {
+        p.onObjective = p.carrier = false;
+        p.passTo = "";
+      }
+      if (r.siege) return siege(r, dt, live);
+      if (r.champions) return juggernaut(r, live);
+      possession(r, ctx, dt, live, near);
+    }
+    function goal(r, bot, seen) {
+      const team = bot.team, foe = r.flags[1 - team].home, own = r.flags[team].home;
+      if (r.siege) {
+        const { zone } = r.siege;
+        const k = bot.botIndex % 6;
+        return { x: zone.x + (team ? 1 : -1) * (k < 3 ? 0 : 4), y: zone.y, z: zone.z + (k % 3 - 1) * 4 };
+      }
+      if (r.champions) {
+        const ally = r.players.get(r.champions[team]), enemy = r.players.get(r.champions[1 - team]);
+        if (bot === ally && seen && dist(bot, seen) < 18) return bot;
+        if (bot !== ally && ally && bot.botIndex % 3 === 0) return dist(bot, ally) > 9 ? ally : seen || bot;
+        return enemy || seen || foe;
+      }
+      if (r.ball) {
+        const runner = r.players.get(r.ball.bearer);
+        if (bot === runner) return foe;
+        if (runner?.team === team) {
+          if (bot.botIndex % 3 === 0) return seen || foe;
+          return { x: runner.x + (team ? -9 : 9), y: runner.y, z: runner.z + (bot.botIndex % 2 ? 5 : -5) };
+        }
+        if (bot.botIndex % 6 === 0 && dist(bot, own) > 12) return own;
+        return r.ball.pos;
+      }
+      return foe;
+    }
+    module2.exports = { setup, packet, grounded, marked, pass, advance, goal };
   }
 });
 
@@ -1521,9 +2098,17 @@ var require_atlas = __commonJS({
       [[18, -11, 9, 4, 5], [36, -18, 6, 11, 12], [33, 20, 5, 8, 7], [54, 12, 7, 4, 4], [57, -16, 4, 8, 9]]
     ];
     var inside = (t, x, z, pad = 0) => Math.abs(t[0] - x) <= t[2] / 2 + pad && Math.abs(t[1] - z) <= t[3] / 2 + pad;
-    function layout(n) {
+    var terrains = [
+      { title: "\u041B\u0438\u0442\u0435\u0439\u043D\u044B\u0439 \u0446\u0435\u0445", lane: 28, width: 18, cover: plans[8] },
+      { title: "\u0421\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u0434\u043E\u043A", lane: 32, width: 22, cover: [[19, -16, 12, 4, 5], [38, 13, 4, 18, 8], [47, -20, 12, 4, 5], [56, 23, 4, 10, 6], [34, -36, 4, 7, 5]] },
+      { title: "\u042F\u043D\u0442\u0430\u0440\u043D\u044B\u0439 \u043A\u0430\u0440\u044C\u0435\u0440", lane: 26, width: 16, cover: [[14, -11, 6, 5, 8], [28, -16, 8, 5, 4], [35, 23, 6, 12, 10], [47, 10, 11, 4, 4], [53, -16, 6, 14, 8], [19, 40, 11, 5, 5]] },
+      { title: "\u041D\u0443\u043B\u0435\u0432\u0430\u044F \u043E\u0440\u0431\u0438\u0442\u0430", lane: 30, width: 20, cover: [[18, -15, 5, 7, 11], [29, 14, 5, 8, 10], [40, 31, 12, 5, 6], [42, -16, 6, 5, 14], [53, 14, 6, 5, 14], [58, -33, 5, 12, 6]] }
+    ];
+    function layout(n, sector = 0) {
       if (!Number.isInteger(n) || !names[n]) throw Error("unknown_atlas");
-      const lane = [0, 24, 28, 26, 30, 22, 24, 28, 28][n], width = [0, 14, 12, 18, 20, 12, 16, 14, 18][n];
+      const terrain = n === 8 ? terrains[sector] : null;
+      if (n === 8 && !terrain) throw Error("unknown_sector");
+      const lane = terrain?.lane ?? [0, 24, 28, 26, 30, 22, 24, 28, 28][n], width = terrain?.width ?? [0, 14, 12, 18, 20, 12, 16, 14, 18][n];
       const tiles = [
         [0, 0, 16, width, 0, 1, -1, -1],
         [0, -lane, 16, 14, 0, 1, -1, -1],
@@ -1541,7 +2126,7 @@ var require_atlas = __commonJS({
         );
         if (n === 8) tiles.push([34 * s, -8, 3, 8, 2, 4, 0, s < 0 ? 5 : 6]);
         for (const z of [-lane - 7, -lane + 7]) tiles.push([9 * s, z, 5, 2, 8, 7, 0, -1]);
-        for (const [x, z, w, d, h] of plans[n]) {
+        for (const [x, z, w, d, h] of terrain?.cover ?? plans[n]) {
           const px = Math.abs(z - 12) < d / 2 + 3 && x - w / 2 < 22 ? Math.ceil(23 + w / 2) : x;
           tiles.push([px * s, z, w, d, 1, h, 0, -1]);
         }
@@ -1549,10 +2134,13 @@ var require_atlas = __commonJS({
       return { lane, width, tiles };
     }
     function arena(r, rules, routes, faces) {
-      const { lane, width, tiles } = layout(r.atlas);
+      const { lane, width, tiles } = layout(r.atlas, r.sector);
       const state = r.field = { broken: 0, strike: 0, rockX: 0, rockZ: 0, eta: 12, hitX: 0, hitZ: 0, tiles: tiles.flat() };
       const foundry = r.atlas === 8, processed = foundry ? /* @__PURE__ */ new WeakSet() : null;
-      if (foundry) state.cracked = 0;
+      if (foundry) {
+        state.cracked = 0;
+        state.title = terrains[r.sector || 0].title;
+      }
       const solid = (t) => t[7] < 0 || !(state.broken & 1 << t[7]);
       const blocks = tiles.filter((t) => [1, 2, 8].includes(t[4]));
       const pads = tiles.filter((t) => t[4] === 6 || t[4] === 7);
@@ -1611,7 +2199,9 @@ var require_atlas = __commonJS({
           } else faces(walls, { p: { x, y: Y + y + h / 2, z }, size: { x: w, y: h, z: d } });
         }
         mesh = geometry({ walls, nav: [] });
-        const path2 = routes(map, blocks.filter(solid).map(([x, z, w, d]) => ({ p: { x, z }, size: { x: w, z: d } })));
+        map.blocks = blocks.filter(solid);
+        map.roofs = tiles.filter((t) => t[4] === 5 && solid(t));
+        const path2 = routes(map, map.blocks.map(([x, z, w, d]) => ({ p: { x, z }, size: { x: w, z: d } })));
         ctx.path = path2;
         ctx.patrols = bases.map(path2.patrol);
         ctx.drops = [{ p: { x: 0, y: Y, z: 0 } }, { p: { x: 0, y: Y, z: -lane } }];
@@ -1631,7 +2221,7 @@ var require_atlas = __commonJS({
       ctx.step = (dt) => {
         let changed = false;
         for (const hit of r.shots) {
-          if (!hit.impact || processed?.has(hit)) continue;
+          if (!hit.impact || hit.drone || processed?.has(hit)) continue;
           if (processed) processed.add(hit);
           const b = hit.b;
           for (const t of tiles) if (t[7] >= 0 && solid(t) && inside(t, b.x, b.z, 0.55) && b.y >= Y + t[6] - 0.55 && b.y <= Y + t[6] + t[5] + 0.55) {
@@ -1662,7 +2252,7 @@ var require_atlas = __commonJS({
           }
         }
         for (const p of r.players.values()) {
-          if (p.hp <= 0) continue;
+          if (p.hp <= 0 || p.jump || p.perch) continue;
           if (p.flight) {
             const f = p.flight, t = Math.min(1, (r.elapsed - f.start) / 1.4);
             p.x = f.from * (1 - 2 * t);
@@ -1708,7 +2298,8 @@ var require_cup = __commonJS({
     "use strict";
     var { geometry } = require_geometry();
     var { createSimulation, wrap } = require_simulation();
-    var { award } = require_progression();
+    var rebirth = require_rebirth();
+    var mobility = require_mobility();
     var iron = require_iron();
     var atlas = require_atlas();
     var titans = require_titans();
@@ -1895,6 +2486,7 @@ var require_cup = __commonJS({
     function setup(r, ctx) {
       if (r.operation) iron.setup(r, ctx);
       r.flags = ctx.bases.map((home) => ({ home, pos: home, bearer: "", reset: 0 }));
+      if (r.sport) rebirth.setup(r, ctx);
       r.walls = ctx.walls;
       r.nextDrop = 15;
       r.roundSeason = season();
@@ -1927,7 +2519,7 @@ var require_cup = __commonJS({
       const all = [...r.players.values()], humans = all.filter((t) => !t.bot);
       p.team = humans.filter((t) => !t.team).length <= humans.length / 2 ? 0 : 1;
       const side = all.filter((t) => t.team === p.team);
-      const bot = side.filter((t) => t.bot).sort((a, b) => Number(r.flags.some((f) => f.bearer === a.id)) - Number(r.flags.some((f) => f.bearer === b.id)))[0];
+      const bot = side.filter((t) => t.bot).sort((a, b) => Number(rebirth.marked(r, a)) - Number(rebirth.marked(r, b)))[0];
       if (side.length >= sideSize(r, p.team) && !bot) return false;
       if (r.atlas === titans.ATLAS) {
         p.rig = r.reservedRig?.get(p.accountId);
@@ -1976,6 +2568,20 @@ var require_cup = __commonJS({
       }
       return posts[bot.post || 0];
     }
+    function tactics(r, p, seen, ctx) {
+      if (!r.started || r.elapsed < 9 || r.finished || p.empUntil > r.elapsed) return;
+      const next = r.botTactics ??= [0, 0];
+      if (next[p.team] > r.elapsed) return;
+      let action;
+      if (p.flipped) action = "jump";
+      else if (seen) {
+        const range = dist(p, seen);
+        if (range < 17 && (seen.barrierUntil > r.elapsed || seen.combatUntil > r.elapsed)) action = "emp";
+        else if (p.protectedUntil <= r.elapsed && (p.carrier || p.hp < p.maxHP * 0.52)) action = "shield";
+        else if (range < 24 && p.botIndex % 3 === 1) action = "drone";
+      }
+      if (action && mobility.use(r, p, ctx, action)) next[p.team] = r.elapsed + 5;
+    }
     function steer(r, ctx, now) {
       const players = [...r.players.values()];
       if (!players.some((p) => p.bot && p.hp > 0 && !(p.nextThink > r.elapsed))) return;
@@ -1999,14 +2605,15 @@ var require_cup = __commonJS({
         }
         let seen = null, best = Infinity;
         for (const { t, d } of enemies) {
-          const score = Math.sqrt(d) + (t.shield ? 6 : 0) + 9 * t.hp / (t.maxHP || t.hp) - (t.carrier || t.medic || t.boss ? 14 : 0);
+          const score = Math.sqrt(d) + (t.shield ? 6 : 0) + 9 * t.hp / (t.maxHP || t.hp) - (t.carrier || t.medic || t.boss || r.champions?.[t.team] === t.id ? 14 : 0);
           if (score < best && ctx.sim.visiblePoint(bot, { ...t, y: t.y + 1.2 })) {
             seen = t;
             best = score;
           }
         }
+        if (r.atlas === titans.ATLAS) tactics(r, bot, seen, ctx);
         const lastSeen = remember(bot, seen, r.elapsed);
-        const carrying = foe.bearer === bot.id;
+        const carrying = (r.ball || foe).bearer === bot.id;
         const defend = bot.botIndex % 7 === 0;
         const rescue = !!(own.bearer || own.reset) && bot.botIndex % 3 === 0 || defend && !!own.bearer;
         const screen = !!foe.bearer && !carrying;
@@ -2039,17 +2646,18 @@ var require_cup = __commonJS({
           if (bot.hp < bot.maxHP * 0.28 && seen && bot.botIndex % 2) goal = own.home;
         }
         if (r.atlas && screen && !guard && !carrying && (own.bearer || own.reset)) goal = own.pos;
-        if (r.atlas && !(bot.padReady > r.elapsed)) {
+        if (r.atlas && !r.sport && !(bot.padReady > r.elapsed)) {
           const sign = Math.sign(bot.x);
           const returnRoute = carrying && sign !== Math.sign(own.home.x) && Math.abs(bot.x) > 29;
           const raidRoute = !foe.bearer && !defend && !rescue && !guard && bot.botIndex % 4 === 2 && sign === Math.sign(own.home.x);
           if (returnRoute || raidRoute) goal = { x: sign * 49, y: own.home.y, z: -41 };
         }
+        if (r.sport) goal = rebirth.goal(r, bot, seen);
         let step = ctx.path(bot, goal) || goal;
         if (carrying && dist(bot, goal) < 6) step = goal;
         let dx = step.x - bot.x, dz = step.z - bot.z;
         for (const t of players) if (t !== bot && t.hp > 0 && dist(t, bot) < 6) {
-          const yieldWay = bot.medic ? 0.05 : t.medic || r.operation && !t.bot || foe.bearer === t.id ? 3 : 0.35;
+          const yieldWay = bot.medic ? 0.05 : t.medic || r.operation && !t.bot || (r.ball || foe).bearer === t.id ? 3 : 0.35;
           dx += (bot.x - t.x) * yieldWay;
           dz += (bot.z - t.z) * yieldWay;
         }
@@ -2083,93 +2691,14 @@ var require_cup = __commonJS({
         bot.fire = !bot.medic && !!seen && dist(bot, seen) < 85 && Math.abs(wrap(bot.aim - bot.desiredAim)) < 0.18;
       }
     }
-    var relays = /* @__PURE__ */ new WeakMap();
-    function reset(f) {
-      relays.delete(f);
-      f.pos = f.home;
-      f.bearer = "";
-      f.reset = 0;
-    }
     function advance(r, ctx, dt) {
       if (!r.started || r.finished) return;
       if (r.atlas) ctx.step(dt);
       if (r.operation) return iron.advance(r, ctx, dt);
-      const live = [...r.players.values()].filter((t) => t.hp > 0 && !t.disconnectedUntil && !t.jump);
+      const live = [...r.players.values()].filter(rebirth.grounded);
       const near = (t, p) => dist(t, p) < 3.8 && Math.abs(t.y - p.y) < 2 && ctx.sim.visiblePoint(t, { ...p, y: p.y + 1.2 });
-      for (const p of live) {
-        p.onObjective = false;
-        p.carrier = false;
-      }
-      for (const [i, f] of r.flags.entries()) {
-        if (f.bearer) {
-          const p = r.players.get(f.bearer);
-          if (!live.includes(p)) {
-            if (r.atlas && ctx.map.floor(f.pos.x, f.pos.z) == null) {
-              reset(f);
-              continue;
-            }
-            const relay = relays.get(f);
-            if (relay) {
-              const remaining = dist(f.pos, relay.target);
-              if (relay.best - remaining >= 5) relay.contributors.add(f.bearer);
-              relay.best = Math.min(relay.best, remaining);
-            }
-            f.bearer = "";
-            f.reset = r.atlas ? 5 : 8;
-            continue;
-          }
-          f.pos = pos(p);
-          p.onObjective = true;
-          p.carrier = true;
-          if (p.moduleEnds) p.moduleEnds[1] = 0;
-        } else {
-          if (f.reset > 0) {
-            f.reset -= dt;
-            if (f.reset <= 0 || live.some((t) => t.team === i && near(t, f.pos))) {
-              reset(f);
-              continue;
-            }
-          }
-          const thief = live.find((t) => t.team !== i && near(t, f.pos));
-          if (thief) {
-            const target = r.flags[thief.team].home;
-            if (!relays.has(f)) relays.set(f, { target, best: dist(f.pos, target), contributors: /* @__PURE__ */ new Set() });
-            thief.carrier = true;
-            f.bearer = thief.id;
-            f.reset = 0;
-            f.pos = pos(thief);
-            thief.onObjective = true;
-            if (thief.relayAt == null || r.elapsed - thief.relayAt > 24) {
-              thief.relayAt = r.elapsed;
-              thief.protectedUntil = Math.max(thief.protectedUntil || 0, r.elapsed + 3);
-              thief.shield = Math.min(thief.maxShield, thief.shield + (r.atlas ? 130 : 45));
-            }
-          }
-        }
-      }
-      for (const f of r.flags) if (f.bearer) {
-        const p = r.players.get(f.bearer), home = r.flags[p.team];
-        if (!home.bearer && !home.reset && near(p, home.home)) {
-          p.carrier = false;
-          r.scores[p.team]++;
-          p.captures = (p.captures || 0) + 1;
-          for (const id of relays.get(f)?.contributors || []) {
-            const helper = r.players.get(id);
-            if (helper && helper !== p && helper.team === p.team) {
-              helper.assists = (helper.assists || 0) + 1;
-              award(r, helper, 7, "assistXP");
-            }
-          }
-          award(r, p, 25, "pointXP");
-          reset(f);
-          if (r.scores[p.team] >= 3) {
-            r.finished = true;
-            r.early = true;
-            r.projectiles.length = 0;
-            return;
-          }
-        }
-      }
+      rebirth.advance(r, ctx, dt, live, near);
+      if (r.finished) return;
       if (r.atlas === titans.ATLAS) titans.drones(r, dt);
       if (r.atlas && r.gold && ctx.map.floor(r.gold.p.x, r.gold.p.z) == null) r.gold = null;
       if (r.elapsed >= r.nextDrop) {
@@ -2202,6 +2731,7 @@ var require_cup = __commonJS({
         atlas: r.atlas,
         night: r.night,
         ...r.field,
+        ...rebirth.packet(r, p),
         flags: r.flags,
         walls: [],
         gold: r.gold || null,
@@ -2212,6 +2742,7 @@ var require_cup = __commonJS({
       return {
         title: sectors[r.map].title,
         ...iron.packet(r, p),
+        ...rebirth.packet(r, p),
         flags: r.flags,
         walls: r.walls,
         gold: r.gold || null,
@@ -2308,9 +2839,9 @@ var require_round = __commonJS({
   }
 });
 
-// network/node_modules/ws/lib/constants.js
+// ../../../../workspace/v36/src/network/node_modules/ws/lib/constants.js
 var require_constants = __commonJS({
-  "network/node_modules/ws/lib/constants.js"(exports2, module2) {
+  "../../../../workspace/v36/src/network/node_modules/ws/lib/constants.js"(exports2, module2) {
     "use strict";
     var BINARY_TYPES = ["nodebuffer", "arraybuffer", "fragments"];
     var hasBlob = typeof Blob !== "undefined";
@@ -2331,9 +2862,9 @@ var require_constants = __commonJS({
   }
 });
 
-// network/node_modules/ws/lib/buffer-util.js
+// ../../../../workspace/v36/src/network/node_modules/ws/lib/buffer-util.js
 var require_buffer_util = __commonJS({
-  "network/node_modules/ws/lib/buffer-util.js"(exports2, module2) {
+  "../../../../workspace/v36/src/network/node_modules/ws/lib/buffer-util.js"(exports2, module2) {
     "use strict";
     var { websocketMask, websocketUnmask } = require("http");
     var { EMPTY_BUFFER } = require_constants();
@@ -2416,9 +2947,9 @@ var require_buffer_util = __commonJS({
   }
 });
 
-// network/node_modules/ws/lib/limiter.js
+// ../../../../workspace/v36/src/network/node_modules/ws/lib/limiter.js
 var require_limiter = __commonJS({
-  "network/node_modules/ws/lib/limiter.js"(exports2, module2) {
+  "../../../../workspace/v36/src/network/node_modules/ws/lib/limiter.js"(exports2, module2) {
     "use strict";
     var kDone = Symbol("kDone");
     var kRun = Symbol("kRun");
@@ -2466,9 +2997,9 @@ var require_limiter = __commonJS({
   }
 });
 
-// network/node_modules/ws/lib/permessage-deflate.js
+// ../../../../workspace/v36/src/network/node_modules/ws/lib/permessage-deflate.js
 var require_permessage_deflate = __commonJS({
-  "network/node_modules/ws/lib/permessage-deflate.js"(exports2, module2) {
+  "../../../../workspace/v36/src/network/node_modules/ws/lib/permessage-deflate.js"(exports2, module2) {
     "use strict";
     var zlib = require("zlib");
     var bufferUtil = require_buffer_util();
@@ -2849,9 +3380,9 @@ var require_permessage_deflate = __commonJS({
   }
 });
 
-// network/node_modules/ws/lib/validation.js
+// ../../../../workspace/v36/src/network/node_modules/ws/lib/validation.js
 var require_validation = __commonJS({
-  "network/node_modules/ws/lib/validation.js"(exports2, module2) {
+  "../../../../workspace/v36/src/network/node_modules/ws/lib/validation.js"(exports2, module2) {
     "use strict";
     var { isUtf8 } = require("buffer");
     var { hasBlob } = require_constants();
@@ -3050,9 +3581,9 @@ var require_validation = __commonJS({
   }
 });
 
-// network/node_modules/ws/lib/receiver.js
+// ../../../../workspace/v36/src/network/node_modules/ws/lib/receiver.js
 var require_receiver = __commonJS({
-  "network/node_modules/ws/lib/receiver.js"(exports2, module2) {
+  "../../../../workspace/v36/src/network/node_modules/ws/lib/receiver.js"(exports2, module2) {
     "use strict";
     var { Writable } = require("stream");
     var PerMessageDeflate = require_permessage_deflate();
@@ -3674,9 +4205,9 @@ var require_receiver = __commonJS({
   }
 });
 
-// network/node_modules/ws/lib/sender.js
+// ../../../../workspace/v36/src/network/node_modules/ws/lib/sender.js
 var require_sender = __commonJS({
-  "network/node_modules/ws/lib/sender.js"(exports2, module2) {
+  "../../../../workspace/v36/src/network/node_modules/ws/lib/sender.js"(exports2, module2) {
     "use strict";
     var { Duplex } = require("stream");
     var { randomFillSync } = require("crypto");
@@ -4170,9 +4701,9 @@ var require_sender = __commonJS({
   }
 });
 
-// network/node_modules/ws/lib/event-target.js
+// ../../../../workspace/v36/src/network/node_modules/ws/lib/event-target.js
 var require_event_target = __commonJS({
-  "network/node_modules/ws/lib/event-target.js"(exports2, module2) {
+  "../../../../workspace/v36/src/network/node_modules/ws/lib/event-target.js"(exports2, module2) {
     "use strict";
     var { kForOnEventAttribute, kListener } = require_constants();
     var kCode = Symbol("kCode");
@@ -4399,9 +4930,9 @@ var require_event_target = __commonJS({
   }
 });
 
-// network/node_modules/ws/lib/extension.js
+// ../../../../workspace/v36/src/network/node_modules/ws/lib/extension.js
 var require_extension = __commonJS({
-  "network/node_modules/ws/lib/extension.js"(exports2, module2) {
+  "../../../../workspace/v36/src/network/node_modules/ws/lib/extension.js"(exports2, module2) {
     "use strict";
     var { tokenChars } = require_validation();
     function push(dest, name, elem) {
@@ -4552,9 +5083,9 @@ var require_extension = __commonJS({
   }
 });
 
-// network/node_modules/ws/lib/websocket.js
+// ../../../../workspace/v36/src/network/node_modules/ws/lib/websocket.js
 var require_websocket = __commonJS({
-  "network/node_modules/ws/lib/websocket.js"(exports2, module2) {
+  "../../../../workspace/v36/src/network/node_modules/ws/lib/websocket.js"(exports2, module2) {
     "use strict";
     var EventEmitter = require("events");
     var https = require("https");
@@ -5488,9 +6019,9 @@ var require_websocket = __commonJS({
   }
 });
 
-// network/node_modules/ws/lib/stream.js
+// ../../../../workspace/v36/src/network/node_modules/ws/lib/stream.js
 var require_stream = __commonJS({
-  "network/node_modules/ws/lib/stream.js"(exports2, module2) {
+  "../../../../workspace/v36/src/network/node_modules/ws/lib/stream.js"(exports2, module2) {
     "use strict";
     var WebSocket = require_websocket();
     var { Duplex } = require("stream");
@@ -5586,9 +6117,9 @@ var require_stream = __commonJS({
   }
 });
 
-// network/node_modules/ws/lib/subprotocol.js
+// ../../../../workspace/v36/src/network/node_modules/ws/lib/subprotocol.js
 var require_subprotocol = __commonJS({
-  "network/node_modules/ws/lib/subprotocol.js"(exports2, module2) {
+  "../../../../workspace/v36/src/network/node_modules/ws/lib/subprotocol.js"(exports2, module2) {
     "use strict";
     var { tokenChars } = require_validation();
     function parse(header) {
@@ -5631,9 +6162,9 @@ var require_subprotocol = __commonJS({
   }
 });
 
-// network/node_modules/ws/lib/websocket-server.js
+// ../../../../workspace/v36/src/network/node_modules/ws/lib/websocket-server.js
 var require_websocket_server = __commonJS({
-  "network/node_modules/ws/lib/websocket-server.js"(exports2, module2) {
+  "../../../../workspace/v36/src/network/node_modules/ws/lib/websocket-server.js"(exports2, module2) {
     "use strict";
     var EventEmitter = require("events");
     var http2 = require("http");
@@ -6035,9 +6566,9 @@ var require_websocket_server = __commonJS({
   }
 });
 
-// network/node_modules/ws/index.js
+// ../../../../workspace/v36/src/network/node_modules/ws/index.js
 var require_ws = __commonJS({
-  "network/node_modules/ws/index.js"(exports2, module2) {
+  "../../../../workspace/v36/src/network/node_modules/ws/index.js"(exports2, module2) {
     "use strict";
     var createWebSocketStream = require_stream();
     var extension = require_extension();
@@ -6393,6 +6924,13 @@ var require_lobby = __commonJS({
     var capacity = (r) => r.operation ? 1 : r.front ? cup.capacity(r) : CAPACITY;
     var CAPACITY = 8;
     var LEASE_MS = 12e4;
+    var variant = (r) => r.atlas === titans.ATLAS ? { sport: r.sport ?? 0, sector: r.sector ?? 0 } : {};
+    function validateVariant(m, atlas) {
+      for (const key of ["sport", "sector"]) {
+        const id = m[key];
+        if (id !== void 0 && (!Number.isInteger(id) || id < 0 || id > (atlas === titans.ATLAS ? 3 : 0))) throw Error("unknown_" + key);
+      }
+    }
     function createLobby(rooms, maps, { clock = Date.now } = {}) {
       const invitations = /* @__PURE__ */ new Map();
       const humanPlayers = (room) => [...room.players.values()].filter((p) => !p.bot);
@@ -6440,21 +6978,22 @@ var require_lobby = __commonJS({
         room.reservations.set(p.id, expires);
         if (room.atlas === titans.ATLAS) {
           (room.reservedRig ??= /* @__PURE__ */ new Map()).set(p.id, rig);
-          return { room: name, map: room.map, expires, rig };
+          return { room: name, map: room.map, expires, rig, ...variant(room) };
         }
         return { room: name, map: room.map, expires };
       }
-      function quick(p, map, front = false, operation = 0, atlas = 0, night = false, rig) {
+      function quick(p, map, front = false, operation = 0, atlas = 0, night = false, rig, sport = 0, sector = 0) {
         if (!maps.has(map)) throw Error("unknown_map");
         if (activeRoom(p.id)) throw Error("already_in_battle");
+        const matches = (r) => (r.atlas || 0) === atlas && !!r.night === night && (r.operation || 0) === operation && (r.sport || 0) === sport && (r.sector || 0) === sector && !!r.front === front && r.map === map && listed(r);
         const own = reservation(p.id);
-        if (own && (own[1].atlas || 0) === atlas && !!own[1].night === night && (own[1].operation || 0) === operation && !!own[1].front === front && own[1].map === map && listed(own[1])) return reserve(own[0], p, rig);
-        const candidates = [...rooms].filter(([, r]) => !operation && !r.operation && (r.atlas || 0) === atlas && !!r.night === night && !!r.front === front && r.map === map && listed(r) && canJoin(r, p.id));
+        if (own && matches(own[1])) return reserve(own[0], p, rig);
+        const candidates = [...rooms].filter(([, r]) => !operation && matches(r) && canJoin(r, p.id));
         candidates.sort((a, b) => Number(a[1].started) - Number(b[1].started) || occupancy(b[1]) - occupancy(a[1]));
         if (candidates.length) return reserve(candidates[0][0], p, rig);
         if (rooms.size >= 64) throw Error("server_busy");
         const name = (front ? "cup-" : "sw-") + crypto.randomBytes(5).toString("hex");
-        rooms.set(name, { ...front ? { atlas, night, operation, front: true, teamBattle: true, mode: "ctf", serial: 0, scores: [0, 0], seats: /* @__PURE__ */ new Map() } : {}, id: crypto.randomUUID(), map, players: /* @__PURE__ */ new Map(), reservations: /* @__PURE__ */ new Map(), elapsed: 0, started: false, finished: false, shots: [], projectiles: [] });
+        rooms.set(name, { ...front ? { atlas, night, ...variant({ atlas, sport, sector }), operation, front: true, teamBattle: true, mode: "ctf", serial: 0, scores: [0, 0], seats: /* @__PURE__ */ new Map() } : {}, id: crypto.randomUUID(), map, players: /* @__PURE__ */ new Map(), reservations: /* @__PURE__ */ new Map(), elapsed: 0, started: false, finished: false, shots: [], projectiles: [] });
         return reserve(name, p, rig);
       }
       const mutual = (p, q) => q && q.id !== p.id && !(q.bannedUntil > clock()) && (p.friends || []).includes(q.id) && (q.friends || []).includes(p.id);
@@ -6469,6 +7008,7 @@ var require_lobby = __commonJS({
             name,
             map: r.map,
             players: humanPlayers(r).filter((m) => !m.disconnectedUntil).length,
+            ...variant(r),
             free: Math.max(0, capacity(r) - occupancy(r)),
             needed: group.filter((id) => !r.reservations?.has(id) && !humanPlayers(r).some((m) => m.accountId === id)).length,
             reserved: occupancy(r) - humanPlayers(r).length,
@@ -6480,9 +7020,9 @@ var require_lobby = __commonJS({
             started: !!r.started,
             remaining: Math.max(0, 180 - r.elapsed)
           })),
-          invitations: [...invitations].filter(([, i]) => i.to === p.id && mutual(p, accounts.find((q) => q.id === i.from))).map(([id, i]) => ({ id, from: accounts.find((q) => q.id === i.from).name, room: i.room, map: rooms.get(i.room).map, expires: i.expires })),
+          invitations: [...invitations].filter(([, i]) => i.to === p.id && mutual(p, accounts.find((q) => q.id === i.from))).map(([id, i]) => ({ id, from: accounts.find((q) => q.id === i.from).name, room: i.room, map: rooms.get(i.room).map, ...variant(rooms.get(i.room)), expires: i.expires })),
           friends: accounts.filter((q) => mutual(p, q)).map((q) => ({ id: q.id, name: q.name, busy: !!activeRoom(q.id) })),
-          reservation: own ? { ...own[1].reservedRig ? { rig: own[1].reservedRig.get(p.id) } : {}, ...own[1].atlas ? { atlas: own[1].atlas, night: own[1].night } : {}, ...own[1].operation ? { operation: own[1].operation } : {}, room: own[0], map: own[1].map, expires: own[1].reservations.get(p.id) } : null
+          reservation: own ? { ...variant(own[1]), ...own[1].reservedRig ? { rig: own[1].reservedRig.get(p.id) } : {}, ...own[1].atlas ? { atlas: own[1].atlas, night: own[1].night } : {}, ...own[1].operation ? { operation: own[1].operation } : {}, room: own[0], map: own[1].map, expires: own[1].reservations.get(p.id) } : null
         };
       }
       function handle(p, m, accounts, group = [p.id]) {
@@ -6494,7 +7034,8 @@ var require_lobby = __commonJS({
           case "atlas":
             if (!Number.isInteger(m.atlas) || m.atlas < 1 || m.atlas > titans.ATLAS) throw Error("unknown_atlas");
             if (m.atlas === titans.ATLAS && !titans.valid(m.rig)) throw Error("unknown_rig");
-            joined = quick(p, "HeliosBattle", true, 0, m.atlas, m.night === true, m.rig);
+            validateVariant(m, m.atlas);
+            joined = quick(p, "HeliosBattle", true, 0, m.atlas, m.night === true, m.rig, m.sport, m.sector);
             break;
           case "iron":
             if (!Number.isInteger(m.operation) || m.operation < 1 || m.operation > 5 || !Object.hasOwn(cup.sectors, m.map)) throw Error("unknown_operation");
@@ -6507,9 +7048,15 @@ var require_lobby = __commonJS({
           case "quick":
             joined = quick(p, m.map);
             break;
-          case "join":
+          case "join": {
+            const room = rooms.get(m.room);
+            if (!room) throw Error("room_unavailable");
+            validateVariant(m, room.atlas);
+            if (m.sport !== void 0 && m.sport !== (room.sport ?? 0) || m.sector !== void 0 && m.sector !== (room.sector ?? 0))
+              throw Error("room_unavailable");
             joined = reserve(m.room, p, m.rig);
             break;
+          }
           case "leave":
             release(p.id);
             break;
@@ -6743,7 +7290,7 @@ var require_arena = __commonJS({
                 player.disconnectedUntil = 0;
                 player.lastInput = now;
                 clearTimeout(timeout);
-                send(ws, { type: "welcome", revision: 3, protocol: 2, id: p.id, room: m.room, map: r.map, practice: !!r.practice, resumed: true, developer: developer.permitted(ws.account, r) });
+                send(ws, { type: "welcome", revision: 3, protocol: 2, id: p.id, room: m.room, map: r.map, practice: !!r.practice, resumed: true, developer: r.atlas !== 8 && developer.permitted(ws.account, r) });
                 return;
               }
               reject("Account already in battle");
@@ -6812,7 +7359,7 @@ var require_arena = __commonJS({
             }
             rooms.set(m.room, room);
             clearTimeout(timeout);
-            send(ws, { type: "welcome", revision: 3, protocol: 2, id: player.id, room: m.room, map: m.map, practice: !!room.practice, developer: developer.permitted(ws.account, room) });
+            send(ws, { type: "welcome", revision: 3, protocol: 2, id: player.id, room: m.room, map: m.map, practice: !!room.practice, developer: room.atlas !== 8 && developer.permitted(ws.account, room) });
             return;
           }
           if (m.type === "rematch" && player) {
@@ -6828,7 +7375,15 @@ var require_arena = __commonJS({
             }
             return;
           }
-          if (m.type === "developer" && player) {
+          if (m.type === "skill" && player) {
+            if (room.atlas === 8) require_mobility().use(room, player, contextFor(room), m.skill);
+            return;
+          }
+          if (m.type === "pass" && player) {
+            if (room.atlas === 8) require_rebirth().pass(room, player, contextFor(room));
+            return;
+          }
+          if (m.type === "developer" && player && room.atlas !== 8) {
             const result = developer.command(ws.account, room, player, m, maps.get(room.map).map, now);
             send(ws, { type: "developer-result", ...result });
             return;
@@ -6842,7 +7397,7 @@ var require_arena = __commonJS({
             if (contextFor(room).sim.activate(room, player, m.slot)) player.moduleActivations = (player.moduleActivations || 0) + 1;
             else {
               const left = Math.ceil((player.moduleReady?.[id] || 0) - room.elapsed);
-              const reason = room.finished ? "\u041C\u0430\u0442\u0447 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D" : !room.started ? "\u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u0441\u0442\u0430\u0440\u0442\u0430" : player.hp <= 0 ? "\u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u0432\u043E\u0437\u0440\u043E\u0436\u0434\u0435\u043D\u0438\u044F" : left > 0 ? "\u041F\u0435\u0440\u0435\u0437\u0430\u0440\u044F\u0434\u043A\u0430 \xB7 " + left + " \u0441" : "\u041B\u0438\u043C\u0438\u0442 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432";
+              const reason = room.finished ? "\u041C\u0430\u0442\u0447 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D" : !room.started ? "\u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u0441\u0442\u0430\u0440\u0442\u0430" : player.hp <= 0 ? "\u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u0432\u043E\u0437\u0440\u043E\u0436\u0434\u0435\u043D\u0438\u044F" : room.atlas === 8 && player.empUntil > room.elapsed ? "\u041C\u043E\u0434\u0443\u043B\u0438 \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u044B \u042D\u041C\u0418" : room.atlas === 8 && player.flipped ? "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u043E\u0434\u043D\u0438\u043C\u0438\u0442\u0435 \u043C\u0430\u0448\u0438\u043D\u0443" : room.atlas === 8 && (player.falling || player.flight || (player.jump || player.perch) && [0, 8, 12, 14].includes(id)) ? "\u0414\u043B\u044F \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0438 \u043D\u0443\u0436\u043D\u0430 \u0437\u0435\u043C\u043B\u044F" : left > 0 ? "\u041F\u0435\u0440\u0435\u0437\u0430\u0440\u044F\u0434\u043A\u0430 \xB7 " + left + " \u0441" : "\u041B\u0438\u043C\u0438\u0442 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432";
               send(ws, { type: "notice", message: reason });
             }
             return;
@@ -6964,11 +7519,11 @@ var require_arena = __commonJS({
             packet.tick = ticks;
             packet.match = room.id;
             packet.activeSeconds = Math.floor(p.activeSeconds || 0);
-            packet.requiredSeconds = room.practice || room.closed || room.solo === 7 ? 0 : room.solo === void 0 ? 60 : 30;
+            packet.requiredSeconds = options.guestLeague && room.atlas === 8 ? 10 : room.practice || room.closed || room.solo === 7 ? 0 : room.solo === void 0 ? 60 : 30;
             if (room.finished) {
               if (options.onRoundEnd && !room.summarySent) {
                 room.summarySent = true;
-                options.onRoundEnd({ xp: Math.max(0, Math.floor(p.matchXP || 0)), kills: p.kills || 0, captures: p.captures || 0 });
+                options.onRoundEnd({ match: room.id, atlas: room.atlas, sport: room.sport || 0, sector: room.sector || 0, activeSeconds: Math.floor(p.activeSeconds || 0), won: room.scores?.[p.team] > room.scores?.[1 - p.team], draw: !!room.draw, xp: Math.max(0, Math.floor(p.matchXP || 0)), kills: p.kills || 0, captures: p.captures || 0 });
               }
               packet.captureLog = room.captureLog;
               packet.rematch = !room.front && round.canRepeat(room);
@@ -7022,6 +7577,162 @@ var require_arena = __commonJS({
       return { rooms, maps, rules, wss, lobby, stats: () => ({ ticks, maxTickMs, connections: wss.clients.size, rooms: rooms.size }) };
     }
     module2.exports = { attachArena: attachArena2, geometry, allowedHost };
+  }
+});
+
+// network/league38.cjs
+var require_league38 = __commonJS({
+  "network/league38.cjs"(exports2, module2) {
+    "use strict";
+    var { ATLAS } = require_titans();
+    var empty = () => [0, 0, 0, 0];
+    var sum = (values) => values.reduce((a, b) => a + b, 0);
+    var count = (n) => Number.isSafeInteger(n) && n >= 0 ? n : 0;
+    var index = (n) => Number.isInteger(n) && n >= 0 && n < 4;
+    var validName = (s) => typeof s === "string" && /^[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9 -]{2,19}$/.test(s);
+    function clanName(value) {
+      const name = typeof value === "string" ? value.trim().replace(/ +/g, " ") : "";
+      if (!validName(name)) throw Error("invalid_name");
+      return name;
+    }
+    function pilot() {
+      return { points: 0, played: 0, wins: 0, best: empty(), clan: "", contribution: empty(), history: [] };
+    }
+    function record(p, result) {
+      const { match, atlas, sport = 0, sector = 0, activeSeconds, won, draw } = result;
+      if (atlas !== ATLAS || !index(sport) || !index(sector) || !Number.isFinite(activeSeconds) || activeSeconds < 10 || typeof match !== "string" || !match || match.length > 64 || p.history.some((r) => r.match === match)) return;
+      const points = (won ? 30 : draw ? 15 : 5) + 2 * Math.min(count(result.kills), 10) + 5 * Math.min(count(result.captures), 3);
+      p.points += points;
+      p.played++;
+      if (won) p.wins++;
+      p.best[sport] = Math.max(p.best[sport], points);
+      if (p.clan) p.contribution[sport] = Math.max(p.contribution[sport], points);
+      p.history.unshift({ match, sport, sector, points, won: !!won, draw: !!draw });
+      p.history.length = Math.min(p.history.length, 12);
+      return true;
+    }
+    function personal(p) {
+      return { ...p, cup: sum(p.best), best: [...p.best], contribution: [...p.contribution], history: p.history.map((r) => ({ ...r })) };
+    }
+    function membership(p, body, clans) {
+      if (body.action === "leave") {
+        if (!p.clan) throw Error("no_clan");
+        p.clan = "";
+        p.contribution = empty();
+        return;
+      }
+      if (body.action !== "join" && body.action !== "create") throw Error("unknown_action");
+      if (p.clan) throw Error("already_member");
+      const name = clanName(body.name);
+      const existing = clans.find((c) => c.name.toLowerCase() === name.toLowerCase());
+      if (body.action === "create" && existing) throw Error("name_taken");
+      if (body.action === "join" && !existing) throw Error("missing_clan");
+      p.clan = existing?.name || name;
+    }
+    function createLeague2(inBattle = () => false) {
+      const players = /* @__PURE__ */ new Map(), settled = /* @__PURE__ */ new WeakSet();
+      function register(account) {
+        players.set(account.id, { ...pilot(), name: account.name });
+      }
+      function clubs() {
+        const groups = /* @__PURE__ */ new Map();
+        for (const p of players.values()) {
+          if (!p.clan) continue;
+          if (!groups.has(p.clan)) groups.set(p.clan, { name: p.clan, members: 0, points: 0 });
+          const group = groups.get(p.clan);
+          group.members++;
+          group.points += sum(p.contribution);
+        }
+        return [...groups.values()].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+      }
+      function handle(account, body) {
+        const p = players.get(account.id);
+        if (!p) throw Error("login_required");
+        if (body?.action !== "board") {
+          if (inBattle(account.id)) throw Error("in_battle");
+          membership(p, body || {}, clubs());
+        }
+        const pilots = [];
+        for (const q of players.values()) {
+          if (!q.played && q !== p && (!p.clan || p.clan !== q.clan)) continue;
+          pilots.push({
+            name: q.name,
+            self: q === p,
+            clan: q.clan,
+            played: q.played,
+            points: q.points,
+            cup: sum(q.best),
+            events: q.best.filter(Boolean).length,
+            contribution: sum(q.contribution)
+          });
+        }
+        return { me: personal(p), clans: clubs(), pilots };
+      }
+      function settle(room) {
+        if (!room.finished || !room.started || !room.front || room.atlas !== ATLAS || room.practice || settled.has(room)) return;
+        settled.add(room);
+        for (const tank of room.players.values()) {
+          const p = players.get(tank.accountId);
+          if (!p || tank.bot || tank.disconnectedUntil || ![0, 1].includes(tank.team)) continue;
+          const [a, b] = room.scores;
+          record(p, {
+            match: room.id,
+            atlas: room.atlas,
+            sport: room.sport,
+            sector: room.sector,
+            activeSeconds: tank.activeSeconds,
+            won: tank.team === 0 ? a > b : b > a,
+            draw: a === b,
+            kills: tank.kills,
+            captures: tank.captures
+          });
+        }
+      }
+      return { register, forget: (id) => players.delete(id), settle, handle };
+    }
+    function createSolo(storage) {
+      const key = "warden.league.38";
+      let p = pilot(), saved = !!storage;
+      function read() {
+        if (!saved) return;
+        try {
+          const raw = JSON.parse(storage.getItem(key));
+          p = pilot();
+          if (!raw) return;
+          for (const k of ["played", "wins", "points"]) p[k] = count(raw[k]);
+          if (validName(raw.clan)) p.clan = raw.clan;
+          const scores = (values) => empty().map((_, i) => Math.min(count(values?.[i]), 65));
+          p.best = scores(raw.best);
+          if (p.clan) p.contribution = scores(raw.contribution);
+          if (Array.isArray(raw.history)) p.history = raw.history.filter((r) => r && index(r.sport) && index(r.sector) && typeof r.match === "string" && count(r.points) > 0 && r.points <= 65).slice(0, 12);
+        } catch (e) {
+          if (e instanceof SyntaxError) p = pilot();
+          else saved = false;
+        }
+      }
+      function write() {
+        if (saved) try {
+          storage.setItem(key, JSON.stringify(p));
+        } catch {
+          saved = false;
+        }
+      }
+      function handle(body) {
+        read();
+        if (body.action !== "board") {
+          if (!["create", "leave"].includes(body.action)) throw Error("unknown_action");
+          membership(p, body, []);
+          write();
+        }
+        return { me: personal(p), saved };
+      }
+      function finish(result) {
+        read();
+        if (result && record(p, result)) write();
+      }
+      return { handle, finish };
+    }
+    module2.exports = { createLeague: createLeague2, createSolo };
   }
 });
 
@@ -7190,6 +7901,7 @@ var http = require("node:http");
 var { randomUUID, randomBytes } = require("node:crypto");
 var { networkInterfaces } = require("node:os");
 var { attachArena } = require_arena();
+var { createLeague } = require_league38();
 var { guns, hulls } = require_economy();
 var profile = require_profile();
 var types = {
@@ -7214,6 +7926,20 @@ function createPolar(root, origin) {
   const maps = read("maps.json");
   maps.SandboxBattle = read("sandbox.json");
   const sessions = /* @__PURE__ */ new Map();
+  const league = createLeague((id) => {
+    for (const room of server.arena.rooms.values())
+      if (!room.finished) {
+        for (const p of room.players.values()) if (p.accountId === id) return true;
+      }
+    return false;
+  });
+  function expire() {
+    const now = Date.now();
+    for (const [key, s] of sessions) if (s.until <= now) {
+      league.forget(s.player.id);
+      sessions.delete(key);
+    }
+  }
   const base = new URL(origin);
   if (base.origin !== origin || !["http:", "https:"].includes(base.protocol)) throw Error("Expected an origin without a path");
   function authenticate(req) {
@@ -7225,7 +7951,7 @@ function createPolar(root, origin) {
     }
   }
   function allocate(res) {
-    for (const [key, s] of sessions) if (s.until <= Date.now()) sessions.delete(key);
+    expire();
     if (sessions.size >= 128) return;
     const token = randomBytes(24).toString("hex"), id = randomUUID(), name = "\u041F\u0438\u043B\u043E\u0442 " + id.slice(0, 5);
     const player = {
@@ -7240,6 +7966,7 @@ function createPolar(root, origin) {
       loadout: { hull: "Titan", gun: "T01", paint: "" }
     };
     sessions.set(token, { player, until: Date.now() + 36e5 });
+    league.register(player);
     res.setHeader("Set-Cookie", "sw36=" + token + "; Path=/; HttpOnly; SameSite=Strict" + (base.protocol === "https:" ? "; Secure" : ""));
     return player;
   }
@@ -7271,11 +7998,20 @@ function createPolar(root, origin) {
         if (file === "/operations/today") return send(200, require_solo().contractAt());
         if (req.method !== "POST" || req.headers.origin !== origin) return send(403, { error: "origin" });
         let input = "";
+        req.setEncoding("utf8");
         for await (const chunk of req) {
           input += chunk;
           if (input.length > 2048) return send(413, { error: "size" });
         }
         const body = JSON.parse(input);
+        if (file === "/player/league") {
+          expire();
+          try {
+            return send(200, league.handle(p, body));
+          } catch (e) {
+            return send(400, { error: e.message });
+          }
+        }
         if (file === "/player/action") {
           const { category, item, revision } = body;
           if (revision !== p.revision || !(category === "hull" ? hulls : category === "gun" ? guns : []).includes(item))
@@ -7314,7 +8050,7 @@ function createPolar(root, origin) {
   });
   server.requestTimeout = 1e4;
   server.headersTimeout = 8e3;
-  server.arena = attachArena(server, { publicOrigin: origin, authenticate, maps, rules: maps.rules, lazyMaps: true });
+  server.arena = attachArena(server, { publicOrigin: origin, authenticate, maps, rules: maps.rules, lazyMaps: true, guestLeague: true, settle: league.settle });
   return server;
 }
 if (require.main === module) {
@@ -7323,6 +8059,6 @@ if (require.main === module) {
   if (!host) throw Error("\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u0435\u0441\u044C \u043A \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E\u0439 \u0441\u0435\u0442\u0438 Wi-Fi.");
   const port = Number(process.env.PORT || 8090), origin = "http://" + host + ":" + port;
   const game = createPolar(path.join(__dirname, "site"), origin);
-  game.listen(port, host, () => console.log("Steel Warden v37.1   " + origin + "/    Ctrl+C"));
+  game.listen(port, host, () => console.log("Steel Warden v38 \xB7 \u0412\u043E\u0437\u0440\u043E\u0436\u0434\u0435\u043D\u0438\u0435 / Rebirth   " + origin + "/    Ctrl+C"));
 }
 module.exports = { createPolar };
