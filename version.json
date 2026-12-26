@@ -1,16 +1,21 @@
 {
-  "version": "37.1",
-  "release": "release-82e814bf674f95a9",
-  "sourceCommit": "7765cf089f8dbe5cec3577829fc51bfd24949af7",
-  "distributionCommit": "163d59774783a8abc9ae42ea508a9fb4b1737072",
+  "version": "38",
+  "release": "release-4f60a2f16d097e7f",
+  "sourceCommit": "6950d06094d8701a386fccf3ef868ed0f043f182",
+  "distributionCommit": "ef38bfd38f3fd12df254fdc4a4d4a1e3898498db",
   "sha256": {
-    "release-82e814bf674f95a9/Build/WebGLStaging.data": "d6833258f9232dd963f9c75e274e2bbc3b10d0cb3f54ab80e0551c59e9218efb",
-    "release-82e814bf674f95a9/Build/WebGLStaging.framework.js": "3ed12487d41ab20a5d7a06a61854ea21998f81fd4bec2ceba1c06b67ac3a3e1a",
-    "release-82e814bf674f95a9/Build/WebGLStaging.loader.js": "a69edf137e530c89fd6b709c4d3b0474a4a8c93d7c43fab39c606077d2276e0d",
-    "release-82e814bf674f95a9/Build/WebGLStaging.wasm": "3285604724aef29c1ed50ba21f002a58d72cdb57394374751ce6bc7fe2df6c20",
-    "index.html": "c0b070cfac7cc766186beef3696d614bba9f803c9d20c359079a2a07ff83f9ff",
-    "guest.js": "3df722cf7b5d6c234c8fee577815b7ace613826364f9c20cd766f17913075f94",
-    "landing.js": "0d25c17098f0a87fe75f3c498ae08b53d700a7cd9e78c810351147dad8960f28",
-    "media/titan37.webp": "3681ff7c9fd3040569a10674dd744e851c1c7edbbf6ca371fe291c5a15c6c674"
+    "release-4f60a2f16d097e7f/Build/WebGLStaging.data": "236675332b37b525b0e23b8f8f24b2f4fe94d1410d166b02474568a4d8fd2310",
+    "release-4f60a2f16d097e7f/Build/WebGLStaging.framework.js": "06148af8f4089e8059943bfe7e63ab49ebbd8707562fa6e54a758f22325407db",
+    "release-4f60a2f16d097e7f/Build/WebGLStaging.loader.js": "99787f81c31e8ab0d4e4b733b561382c3cd55e0cb4c9c3a13da472542ddd6518",
+    "release-4f60a2f16d097e7f/Build/WebGLStaging.wasm": "1439acf844dc6c47c6528669353fa37da0901b05a1dc1ffc91300e0ff5dda82f",
+    "index.html": "a4d6eabb8c0f8730150940bebe3e8d1c83e37a472462a3a749608a7a737cda3a",
+    "guest.js": "5a7d765be74c014889e00905202fc0336fadf89323539718996608d8601979e1",
+    "landing.js": "d0fb7081a3d23a373b64913d1f82b12d83abb98a41d5bb1c00bfc10c5298b1b4",
+    "media/titan37.webp": "3681ff7c9fd3040569a10674dd744e851c1c7edbbf6ca371fe291c5a15c6c674",
+    "lobby.js": "3161947113852fa99ddd5eb78766004f4b19b94017dc6d7d5e081b6473a96c62",
+    "hangar.js": "b5ef1aa8e45b1081e409943b67f7d7994f7ff56d61f2704809adc050396eccdf",
+    "pilot.js": "2fdf60a4c5860f9bb8c19371826960d3ab9f5d3e34d7e9686238b9032a0d5f59",
+    "league38.js": "89f6d13bb07fb85e5cddff3146130c429235cfdb95f2786e232364f092b5123c",
+    "skills38.js": "44c9a5b5bfe73685e2677a76b1819b2272086a0b36d388a891988248f47acf6d"
   }
 }

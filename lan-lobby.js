@@ -149,6 +149,11 @@
   });
   // Tactical previews are generated from the same shapes as the simulation.
   const atlasLayouts=[[[0,0,16,14,0,1,-1,-1],[0,-24,16,14,0,1,-1,-1],[0,-24,26,14,5,1,7,-1],[0,24,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,24,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,18,3,3,2,4,0,3],[-9,-31,5,2,8,7,0,-1],[-9,-17,5,2,8,7,0,-1],[-17,-12,8,4,1,4,0,-1],[-37,15,4,14,1,6,0,-1],[-42,-18,10,3,1,3,0,-1],[-55,4,5,10,1,6,0,-1],[36,0,56,96,0,1,-1,-1],[18,24,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,18,3,3,2,4,0,4],[9,-31,5,2,8,7,0,-1],[9,-17,5,2,8,7,0,-1],[17,-12,8,4,1,4,0,-1],[37,15,4,14,1,6,0,-1],[42,-18,10,3,1,3,0,-1],[55,4,5,10,1,6,0,-1]],[[0,0,16,12,0,1,-1,-1],[0,-28,16,14,0,1,-1,-1],[0,-28,26,14,5,1,7,-1],[0,28,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,28,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,22,3,3,2,4,0,3],[-9,-35,5,2,8,7,0,-1],[-9,-21,5,2,8,7,0,-1],[-30,11,14,3,1,4,0,-1],[-39,-11,12,3,1,5,0,-1],[-50,18,4,15,1,9,0,-1],[-56,-22,4,9,1,8,0,-1],[-32,31,4,6,1,9,0,-1],[36,0,56,96,0,1,-1,-1],[18,28,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,22,3,3,2,4,0,4],[9,-35,5,2,8,7,0,-1],[9,-21,5,2,8,7,0,-1],[30,11,14,3,1,4,0,-1],[39,-11,12,3,1,5,0,-1],[50,18,4,15,1,9,0,-1],[56,-22,4,9,1,8,0,-1],[32,31,4,6,1,9,0,-1]],[[0,0,16,18,0,1,-1,-1],[0,-26,16,14,0,1,-1,-1],[0,-26,26,14,5,1,7,-1],[0,26,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,26,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,20,3,3,2,4,0,3],[-9,-33,5,2,8,7,0,-1],[-9,-19,5,2,8,7,0,-1],[-16,-10,6,6,1,9,0,-1],[-26,10,6,6,1,9,0,-1],[-34,17,4,17,1,7,0,-1],[-34,-17,4,17,1,7,0,-1],[-54,0,6,8,1,14,0,-1],[36,0,56,96,0,1,-1,-1],[18,26,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,20,3,3,2,4,0,4],[9,-33,5,2,8,7,0,-1],[9,-19,5,2,8,7,0,-1],[16,-10,6,6,1,9,0,-1],[26,10,6,6,1,9,0,-1],[34,17,4,17,1,7,0,-1],[34,-17,4,17,1,7,0,-1],[54,0,6,8,1,14,0,-1]],[[0,0,16,20,0,1,-1,-1],[0,-30,16,14,0,1,-1,-1],[0,-30,26,14,5,1,7,-1],[0,30,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,30,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,24,3,3,2,4,0,3],[-9,-37,5,2,8,7,0,-1],[-9,-23,5,2,8,7,0,-1],[-19,-16,5,6,1,4,0,-1],[-36,8,5,6,1,5,0,-1],[-54,-8,5,6,1,4,0,-1],[-42,29,10,4,1,6,0,-1],[36,0,56,96,0,1,-1,-1],[18,30,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,24,3,3,2,4,0,4],[9,-37,5,2,8,7,0,-1],[9,-23,5,2,8,7,0,-1],[19,-16,5,6,1,4,0,-1],[36,8,5,6,1,5,0,-1],[54,-8,5,6,1,4,0,-1],[42,29,10,4,1,6,0,-1]],[[0,0,16,12,0,1,-1,-1],[0,-22,16,14,0,1,-1,-1],[0,-22,26,14,5,1,7,-1],[0,22,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,22,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,16,3,3,2,4,0,3],[-9,-29,5,2,8,7,0,-1],[-9,-15,5,2,8,7,0,-1],[-26,10,5,6,1,15,0,-1],[-30,-11,6,7,1,19,0,-1],[-46,11,7,8,1,18,0,-1],[-53,-13,7,6,1,16,0,-1],[-55,31,6,8,1,11,0,-1],[36,0,56,96,0,1,-1,-1],[18,22,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,16,3,3,2,4,0,4],[9,-29,5,2,8,7,0,-1],[9,-15,5,2,8,7,0,-1],[26,10,5,6,1,15,0,-1],[30,-11,6,7,1,19,0,-1],[46,11,7,8,1,18,0,-1],[53,-13,7,6,1,16,0,-1],[55,31,6,8,1,11,0,-1]],[[0,0,16,16,0,1,-1,-1],[0,-24,16,14,0,1,-1,-1],[0,-24,26,14,5,1,7,-1],[0,24,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,24,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,18,3,3,2,4,0,3],[-9,-31,5,2,8,7,0,-1],[-9,-17,5,2,8,7,0,-1],[-21,-13,15,4,1,9,0,-1],[-38,12,4,12,1,13,0,-1],[-44,-21,4,14,1,9,0,-1],[-56,10,5,13,1,7,0,-1],[-32,32,9,5,1,4,0,-1],[36,0,56,96,0,1,-1,-1],[18,24,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,18,3,3,2,4,0,4],[9,-31,5,2,8,7,0,-1],[9,-17,5,2,8,7,0,-1],[21,-13,15,4,1,9,0,-1],[38,12,4,12,1,13,0,-1],[44,-21,4,14,1,9,0,-1],[56,10,5,13,1,7,0,-1],[32,32,9,5,1,4,0,-1]],[[0,0,16,14,0,1,-1,-1],[0,-28,16,14,0,1,-1,-1],[0,-28,26,14,5,1,7,-1],[0,28,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,28,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,22,3,3,2,4,0,3],[-9,-35,5,2,8,7,0,-1],[-9,-21,5,2,8,7,0,-1],[-26,14,6,4,1,4,0,-1],[-39,-8,6,7,1,7,0,-1],[-51,21,6,7,1,6,0,-1],[-56,-31,5,7,1,9,0,-1],[36,0,56,96,0,1,-1,-1],[18,28,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,22,3,3,2,4,0,4],[9,-35,5,2,8,7,0,-1],[9,-21,5,2,8,7,0,-1],[26,14,6,4,1,4,0,-1],[39,-8,6,7,1,7,0,-1],[51,21,6,7,1,6,0,-1],[56,-31,5,7,1,9,0,-1]],[[0,0,16,18,0,1,-1,-1],[0,-28,16,14,0,1,-1,-1],[0,-28,26,14,5,1,7,-1],[0,28,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,28,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,22,3,3,2,4,0,3],[-34,-8,3,8,2,4,0,5],[-9,-35,5,2,8,7,0,-1],[-9,-21,5,2,8,7,0,-1],[-18,-11,9,4,1,5,0,-1],[-36,-18,6,11,1,12,0,-1],[-33,20,5,8,1,7,0,-1],[-54,12,7,4,1,4,0,-1],[-57,-16,4,8,1,9,0,-1],[36,0,56,96,0,1,-1,-1],[18,28,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,22,3,3,2,4,0,4],[34,-8,3,8,2,4,0,6],[9,-35,5,2,8,7,0,-1],[9,-21,5,2,8,7,0,-1],[18,-11,9,4,1,5,0,-1],[36,-18,6,11,1,12,0,-1],[33,20,5,8,1,7,0,-1],[54,12,7,4,1,4,0,-1],[57,-16,4,8,1,9,0,-1]]];
+  const titanLayouts=[atlasLayouts[7],
+    [[0,0,16,22,0,1,-1,-1],[0,-32,16,14,0,1,-1,-1],[0,-32,26,14,5,1,7,-1],[0,32,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,32,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,26,3,3,2,4,0,3],[-34,-8,3,8,2,4,0,5],[-9,-39,5,2,8,7,0,-1],[-9,-25,5,2,8,7,0,-1],[-19,-16,12,4,1,5,0,-1],[-38,13,4,18,1,8,0,-1],[-47,-20,12,4,1,5,0,-1],[-56,23,4,10,1,6,0,-1],[-34,-36,4,7,1,5,0,-1],[36,0,56,96,0,1,-1,-1],[18,32,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,26,3,3,2,4,0,4],[34,-8,3,8,2,4,0,6],[9,-39,5,2,8,7,0,-1],[9,-25,5,2,8,7,0,-1],[19,-16,12,4,1,5,0,-1],[38,13,4,18,1,8,0,-1],[47,-20,12,4,1,5,0,-1],[56,23,4,10,1,6,0,-1],[34,-36,4,7,1,5,0,-1]],
+    [[0,0,16,16,0,1,-1,-1],[0,-26,16,14,0,1,-1,-1],[0,-26,26,14,5,1,7,-1],[0,26,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,26,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,20,3,3,2,4,0,3],[-34,-8,3,8,2,4,0,5],[-9,-33,5,2,8,7,0,-1],[-9,-19,5,2,8,7,0,-1],[-14,-11,6,5,1,8,0,-1],[-28,-16,8,5,1,4,0,-1],[-35,23,6,12,1,10,0,-1],[-47,10,11,4,1,4,0,-1],[-53,-16,6,14,1,8,0,-1],[-19,40,11,5,1,5,0,-1],[36,0,56,96,0,1,-1,-1],[18,26,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,20,3,3,2,4,0,4],[34,-8,3,8,2,4,0,6],[9,-33,5,2,8,7,0,-1],[9,-19,5,2,8,7,0,-1],[14,-11,6,5,1,8,0,-1],[28,-16,8,5,1,4,0,-1],[35,23,6,12,1,10,0,-1],[47,10,11,4,1,4,0,-1],[53,-16,6,14,1,8,0,-1],[19,40,11,5,1,5,0,-1]],
+    [[0,0,16,20,0,1,-1,-1],[0,-30,16,14,0,1,-1,-1],[0,-30,26,14,5,1,7,-1],[0,30,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,30,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,24,3,3,2,4,0,3],[-34,-8,3,8,2,4,0,5],[-9,-37,5,2,8,7,0,-1],[-9,-23,5,2,8,7,0,-1],[-18,-15,5,7,1,11,0,-1],[-29,14,5,8,1,10,0,-1],[-40,31,12,5,1,6,0,-1],[-42,-16,6,5,1,14,0,-1],[-53,14,6,5,1,14,0,-1],[-58,-33,5,12,1,6,0,-1],[36,0,56,96,0,1,-1,-1],[18,30,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,24,3,3,2,4,0,4],[34,-8,3,8,2,4,0,6],[9,-37,5,2,8,7,0,-1],[9,-23,5,2,8,7,0,-1],[18,-15,5,7,1,11,0,-1],[29,14,5,8,1,10,0,-1],[40,31,12,5,1,6,0,-1],[42,-16,6,5,1,14,0,-1],[53,14,6,5,1,14,0,-1],[58,-33,5,12,1,6,0,-1]]
+  ];
   const atlasNames=['',text('Песчаный рубеж','Sand line'),text('Промзона','Industrial park'),text('Цитадель','Citadel'),text('Арктика','Arctic'),text('Мегаполис','Metropolis'),text('Припять','Pripyat'),text('Вулкан','Volcano'),text('Литейный цех','Foundry')];
   const accents=['','#ffd38a','#ff944c','#d3b282','#9ceaff','#cb9bff','#a8d68c','#ff7553','#ffb868'];
   const atlasHead=el('div',null,'iron-head'),atlasGrid=el('div',null,'atlas-grid');
@@ -164,18 +169,51 @@
   .sw-lobby .atlas-grid small{color:var(--mark);letter-spacing:.08em;font-size:10px}
   .sw-lobby canvas.atlas-map{width:100%;max-height:96px;object-fit:contain;display:block;position:static;pointer-events:none}
   `;
-  function plan26(n){
+  const modeNames=[
+    ['Захват флага','Capture the flag'],['Регби','Rugby'],['Осада','Siege'],['Командный джаггернаут','Team Juggernaut']
+  ];
+  const objectives=[
+    ['Доставьте 3 флага противника. Свой флаг должен быть на базе.','Return 3 enemy flags while yours is at home.'],
+    ['Заберите мяч в центре и довезите его до базы соперника. Игра до 3 голов.','Take the ball from the centre to the enemy base. First to 3 goals wins.'],
+    ['Получите перевес в круге. Захват за 4 с, затем по очку в секунду. Цель — 60 очков.','Outnumber the enemy in the circle. Capture in 4 s, then score 1 point per second. Reach 60 to win.'],
+    ['Защитите своего джаггернаута и уничтожьте вражеского 3 раза. При гибели роль переходит к союзнику.','Protect your juggernaut and destroy the enemy juggernaut 3 times. A teammate takes over after each loss.']
+  ];
+  const sectorNames=[
+    ['Литейный цех','Foundry'],['Северный док','North Dock'],['Янтарный карьер','Amber Quarry'],['Нулевая орбита','Zero Orbit']
+  ];
+  const terrainHints=[
+    ['Два попадания ломают ворота или мост.','Two hits destroy the gates or bridge.'],
+    ['На льду тормозите до въезда на мост.','Brake before the icy crossing.'],
+    ['На рыхлых обочинах гусеницы буксуют.','Expect track slip along the loose edges.'],
+    ['При слабой гравитации прыжок длится дольше.','Low gravity keeps you airborne longer.']
+  ];
+  const titanName=r=>text(...sectorNames[r.sector||0])+' · '+text(...modeNames[r.sport||0]);
+  const roomName=r=>(r.atlas===8?titanName(r):atlasNames[r.atlas])+' · '+timeName(r.night);
+  const terrainColors=['#ffbb76','#88e9ff','#e6a248','#c6adff'];
+  function plan26(n,sector=0,sport=0){
     const canvas=el('canvas',null,'atlas-map');canvas.width=320;canvas.height=240;
-    canvas.setAttribute('aria-label',atlasNames[n]);
+    canvas.setAttribute('aria-label',n===8?titanName({sector,sport}):atlasNames[n]);
     const pen=canvas.getContext('2d');if(!pen)return canvas;
     pen.translate(160,120);pen.scale(2.4,-2.4);
-    for(const [x,z,w,d,k] of atlasLayouts[n-1]){
-      pen.fillStyle=['#284048',accents[n],'#ff764d','#adbcb7','#729d99','#16282e','#ffc24c','#3bede4','#829996'][k];
+    const floor=n===8?['#493b35','#22495c','#4f4024','#3f3854'][sector]:'#284048';
+    const colors=[floor,n===8?terrainColors[sector]:accents[n],'#ff764d','#adbcb7','#729d99','#16282e','#ffc24c','#3bede4','#829996'];
+    for(const [x,z,w,d,k] of n===8?titanLayouts[sector]:atlasLayouts[n-1]){
+      pen.fillStyle=colors[k];
       pen.fillRect(x-w/2,z-d/2,w,d);
     }
     for(const s of [-1,1]){
-      pen.beginPath();pen.arc(s*46,0,4,0,2*Math.PI);pen.fillStyle=s<0?'#43afff':'#ff5345';pen.fill();
+      pen.beginPath();
+      if(sport===3){
+        const x=s*46;
+        pen.moveTo(x-6,5);pen.lineTo(x+6,5);pen.lineTo(x+5,-2);pen.lineTo(x,-6);pen.lineTo(x-5,-2);pen.closePath();
+      }else pen.arc(s*46,0,4,0,2*Math.PI);
+      pen.fillStyle=s<0?'#43afff':'#ff5345';pen.fill();
       pen.lineWidth=.8;pen.strokeStyle='white';pen.stroke();
+    }
+    if(sport===1||sport===2){
+      pen.beginPath();pen.arc(0,0,sport===1?4:8,0,2*Math.PI);
+      pen.fillStyle=sport===1?'#ffe59b':'#ffba4844';pen.fill();
+      pen.lineWidth=1.2;pen.strokeStyle='#fff3ba';pen.stroke();
     }
     return canvas;
   }
@@ -188,8 +226,27 @@
   const titanPanel=el('section',null,'titans');
   const titanTitle=el('div',null,'iron-head');
   const titanClock=clock26.cloneNode(true);
-  titanClock.setAttribute('aria-label',text('Освещение литейного цеха','Foundry lighting'));
-  titanTitle.append(el('h3',text('Титаны  ·  6 × 6','Titans  ·  6 vs 6')),titanClock);
+  const titanHeading=el('h3');
+  titanTitle.append(titanHeading,titanClock);
+  let sport=0,sector=0;
+  const modes=el('div',null,'titan-modes'),arenas=el('div',null,'titan-sectors');
+  const objective=el('p',null,'titan-objective'),terrain=el('p',null,'titan-hint'),chooseRig=el('h4'),repair=el('p',null,'titan-hint');
+  modes.setAttribute('role','group');arenas.setAttribute('role','group');
+  objective.setAttribute('aria-live','polite');terrain.setAttribute('aria-live','polite');
+  const symbols=[
+    '<path d="M5 21V3h15l-4 5 4 5H5"/>',
+    '<ellipse cx="12" cy="12" rx="11" ry="7" transform="rotate(-45 12 12)"/><path d="m9 15 6-6m-5 1 4 4"/>',
+    '<circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="2"/>',
+    '<path d="M3 5 12 2l9 3-1 9-8 8-8-8zM7 9l5 4 5-4M12 13v5"/>'
+  ];
+  for(let i=0;i<4;i++){
+    const mode=button(modes,'',()=>{sport=i;updateTitans();});
+    mode.dataset.sport=i;
+    mode.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">'+symbols[i]+'</svg>';
+    mode.append(el('span'));
+    const arena=button(arenas,'',()=>{sector=i;updateTitans();});
+    arena.dataset.sector=i;arena.style.setProperty('--terrain',terrainColors[i]);
+  }
   const rigs=el('div',null,'rigs');
   const icons=[
     '<path d="M16 24 25 12H54L65 24 59 37 48 40 43 48H30L25 39 15 35Z"/><path d="M28 41 18 52 23 64H9L7 69H30L27 54 37 46M48 42 62 47 57 64H70L74 69H50L53 54 42 48"/><path d="M18 22 4 17 2 34 13 36M63 20 78 15 77 33 65 34M30 13 28 5M9 20V9M71 21V10"/><path fill="currentColor" d="M25 21H54L49 27H30Z"/><path d="M29 33H48M15 50 19 54M57 52 62 56"/>',
@@ -198,16 +255,37 @@
   for(const rig of [1,2]){
     const b=el('button');b.type='button';b.dataset.rig=rig;
     b.innerHTML='<svg viewBox="0 0 82 76" fill="#0d1e21" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true">'+icons[rig-1]+'</svg>';
-    const label=el('div');
-    label.append(el('small',rig===1?text('01   /   РАЗВЕДКА','01   /   SCOUT'):text('02   /   ТЯЖЁЛЫЙ ТАНК','02   /   HEAVY TANK')),
-      el('strong',rigName(rig)),el('span',rig===1?text('+12% к скорости','+12% speed'):text('+55% брони  ·  −20% скорости','+55% armour  ·  −20% speed')));
-    b.append(label);
-    b.onclick=()=>call({action:'atlas',atlas:8,rig,night:titanClock.selectedIndex===1});
+    b.append(el('div'));
+    b.onclick=()=>call({action:'atlas',atlas:8,rig,sport,sector,night:titanClock.selectedIndex===1});
     rigs.append(b);
   }
-  titanPanel.append(titanTitle,el('p',text('Литейный цех  /  Доставьте три флага. Выберите машину для боя.','Foundry  /  Capture three flags. Choose your vehicle.')),rigs,
-    el('p',text('Два попадания ломают ворота или мост. После 5 с без урона дрон чинит броню. С флагом ремонт недоступен.',
-      'Two hits break the gates or bridge. Your drone repairs armour after 5 seconds without taking damage. Carrying the flag stops repairs.')));
+  function updateTitans(){
+    titanHeading.textContent=text('Титаны  ·  6 × 6','Titans  ·  6 vs 6');
+    titanClock.setAttribute('aria-label',text('Освещение арены','Arena lighting'));
+    titanClock.options[0].textContent=timeName(false);titanClock.options[1].textContent=timeName(true);
+    modes.setAttribute('aria-label',text('Режим боя','Battle mode'));
+    arenas.setAttribute('aria-label',text('Арена','Arena'));
+    [...modes.children].forEach((b,i)=>{
+      b.lastChild.textContent=text(...modeNames[i]);
+      b.setAttribute('aria-pressed',String(sport===i));
+    });
+    [...arenas.children].forEach((b,i)=>{
+      const map=plan26(8,i,sport);map.setAttribute('aria-hidden','true');
+      b.replaceChildren(map,el('span',text(...sectorNames[i])));
+      b.setAttribute('aria-pressed',String(sector===i));
+    });
+    objective.textContent=text(...objectives[sport]);
+    if(sport<=1)objective.textContent+=text(' Для паса наведите прицел на союзника в пределах 24 м.',' To pass, aim at an ally within 24 m.');
+    terrain.textContent=text(...terrainHints[sector]);
+    chooseRig.textContent=text('Выберите машину для боя','Choose your vehicle');
+    repair.textContent=text('После 5 с без урона дрон чинит броню.','Your drone repairs armour after 5 seconds without taking damage.');
+    if(sport<=1)repair.textContent+=text(' Во время доставки ремонт недоступен.',' Carrying the flag or ball stops repairs.');
+    [...rigs.children].forEach((b,i)=>b.lastChild.replaceChildren(
+      el('small',i===0?text('01   /   РАЗВЕДКА','01   /   SCOUT'):text('02   /   ТЯЖЁЛЫЙ ТАНК','02   /   HEAVY TANK')),
+      el('strong',rigName(i+1)),el('span',i===0?text('+12% к скорости','+12% speed'):text('+55% брони  ·  −20% скорости','+55% armour  ·  −20% speed'))));
+  }
+  updateTitans();
+  titanPanel.append(titanTitle,modes,objective,arenas,terrain,chooseRig,rigs,repair);
   cupBox.append(titanPanel);
   const fronts=el('div',null,'flag-grid');
   for(const [id,ru,en] of [
@@ -278,7 +356,7 @@
   function ready(){return document.body.classList.contains('in-game')&&document.body.dataset.tankiScene==='Garage'&&!!window.tankiGarageTarget;}
   function visibility(){tab.hidden=!ready();tab.textContent=text('КОМНАТЫ','ROOMS');if(!ready()&&dialog.open)dialog.close();}
   function button(parent,label,action,disabled=false){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=action;parent.append(b);return b;}
-  function setBusy(value){busy=value;for(const b of routes.children)b.disabled=value;for(const b of rigs.children)b.disabled=value;quick.disabled=refresh.disabled=value;select.disabled=value||quick.hidden;content.querySelectorAll('button').forEach(b=>{b.disabled=value||b.dataset.unavailable==='true';});}
+  function setBusy(value){busy=value;for(const b of routes.children)b.disabled=value;for(const b of titanPanel.querySelectorAll('button,select'))b.disabled=value;quick.disabled=refresh.disabled=value;select.disabled=value||quick.hidden;content.querySelectorAll('button').forEach(b=>{b.disabled=value||b.dataset.unavailable==='true';});}
   async function call(body,{silent=false}={}){
     if(busy||!ready()||(silent&&polling))return;
     const request=++sequence,start=performance.now();
@@ -323,7 +401,7 @@
     content.replaceChildren();content.dataset.snapshot=JSON.stringify(data);
     const selected=el('section',null,'sw-lobby-selected');content.append(selected);
     if(data.reservation){
-      const r=data.reservation;selected.append(r.atlas?plan26(r.atlas):roomArt(r.map),el('h3',text('Ваша комната','Your room')),el('p',(r.atlas?atlasNames[r.atlas]+' · '+timeName(r.night)+(r.atlas===8?' · 6 × 6 · '+rigName(r.rig):''):r.operation?text(...operations[r.operation-1])+' · '+mapName(r.map):r.room.startsWith('cup-')?(fieldNames[r.map]||mapName(r.map))+' · 10 × 10':mapName(r.map)+' · '+text('Каждый за себя','Deathmatch'))+' · '+r.room));
+      const r=data.reservation;selected.append(r.atlas?plan26(r.atlas,r.sector,r.sport):roomArt(r.map),el('h3',text('Ваша комната','Your room')),el('p',(r.atlas?roomName(r)+(r.atlas===8?' · 6 × 6 · '+rigName(r.rig):''):r.operation?text(...operations[r.operation-1])+' · '+mapName(r.map):r.room.startsWith('cup-')?(fieldNames[r.map]||mapName(r.map))+' · 10 × 10':mapName(r.map)+' · '+text('Каждый за себя','Deathmatch'))+' · '+r.room));
       const expiry=el('span',null,'sw-countdown');expiry.setAttribute('role','timer');selected.prepend(expiry);
       const enter=button(selected,text('Войти в бой','Enter battle'),()=>launch(r));enter.className='sw-enter';
       button(selected,text('Отменить выбор','Cancel selection'),()=>call({action:'leave'}));
@@ -335,7 +413,7 @@
       const row=mine?selected:el('div',null,'sw-lobby-row sw-match-card');
       row.dataset.key='room-'+r.name;
       const title=el('div',null,'sw-room-title');
-      title.append(el('strong',r.atlas?atlasNames[r.atlas]+' · '+timeName(r.night):r.front&&fieldNames[r.map]?fieldNames[r.map]:mapName(r.map)),el('small',(r.atlas===8?text('Титаны · 6 × 6','Titans · 6 vs 6'):r.front?text('Флаги · 10 × 10','CTF · 10 × 10'):text('Каждый за себя','Deathmatch'))+' · '+r.name));
+      title.append(el('strong',r.atlas?roomName(r):r.front&&fieldNames[r.map]?fieldNames[r.map]:mapName(r.map)),el('small',(r.atlas===8?text('Титаны · 6 × 6','Titans · 6 vs 6'):r.front?text('Флаги · 10 × 10','CTF · 10 × 10'):text('Каждый за себя','Deathmatch'))+' · '+r.name));
       const seats=el('div',null,'sw-room-seats');
       const left=Math.max(0,Math.ceil(r.remaining||0));
       const time=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
@@ -354,10 +432,11 @@
         selected.querySelector('h3').textContent=text('Вы здесь','You are here');
         selected.append(seats);continue;
       }
-      row.append(roomArt(r.map),title,seats);
+      row.append(r.atlas===8?plan26(8,r.sector,r.sport):roomArt(r.map),title,seats);
       if(r.atlas===8&&!mine){
+        const choices=el('div',null,'sw-join-rigs');row.append(choices);
         for(const rig of [1,2]){
-          const pick=button(row,rigName(rig),()=>call({action:'join',room:r.name,rig}),!r.available);
+          const pick=button(choices,rigName(rig),()=>call({action:'join',room:r.name,rig,sport:r.sport,sector:r.sector}),!r.available);
           pick.dataset.unavailable=String(!r.available);
         }
         content.append(row);continue;
@@ -404,7 +483,7 @@
     intro.textContent=text('Обычный бой — 2–8 игроков. Захват флага — 10 на 10. Бронь места на 2 минуты.','Standard rooms seat 2–8 players. Capture the flag is 10 vs 10. Seats are held for two minutes.');
     select.setAttribute('aria-label',text('Карта','Map'));for(const option of select.options)option.textContent=mapName(option.value);
     quick.textContent=text('Быстрый бой','Quick match');refresh.textContent=text('Обновить','Refresh');
-    controlsGuide();mapView();if(latest&&!busy){render(latest);tick();}visibility();
+    controlsGuide();updateTitans();mapView();if(latest&&!busy){render(latest);tick();}visibility();
   }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   visibility();
 })();

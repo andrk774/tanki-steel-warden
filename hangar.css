@@ -257,3 +257,17 @@ body.in-game #steel-hangar .design-drawer{background:linear-gradient(135deg,#102
 body #steel-hangar .sw-workshop-link{color:#ffc15a;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:.45em .78em;border:1px solid #ffc0556e;pointer-events:auto;font-weight:bold;letter-spacing:.035em;border-radius:3px;background:#071421}
 body #steel-hangar .sw-workshop-link:hover{background:#322814}
 @media(max-height:520px){body #steel-hangar .sw-workshop-link{position:absolute;left:2.3%;font-size:10px}}
+#steel-hangar .parts .bay-tools{grid-template-columns:1.55fr 1fr .84fr;gap:3px}
+#steel-hangar .parts .bay-tools button{font-size:clamp(10px,.8em,15px);padding-inline:.16em}
+#steel-hangar .parts #league38-open{color:#ffd079;background:#302419;border-color:#f3b84e77}
+.sw-camera :is(.camera-walker,.camera-heavy,.camera-loadout){color:#95ffeb;border-color:#53ccb177}
+@media(max-height:500px){.sw-camera button{font-size:11px;min-height:32px;padding-inline:8px}}
+#steel-hangar .design-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+#steel-hangar .wd-scope{margin-top:.7em}
+#steel-hangar .wd-devices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:8px}
+#steel-hangar .wd-devices .wd-device{font-size:.82em;padding:.45em .3em;overflow-wrap:anywhere;border-left:3px solid var(--trim);background:linear-gradient(120deg,#0b1824e8,#07101ada),var(--coat);color:white}
+#steel-hangar .wd-devices .wd-device small{display:block;font-size:.85em;color:var(--trim)}
+#steel-hangar .wd-device[aria-pressed=true]{outline:1px solid var(--trim)}
+#steel-hangar .wd-swatch[data-finish="7"]::before{background:repeating-linear-gradient(125deg,var(--enamel) 0 12px,#458283 12px 22px,var(--band) 22px 25px)}
+#steel-hangar .wd-swatch[data-finish="8"]::before{background:repeating-linear-gradient(45deg,var(--enamel) 0 10px,var(--band) 10px 14px,var(--enamel) 14px 16px,var(--band) 16px 18px)}
+#steel-hangar .wd-swatch[data-finish="9"]::before{background:repeating-linear-gradient(150deg,transparent 0 14px,var(--band) 14px 16px),radial-gradient(circle at 70% 60%,#e68bea,var(--enamel) 58%)}
