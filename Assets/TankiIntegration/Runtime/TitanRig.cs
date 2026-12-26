@@ -13,8 +13,9 @@ namespace TankiIntegration
         Transform visual,baseFrame,body,legs,drone,beam;
         MeshFilter plate,crown;
         Transform pivot;
+        WardenStyle style38;
         static Material alloy;
-        static Material Alloy
+        internal static Material Alloy
         {
             get{
                 if(alloy)return alloy;
@@ -28,6 +29,7 @@ namespace TankiIntegration
         readonly Transform[] thigh=new Transform[2],shin=new Transform[2],foot=new Transform[2];
         readonly List<GameObject> hidden=new List<GameObject>();
         readonly List<Renderer> panels=new List<Renderer>(),hiddenShells=new List<Renderer>();
+        readonly MaterialPropertyBlock portrait38=new MaterialPropertyBlock();
         readonly MaterialPropertyBlock paint=new MaterialPropertyBlock();
         bool walker,far,repairing;
         float phase,weight,seed,rideHeight;
@@ -105,6 +107,7 @@ namespace TankiIntegration
             seed=Mathf.Repeat(GetInstanceID()*.1783f,6.28f);
             baseFrame=new GameObject(walker?"Titan walker":"Titan siege armour").transform;
             baseFrame.SetParent(transform,false);
+            style38=tank.player?WardenStyle.Active.ForParts(tank.hullName,tank.weaponName):null;
             body=Part(baseFrame,walker?Piece.Walker:Piece.Heavy,true);
             plate=body.GetComponent<MeshFilter>();
             rideHeight=walker?Mathf.Clamp(transform.InverseTransformPoint(tank.turret.position).y/1.51f,.9f,1.15f):1;
@@ -137,13 +140,22 @@ namespace TankiIntegration
             paint.SetColor("_LensColor",tank.team==0?new Color(.12f,.87f,1):new Color(1,.12f,.04f));
             paint.SetFloat("_BattleWear",Mathf.Min(8,step)*.125f);
             paint.SetFloat("_Wreck",tank.dead?1:0);
-            foreach(var part in panels)part.SetPropertyBlock(paint);
+            foreach(var part in panels){
+                bool top=part.transform==crown.transform;
+                if(style38!=null&&(top?style38.tower:style38.body)>0){
+                    var own=portrait38;
+                    own.Clear();style38.Apply(part,top,own);
+                    own.SetFloat("_BattleWear",Mathf.Min(8,step)*.125f);
+                    own.SetFloat("_Wreck",tank.dead?1:0);
+                    part.SetPropertyBlock(own);
+                }else part.SetPropertyBlock(paint);
+            }
         }
 
         void LateUpdate()
         {
             if(!baseFrame || !tank || !tank.battle || !visual)return;
-            float limit=(PilotControls.Busy?15:PilotControls.Target<=45?22:42)+(far?-2:2);
+            float limit=(PilotControls.Busy?12:PilotControls.Target<=45||BrowserGraphics.Level==0?18:42)+(far?-2:2);
             bool distant=!tank.player && tank.battle.ViewDistanceSquared(transform.position)>limit*limit;
             if(far!=distant){
                 far=distant;
@@ -157,6 +169,7 @@ namespace TankiIntegration
                 }else crown.gameObject.SetActive(far);
             }
             baseFrame.localRotation=visual.localRotation;
+            baseFrame.localPosition=Vector3.up*tank.chassis.lift38;
             bool show=!tank.dead && (!far || repairing);
             if(drone.gameObject.activeSelf!=show)drone.gameObject.SetActive(show);
             if(beam.gameObject.activeSelf!=(show&&repairing))beam.gameObject.SetActive(show&&repairing);
@@ -180,7 +193,7 @@ namespace TankiIntegration
             }
         }
 
-        static void Link(Transform bone,Vector3 from,Vector3 to)
+        internal static void Link(Transform bone,Vector3 from,Vector3 to)
         {
             Vector3 axis=to-from;
             bone.localPosition=from;

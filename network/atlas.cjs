@@ -19,9 +19,17 @@ const plans=[
  [[18,-11,9,4,5],[36,-18,6,11,12],[33,20,5,8,7],[54,12,7,4,4],[57,-16,4,8,9]]
 ];
 const inside=(t,x,z,pad=0)=>Math.abs(t[0]-x)<=t[2]/2+pad&&Math.abs(t[1]-z)<=t[3]/2+pad;
-function layout(n){
+const terrains=[
+ {title:'Литейный цех',lane:28,width:18,cover:plans[8]},
+ {title:'Северный док',lane:32,width:22,cover:[[19,-16,12,4,5],[38,13,4,18,8],[47,-20,12,4,5],[56,23,4,10,6],[34,-36,4,7,5]]},
+ {title:'Янтарный карьер',lane:26,width:16,cover:[[14,-11,6,5,8],[28,-16,8,5,4],[35,23,6,12,10],[47,10,11,4,4],[53,-16,6,14,8],[19,40,11,5,5]]},
+ {title:'Нулевая орбита',lane:30,width:20,cover:[[18,-15,5,7,11],[29,14,5,8,10],[40,31,12,5,6],[42,-16,6,5,14],[53,14,6,5,14],[58,-33,5,12,6]]}
+];
+function layout(n,sector=0){
  if(!Number.isInteger(n)||!names[n])throw Error('unknown_atlas');
- const lane=[0,24,28,26,30,22,24,28,28][n],width=[0,14,12,18,20,12,16,14,18][n];
+ const terrain=n===8?terrains[sector]:null;
+ if(n===8&&!terrain)throw Error("unknown_sector");
+ const lane=terrain?.lane??[0,24,28,26,30,22,24,28,28][n],width=terrain?.width??[0,14,12,18,20,12,16,14,18][n];
  const tiles=[[0,0,16,width,0,1,-1,-1],[0,-lane,16,14,0,1,-1,-1],
   [0,-lane,26,14,5,1,7,-1],[0,lane,16,12,3,1,5,0]];
  for(const s of [-1,1]){
@@ -30,7 +38,7 @@ function layout(n){
     [49*s,-41,6,6,7,0,0,-1],[10*s,lane-6,3,3,2,4,0,s<0?3:4]);
   if(n===8)tiles.push([34*s,-8,3,8,2,4,0,s<0?5:6]);
   for(const z of [-lane-7,-lane+7])tiles.push([9*s,z,5,2,8,7,0,-1]);
-  for(const [x,z,w,d,h] of plans[n]){
+  for(const [x,z,w,d,h] of terrain?.cover??plans[n]){
    const px=Math.abs(z-12)<d/2+3&&x-w/2<22?Math.ceil(23+w/2):x;
    tiles.push([px*s,z,w,d,1,h,0,-1]);
   }
@@ -38,12 +46,12 @@ function layout(n){
  return {lane,width,tiles};
 }
 function arena(r,rules,routes,faces){
- const {lane,width,tiles}=layout(r.atlas);
+ const {lane,width,tiles}=layout(r.atlas,r.sector);
  const state=r.field={broken:0,strike:0,rockX:0,rockZ:0,eta:12,hitX:0,hitZ:0,tiles:tiles.flat()};
  // Repeated ticks can see the same event before the outbound snapshot.
  // A single shot may weaken a structure or destroy it, never both.
  const foundry=r.atlas===8,processed=foundry?new WeakSet():null;
- if(foundry)state.cracked=0;
+ if(foundry){state.cracked=0;state.title=terrains[r.sector||0].title;}
  const solid=t=>t[7]<0||!(state.broken&(1<<t[7]));
  const blocks=tiles.filter(t=>[1,2,8].includes(t[4]));
  const pads=tiles.filter(t=>t[4]===6||t[4]===7);
@@ -90,7 +98,8 @@ function arena(r,rules,routes,faces){
    }else faces(walls,{p:{x,y:Y+y+h/2,z},size:{x:w,y:h,z:d}});
   }
   mesh=geometry({walls,nav:[]});
-  const path=routes(map,blocks.filter(solid).map(([x,z,w,d])=>({p:{x,z},size:{x:w,z:d}})));
+  map.blocks=blocks.filter(solid);map.roofs=tiles.filter(t=>t[4]===5&&solid(t));
+  const path=routes(map,map.blocks.map(([x,z,w,d])=>({p:{x,z},size:{x:w,z:d}})));
   ctx.path=path;ctx.patrols=bases.map(path.patrol);ctx.drops=[{p:{x:0,y:Y,z:0}},{p:{x:0,y:Y,z:-lane}}];
   if(!(state.broken&1))ctx.drops.push({p:{x:0,y:Y+6,z:lane}});
  }
@@ -102,7 +111,7 @@ function arena(r,rules,routes,faces){
  ctx.step=dt=>{
   let changed=false;
   for(const hit of r.shots){
-   if(!hit.impact||processed?.has(hit))continue;
+   if(!hit.impact||hit.drone||processed?.has(hit))continue;
    if(processed)processed.add(hit);
    const b=hit.b;
    for(const t of tiles)if(t[7]>=0&&solid(t)&&inside(t,b.x,b.z,.55)&&b.y>=Y+t[6]-.55&&b.y<=Y+t[6]+t[5]+.55){
@@ -129,7 +138,7 @@ function arena(r,rules,routes,faces){
    }
   }
   for(const p of r.players.values()){
-   if(p.hp<=0)continue;
+   if(p.hp<=0||p.jump||p.perch)continue;
    if(p.flight){
     const f=p.flight,t=Math.min(1,(r.elapsed-f.start)/1.4);
     p.x=f.from*(1-2*t);p.y=Y+24*t*(1-t);p.z=12;

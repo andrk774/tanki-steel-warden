@@ -247,6 +247,7 @@ namespace TankiIntegration
             }
             CombineArchitecture();
             Forge27.Workshop(transform);
+            InspectionPad38();
             BuildMovingBay(sun,fill); SetBay(WardenStyle.Active.bay);
             PositionCamera();
         }
@@ -258,6 +259,9 @@ namespace TankiIntegration
         bool orbitActive;
         void SetCameraView(string preset)
         {
+            if(preset=="walker"||preset=="heavy"||preset=="loadout"){
+                Exhibit38(preset);preset="reset";
+            }
             if(preset=="closer"||preset=="farther"){
                 zoomTarget=Mathf.Clamp(zoomTarget+(preset=="closer"?-.075f:.075f),.46f,1.15f);
                 return;
@@ -319,7 +323,7 @@ namespace TankiIntegration
         {
             if(!cam)return;
             if(Mathf.Abs(cameraAspect-cam.aspect)>.001f)PositionCamera();
-            TickBay(); if(loading)return;
+            TickBay();TickExhibit38(); if(loading)return;
             RefreshWebHangar();
             if(balanceLabel)balanceLabel.text=info.CurrencyProp.Amount.ToString("N0");
             // Slow changes in the accent lights, without flashing the tank's main illumination.
@@ -366,10 +370,11 @@ namespace TankiIntegration
             var shownSkin=rewardPaint?rewardPaint:equipmentRoot?(viewPinned?pinnedSkin:previewSkin):info.chosenSkin;
             var appearance=draft??WardenStyle.Active;
             var style=rewardPaint || (equipmentRoot && (comparing||equipmentCategory==2||previewSkin!=info.chosenSkin)) ? new WardenStyle() : appearance;
-            var baseSkin=style.Resolve(false,shownSkin);
-            var topSkin=style.Resolve(true,shownSkin);
             var shownHull=equipmentRoot && previewHull ? (viewPinned?pinnedHull:previewHull) : info.chosenHull;
             var shownTurret=equipmentRoot && previewTurret ? (viewPinned?pinnedGun:previewTurret) : info.chosenTurret;
+            style=style.ForParts(shownHull.Name,shownTurret.Name);
+            var baseSkin=style.Resolve(false,shownSkin);
+            var topSkin=style.Resolve(true,shownSkin);
             // A part being browsed must still show the actual equipment before purchase.
             var customHull=equipmentRoot && (comparing||equipmentCategory==0||shownHull!=info.chosenHull) ? null : WorkshopModels.Load(appearance.bodyModel,"Hull");
             var customGun=equipmentRoot && (comparing||equipmentCategory==1||shownTurret!=info.chosenTurret) ? null : WorkshopModels.Load(appearance.towerModel,"Turret");

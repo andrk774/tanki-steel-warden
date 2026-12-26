@@ -84,7 +84,7 @@ function attachArena(server,options={}){
      const {r,p}=previous;
      if(r===rooms.get(m.room)&&r.map===m.map&&p.disconnectedUntil>now&&p.ws.readyState!==WebSocket.OPEN){
       room=r;player=p;player.ws=ws;player.disconnectedUntil=0;player.lastInput=now;clearTimeout(timeout);
-      send(ws,{type:'welcome',revision:3,protocol:2,id:p.id,room:m.room,map:r.map,practice:!!r.practice,resumed:true,developer:developer.permitted(ws.account,r)});return;
+      send(ws,{type:'welcome',revision:3,protocol:2,id:p.id,room:m.room,map:r.map,practice:!!r.practice,resumed:true,developer:r.atlas!==8&&developer.permitted(ws.account,r)});return;
      }
      reject('Account already in battle');return;
     }
@@ -112,7 +112,7 @@ function attachArena(server,options={}){
     if(room.mode==='points'&&!room.points)points.install(room,maps.get(m.map).data,sim);
     if(room.solo===7)training.install(room,player);
     else if(room.solo!==undefined){try{solo.install(room,sim,maps.get(m.map).data,m.difficulty);}catch{room=null;player=null;reject('Solo map unavailable');return;}}
-    rooms.set(m.room,room);clearTimeout(timeout);send(ws,{type:'welcome',revision:3,protocol:2,id:player.id,room:m.room,map:m.map,practice:!!room.practice,developer:developer.permitted(ws.account,room)});return;
+    rooms.set(m.room,room);clearTimeout(timeout);send(ws,{type:'welcome',revision:3,protocol:2,id:player.id,room:m.room,map:m.map,practice:!!room.practice,developer:room.atlas!==8&&developer.permitted(ws.account,room)});return;
    }
    if(m.type==='rematch'&&player){if(room.front)return;round.vote(room,player,maps.get(room.map));return;}
    if(m.type==='signal'&&player){
@@ -124,13 +124,18 @@ function attachArena(server,options={}){
     }
     return;
    }
-   if(m.type==='developer'&&player){const result=developer.command(ws.account,room,player,m,maps.get(room.map).map,now);send(ws,{type:'developer-result',...result});return;}
+   if(m.type==='skill'&&player){if(room.atlas===8)require('./mobility.cjs').use(room,player,contextFor(room),m.skill);return;}
+   if(m.type==='pass'&&player){if(room.atlas===8)require('./rebirth.cjs').pass(room,player,contextFor(room));return;}
+   if(m.type==='developer'&&player&&room.atlas!==8){const result=developer.command(ws.account,room,player,m,maps.get(room.map).map,now);send(ws,{type:'developer-result',...result});return;}
    if(m.type==='repeat-step'&&player&&room.solo===7){training.repeat(room,player,m.step,contextFor(room).map);return;}
    if(m.type==='module'&&player&&Number.isInteger(m.slot)&&m.slot>=0&&m.slot<4){const id=player.moduleSlots?.[m.slot];
     if(contextFor(room).sim.activate(room,player,m.slot))player.moduleActivations=(player.moduleActivations||0)+1;
     else{
      const left=Math.ceil((player.moduleReady?.[id]||0)-room.elapsed);
      const reason=room.finished?'Матч завершён':!room.started?'Дождитесь старта':player.hp<=0?'Дождитесь возрождения':
+      room.atlas===8&&player.empUntil>room.elapsed?'Модули отключены ЭМИ':
+      room.atlas===8&&player.flipped?'Сначала поднимите машину':
+      room.atlas===8&&(player.falling||player.flight||(player.jump||player.perch)&&[0,8,12,14].includes(id))?'Для установки нужна земля':
       left>0?'Перезарядка · '+left+' с':'Лимит устройств';
      send(ws,{type:'notice',message:reason});
     }
@@ -214,11 +219,11 @@ function attachArena(server,options={}){
     if(room.front)packet.cup=cup.packet(room,p);
     packet.tick=ticks;packet.match=room.id;
     packet.activeSeconds=Math.floor(p.activeSeconds||0);
-    packet.requiredSeconds=room.practice||room.closed||room.solo===7?0:room.solo===undefined?60:30;
+    packet.requiredSeconds=options.guestLeague&&room.atlas===8?10:room.practice||room.closed||room.solo===7?0:room.solo===undefined?60:30;
     if(room.finished){
      if(options.onRoundEnd&&!room.summarySent){
       room.summarySent=true;
-      options.onRoundEnd({xp:Math.max(0,Math.floor(p.matchXP||0)),kills:p.kills||0,captures:p.captures||0});
+      options.onRoundEnd({match:room.id,atlas:room.atlas,sport:room.sport||0,sector:room.sector||0,activeSeconds:Math.floor(p.activeSeconds||0),won:room.scores?.[p.team]>room.scores?.[1-p.team],draw:!!room.draw,xp:Math.max(0,Math.floor(p.matchXP||0)),kills:p.kills||0,captures:p.captures||0});
      }
      packet.captureLog=room.captureLog;
      packet.rematch=!room.front&&round.canRepeat(room);

@@ -27,6 +27,12 @@ namespace TankiIntegration
             sky26=Pigment(new[]{0xffd599,0x94acb5,0xc5c3b1,0xc2e6ff,0x746094,0xa2b493,0xaf483b,0xdeb38b}[n]);
             var deck=Pigment(new[]{0xb98248,0x495c65,0x686758,0x92b6c9,0x333249,0x5b624e,0x45373d,0x424f58}[n]);
             var trim=Pigment(new[]{0xffc563,0xff873c,0xe7bc62,0xb2ffff,0x3cffff,0xffcf54,0xff4314,0xff9e32}[n],.52f);
+            if(mill && f.sector>0){
+                int s=f.sector-1;
+                sky26=Pigment(new[]{0xc7e8ff,0xfad598,0x241b46}[s]);
+                deck=Pigment(new[]{0x7597ab,0x98633f,0x464667}[s]);
+                trim=Pigment(new[]{0x56ffff,0xffd054,0x46ffbf}[s],.64f);
+            }
             var dark=FieldArt.Ink;
             var scene=new FieldArt.Parts();
             // Only the floor needs the extra pavement and joint samples.
@@ -96,9 +102,11 @@ namespace TankiIntegration
                 }else if(kind==3){
                     Place27(39,p-Vector3.up*1.4f,new Vector3(w,2.3f,d),0,parent);
                 }else if(kind==5){
-                    // Leave the corridor clear underneath the roof.
-                    if(mill)Press37(iron,top,new Vector3(w,4,d));
-                    else Place27(41,top,new Vector3(w,4,d));
+                    // Jet users can land on the slab. Keep the upper surface flush with server collision.
+                    if(mill){
+                        for(int side=-1;side<=1;side+=2)
+                            iron.Box(top+new Vector3(0,.025f,side*(d*.5f-.42f)),new Vector3(w,.05f,.28f),trim);
+                    }else Place27(41,top,new Vector3(w,4,d));
                 }
                 var o=new GameObject("Atlas solid");o.layer=WorldLayer;o.transform.SetParent(parent,false);
                 o.transform.localPosition=mid;o.transform.localRotation=Quaternion.Euler(0,0,roll);
@@ -134,6 +142,10 @@ namespace TankiIntegration
                 }else if(n==2){
                     skyline.Lathe(p,7,6,h*.5f,10,deck,FieldArt.Steel);
                     skyline.Lathe(p+Vector3.up*h*.5f,7,0,8,10,dark,deck);
+                }else if(mill && f.sector>0){
+                    float tip=f.sector==1?1.2f:f.sector==2?7:2.6f;
+                    skyline.Lathe(p-Vector3.up*7,12,tip,h+5,6,deck,Color.Lerp(deck,dark,.4f));
+                    skyline.Lathe(p+Vector3.up*(h-2),tip,tip*.55f,f.sector==1?4:.64f,6,f.sector==1?sky26:trim,deck);
                 }else if(mill){
                     skyline.Lathe(p,4.9f,4.4f,h*.56f,7,FieldArt.Steel,dark);
                     skyline.Lathe(p+Vector3.up*h*.56f,2.1f,1.2f,h*.44f,7,deck,dark);
@@ -160,7 +172,8 @@ namespace TankiIntegration
                     ruins27[side]=Place27(id+12,at,new Vector3(18,8.52f,11));
                     ruins27[side].gameObject.SetActive(false);
                 }
-                Foundry37(iron,origin);
+                if(f.sector==0)Foundry37(iron,origin);
+                else Landmarks38(iron,origin,f.sector,deck,trim);
                 iron.Build(transform,"Mill structures");
             }else District27(n,origin);
             if(n==6){

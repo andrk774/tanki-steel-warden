@@ -17,10 +17,10 @@ namespace TankiIntegration
         static void ArenaRetry(){}
         static void ArenaClose(){}
 #endif
-        [System.Serializable] public class NetworkPlayer { public int rig;public float repair,bearing;public bool engine,track,jammed;public int glance; [System.NonSerialized] public int sampleTick;public string id,name,hull,gun;public float x,y,z,yaw,aim,pitch,hp,maxHP,shield,maxShield,maxSpeed,speed,respawn,protection,charge,droneSeconds,reloadProgress;public int kills,assists,captures,deaths,warp,team;public int[] moduleSlots;public float[] moduleCooldowns,moduleActive;}
+        [System.Serializable] public class NetworkPlayer { public float roll,nose,barrier,pulse,combatDrone,emp;public bool flipped,jet; public int rig;public float repair,bearing;public bool engine,track,jammed;public int glance; [System.NonSerialized] public int sampleTick;public string id,name,hull,gun;public float x,y,z,yaw,aim,pitch,hp,maxHP,shield,maxShield,maxSpeed,speed,respawn,protection,charge,droneSeconds,reloadProgress;public int kills,assists,captures,deaths,warp,team;public int[] moduleSlots;public float[] moduleCooldowns,moduleActive;}
         [System.Serializable] public class NetworkShot {public string id,gun;public int side;public Vector3 a,b;public bool impact,launch,impactOnly,device;}
         [System.Serializable] public class NetworkBolt {public string id;public Vector3 position;}
-        [System.Serializable] public class NetworkDevice {public string id;public int kind;public float x,y,z;}
+        [System.Serializable] public class NetworkDevice {public string id,owner;public int kind;public float x,y,z;}
         [System.Serializable] public class NetworkReward {public int award,@base,bonus,activeSeconds,requiredSeconds;public float multiplier;public string reason;}
         NetworkReward serverReward;
         [System.Serializable] public class RankProgress {public string ru,en; public int level,xp,start,next,earned,awarded,captures,killXP,assistXP,pointXP;}
@@ -33,6 +33,7 @@ namespace TankiIntegration
         string disconnectedReason;
         [System.Serializable] public class NetworkPacket {public CupFrame cup;public FlankPath[] flanks;public int rubble;public string contract;public bool drill,obstructed,rematch,voted;public float incomingYaw;public int nextSide,coverStage,votes,activeSeconds,requiredSeconds,tick;public bool warming;public int countdown;public RankProgress progress;public int trainingStep;public NetworkReward reward;public SupplyPacket[] drops;public SupplyPacket lastDrop;public string type,id,room,message,map,match;public int protocol;public bool started,finished,developer,practice,solo,victory,draw,teamBattle,closed;public int mercy;public int award,wave;public float hold;public Vector3 objective;public ControlPoint[] points;public float[] scores;public float remaining;public NetworkPlayer[] players;public NetworkShot[] shots;public NetworkBolt[] projectiles;public NetworkDevice[] devices;}
         [System.Serializable] class NetworkInput {public string type="input";public float drive,turn,aim,pitch;public bool fire;}
+        internal bool OwnsModules(BattleTank tank)=>!watching && tank==playerTank;
         readonly Dictionary<string,Transform> moduleDevices=new Dictionary<string,Transform>();
         // Reuse buffers across 20 Hz snapshots, including replacements of bots by live pilots.
         readonly HashSet<string> frameIds=new HashSet<string>();
@@ -162,6 +163,8 @@ namespace TankiIntegration
                 {tank.transform.position=new Vector3(p.x,p.y,p.z);tank.transform.rotation=Quaternion.Euler(0,p.yaw*Mathf.Rad2Deg,0);tank.turret.rotation=Quaternion.Euler(0,p.aim*Mathf.Rad2Deg,0);tank.networkPitch=p.pitch;tank.chassis.ResetMotion();if(p.id==networkId&&!tank.dead)UpdateCamera(true);}
                 if(cup!=null && cup.atlas==8){
                     TitanRig.Sync(tank,p.rig,p.repair);
+                    tank.chassis.NetAttitude(p.roll,p.nose,snap);
+                    SyncGear38(tank,p);
                     if(p.id==networkId){
                         string rig=p.rig==1?WardenText("ШАГОХОД","WALKER"):WardenText("БАСТИОН","BASTION");
                         networkStatus="6×6    "+(int)teamScores[0]+" : "+(int)teamScores[1]+"    "+rig+"   ·   "+
@@ -222,6 +225,9 @@ namespace TankiIntegration
                         }
                         visual=go.transform;
                     }
+                    // Pooled visuals can change owners. Clear the old trim before any reuse.
+                    bool local=!watching&&!string.IsNullOrEmpty(networkId)&&device.owner==networkId;
+                    ModuleDevice.FitTrim(visual,device.kind,local,device.kind==12?.18f:.04f);
                     moduleDevices.Add(device.id,visual);
                 }
                 visual.position=new Vector3(device.x,device.y+.4f,device.z);
@@ -282,7 +288,7 @@ namespace TankiIntegration
             }
             if(!networkFinished&&!watching&&requiredTime>0){
                 Paint(new Rect(24,165,390,36),new Color(.02f,.04f,.065f,.9f));
-                Text(WardenText("Активность для награды ","Reward activity ")+activeTime+" / "+requiredTime+" s",36,169,365,30,smallStyle);
+                Text((requiredTime==10&&cup!=null&&cup.atlas==8?WardenText("Лига · активность ","League activity "):WardenText("Активность для награды ","Reward activity "))+activeTime+" / "+requiredTime+" s",36,169,365,30,smallStyle);
             }
             DrawSupplyLabels();CupHud();
             if(Time.unscaledTime<supplyNoticeUntil)Text(supplyNotice,450,192,900,40,smallStyle);
@@ -341,7 +347,11 @@ namespace TankiIntegration
                 Text(p.kills+" / "+p.assists+" / "+p.deaths+" / "+p.captures,920,y,214,rowHeight+4,smallStyle);
                 row++;
             }
-            if(battleRank!=null&&!watching)
+            bool guestLeague38=titanMatch&&requiredTime==10;
+            if(guestLeague38&&!watching){
+                Text(WardenText("Кубок четырёх режимов","Four-event cup"),466,519,655,33);
+                Text(WardenText("Активность  ","Active  ")+activeTime+" / 10 s",466,552,655,27,smallStyle);
+            }else if(battleRank!=null&&!watching)
             {
                 float earned=battleRank.next<=battleRank.start?1:Mathf.Clamp01((battleRank.xp-battleRank.start)/(float)(battleRank.next-battleRank.start));
                 Paint(new Rect(466,514,655,4),new Color(.12f,.23f,.28f));
@@ -349,7 +359,8 @@ namespace TankiIntegration
                 Text(WardenText("Звание   ","Rank   ")+WardenText(battleRank.ru,battleRank.en)+"    ·    +"+battleRank.awarded+" XP",466,519,655,33);
                 if(battleRank.awarded>0)Text(WardenText("Уничтожения  +","Kills  +")+battleRank.killXP+WardenText("     Помощь  +","     Assists  +")+battleRank.assistXP+WardenText("     Точки  +","     Points  +")+battleRank.pointXP+" XP",466,552,655,27,smallStyle);
             }
-            Text(watching?"Наблюдение завершено":closedMatch?"Закрытый бой без наград":RewardExplanation(),466,583,650,57,smallStyle);
+            Text(watching?"Наблюдение завершено":closedMatch?"Закрытый бой без наград":guestLeague38?
+                (activeTime>=10?WardenText("Результат в ангаре · Лига","See League in the garage"):WardenText("Для зачёта нужно 10 секунд активности","Play actively for 10 seconds to qualify")):RewardExplanation(),466,583,650,57,smallStyle);
             if(canRematch&&!watching){
                 if(Button((voted?"✓ ":WardenText("ЕЩЁ БОЙ ","REMATCH "))+votes+"/"+targets.Count,466,647,305,!voted)&&!voted)ArenaSend("{\"type\":\"rematch\"}");
             }

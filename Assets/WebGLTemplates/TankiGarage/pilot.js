@@ -124,6 +124,7 @@
   node.style.setProperty('--sw-mark','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');
  }
  const actionPads=Array.from(overlay.querySelectorAll('.mod'));
+ let skins38=[];
  const moduleDials=actionPads.map((pad,i)=>{
   const entry=el('div');entry.append(el('kbd'),el('span'),el('b'));slots.append(entry);
   return [pad,entry];
@@ -133,7 +134,43 @@
   const percent=Math.min(100,Math.max(0,Math.round(100*n/Math.max(1,limit))))+'%';
   if(node.style.getPropertyValue('--level')!==percent)node.style.setProperty('--level',percent);
  }
- let captureTask="";
+ let captureTask='',sector38='',pilot38='';
+ const pointer38=el('i');pointer38.hidden=true;pointer38.className='target38';
+ pointer38.setAttribute('aria-hidden','true');objective.append(pointer38);
+ function task38(p){
+  const c=p.cup;
+  sector38='';
+  if(!c||c.operation||p.scores?.length!==2)return '';
+  const score=p.scores[0]+' – '+p.scores[1];
+  if(c.atlas!==8)return tr('Захват флага','Capture the flag')+'   '+score+tr('   /   до 3','   /   first to 3');
+  const me=p.players?.find(t=>t.id===pilot38);
+  sector38=tr(['Литейный цех','Северный док','Янтарный карьер','Нулевая орбита'],['Foundry','North Dock','Amber Quarry','Zero Orbit'])[c.sector||0]+'    '+score;
+  if(!me){pointer38.hidden=true;return c.title||'';}
+  const arrow=pos=>{
+   if(!pos){pointer38.hidden=true;return '';}
+   const x=pos.x-me.x,z=pos.z-me.z;
+   const a=Math.atan2(x,z)-me.aim;
+   pointer38.hidden=false;
+   const angle=Math.round(a*18/Math.PI)*10;
+   if(angle!==pointer38.angle){pointer38.angle=angle;pointer38.style.transform='rotate('+angle+'deg)';}
+   return ' · '+Math.round(Math.hypot(x,z))+tr(' м',' m');
+  };
+  if(c.sport===1){
+   const mine=c.ball.bearer===me.id;
+   const ally=p.players.find(a=>a.id===c.ball.bearer);
+   return (mine?tr('Мяч на базу врага','Score at enemy base'):ally?.team===me.team?tr('Прикройте мяч','Escort carrier'):tr('Заберите мяч','Get the ball'))+arrow(mine?c.flags[1-me.team].home:ally||c.ball.pos);
+  }
+  if(c.sport===2){
+   const pct=Math.round(Math.abs(c.progress)*100);
+   return (c.contested?tr('Спор за точку','Contested'):c.owner===me.team?tr('Удерживайте','Hold'):tr('Захватите','Capture'))+' '+pct+'%'+arrow(c.zone);
+  }
+  if(c.sport===3){
+   const rival=p.players.find(a=>a.id===c.champions[1-me.team]);
+   return (c.champions[me.team]===me.id?tr('Вы джаггернаут','You are champion'):tr('Уничтожьте лидера','Hunt champion'))+arrow(rival);
+  }
+  const goal=c.flags[1-me.team],held=goal.bearer===me.id;
+  return (held?tr('На свою базу','Return home'):tr('Захват флага','Capture the flag'))+arrow(held?c.flags[me.team].home:goal.pos);
+ }
  function hideDials(){
   if(cockpit.hidden)return;
   cockpit.hidden=true;
@@ -143,14 +180,14 @@
    pad.removeAttribute('aria-label');
   }
  }
- window.addEventListener('tanki-scene',()=>{captureTask='';hideDials();});
+ window.addEventListener('tanki-scene',()=>{captureTask=sector38='';pointer38.hidden=true;hideDials();});
  window.wardenDials=(on,hp,max,shield,cap,reload,weapon,state,map,task,time,modules)=>{
   if(!on){hideDials();return;}
   if(cockpit.hidden)cockpit.hidden=false;
   cockpit.classList.toggle('touch',pref.touch);
   cockpit.classList.toggle('critical',hp<max*.27);
   if(objective.hidden!==(on===2))objective.hidden=on===2;
-  write(objective.children[0],map);write(objective.children[1],captureTask||task);write(timer,time);
+  write(objective.children[0],sector38||map);write(objective.children[1],captureTask||task);write(timer,time);
   write(hpBox.children[0],tr('Броня ','Armor ')+hp+' / '+max);
   write(hpBox.children[1],tr('Щит ','Shield ')+shield);
   level(hpBox.children[2],hp,max);level(hpBox.children[3],shield,cap);
@@ -165,6 +202,9 @@
    tile.hidden=value<0;
    for(const node of [pad,tile]){
     mark(node,value<0?-1:id);
+    const swatch=value>=0&&skins38[id];
+    node.toggleAttribute('data-finish',!!swatch);
+    if(swatch){node.style.setProperty('--finish38',swatch[0]);node.style.setProperty('--band38',swatch[1]);}
     node.classList.toggle('boosted',active);
     node.classList.toggle('recharging',value>=0&&!active&&!!seconds);
    }
@@ -491,14 +531,14 @@
 
 
  function packet(p){
+  window.wardenSkills38?.packet(p);
   const now=performance.now();
   if(p.type==='signal')announce(p.name+' · '+({attack:tr('Атака','Attack'),defend:tr('Защита','Defend'),help:tr('Помощь','Help')}[p.kind])+' '+('ABC'[p.point]));
   if(p.type==='notice')announce(p.message);
-  if(p.type==='welcome'){observer=!!p.observer;previous=jitter=rtt=last=0;window.wardenLastMap=p.map;}
+  if(p.type==='welcome'){pilot38=p.id;observer=!!p.observer;previous=jitter=rtt=last=0;window.wardenLastMap=p.map;}
   if(p.type==='pong')rtt=Math.round(now-p.sent);
   if(p.type!=='state')return;
-  captureTask=p.cup&&!p.cup.operation&&p.scores?.length===2?
-   tr('Захват флага','Capture the flag')+'   '+p.scores[0]+' – '+p.scores[1]+tr('   /   до 3','   /   first to 3'):'';
+  captureTask=task38(p);
   commands(p);
   if(previous&&now-previous<1000)jitter=.9*jitter+.1*Math.abs(now-previous-50);
   previous=now;
@@ -518,7 +558,10 @@
    net.title=tr('Кадры в секунду, задержка и разброс интервалов','Frame rate, round trip and jitter');
   }
  }
- window.wardenPilot={focus(enabled){
+ window.wardenPilot={moduleNames:slotNames,skins(pairs){
+  skins38=pairs;
+  for(const [,tile] of moduleDials)tile.lastValue=undefined;
+ },focus(enabled){
   pref.focus=enabled;
   try{localStorage.setItem('warden.pilot.3',JSON.stringify(pref));}catch{}
  },read,open,keyNames,packet,pref};

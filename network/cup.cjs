@@ -1,7 +1,8 @@
 'use strict';
 const {geometry}=require('./geometry.cjs');
 const {createSimulation,wrap}=require('./simulation.cjs');
-const {award}=require('./progression.cjs');
+const rebirth=require('./rebirth.cjs');
+const mobility=require('./mobility.cjs');
 const iron=require('./iron.cjs');
 const atlas=require('./atlas.cjs');
 const titans=require('./titans.cjs');
@@ -160,6 +161,7 @@ function routes(map,walls){
 function setup(r,ctx){
  if(r.operation)iron.setup(r,ctx);
  r.flags=ctx.bases.map(home=>({home,pos:home,bearer:'',reset:0}));
+ if(r.sport)rebirth.setup(r,ctx);
  r.walls=ctx.walls;r.nextDrop=15;r.roundSeason=season();r.week=week();r.dropNo=0;
 }
 function sideSize(r,team){return r.atlas===titans.ATLAS?titans.TEAM_SIZE:iron.size(r,team);}
@@ -183,7 +185,7 @@ function join(r,p,ctx){
  const all=[...r.players.values()],humans=all.filter(t=>!t.bot);
  p.team=humans.filter(t=>!t.team).length<=humans.length/2?0:1;
  const side=all.filter(t=>t.team===p.team);
- const bot=side.filter(t=>t.bot).sort((a,b)=>Number(r.flags.some(f=>f.bearer===a.id))-Number(r.flags.some(f=>f.bearer===b.id)))[0];
+ const bot=side.filter(t=>t.bot).sort((a,b)=>Number(rebirth.marked(r,a))-Number(rebirth.marked(r,b)))[0];
  if(side.length>=sideSize(r,p.team)&&!bot)return false;
  if(r.atlas===titans.ATLAS){
   p.rig=r.reservedRig?.get(p.accountId);
@@ -229,6 +231,22 @@ function patrolGoal(bot,posts,home,seen,now){
  }
  return posts[bot.post||0];
 }
+// Limit simultaneous bot effects on mobile. A team spends one tactical action
+// every five seconds at most. Pilots keep independent cooldowns through respawns.
+function tactics(r,p,seen,ctx){
+ if(!r.started||r.elapsed<9||r.finished||p.empUntil>r.elapsed)return;
+ const next=r.botTactics??=[0,0];
+ if(next[p.team]>r.elapsed)return;
+ let action;
+ if(p.flipped)action='jump';
+ else if(seen){
+  const range=dist(p,seen);
+  if(range<17&&(seen.barrierUntil>r.elapsed||seen.combatUntil>r.elapsed))action='emp';
+  else if(p.protectedUntil<=r.elapsed&&(p.carrier||p.hp<p.maxHP*.52))action='shield';
+  else if(range<24&&p.botIndex%3===1)action='drone';
+ }
+ if(action&&mobility.use(r,p,ctx,action))next[p.team]=r.elapsed+5;
+}
 function steer(r,ctx,now){
  const players=[...r.players.values()];
  if(!players.some(p=>p.bot&&p.hp>0&&!(p.nextThink>r.elapsed)))return;
@@ -253,11 +271,12 @@ function steer(r,ctx,now){
   }
   let seen=null,best=Infinity;
   for(const {t,d} of enemies){
-   const score=Math.sqrt(d)+(t.shield?6:0)+9*t.hp/(t.maxHP||t.hp)-(t.carrier||t.medic||t.boss?14:0);
+   const score=Math.sqrt(d)+(t.shield?6:0)+9*t.hp/(t.maxHP||t.hp)-(t.carrier||t.medic||t.boss||r.champions?.[t.team]===t.id?14:0);
    if(score<best&&ctx.sim.visiblePoint(bot,{...t,y:t.y+1.2})){seen=t;best=score;}
   }
+  if(r.atlas===titans.ATLAS)tactics(r,bot,seen,ctx);
   const lastSeen=remember(bot,seen,r.elapsed);
-  const carrying=foe.bearer===bot.id;
+  const carrying=(r.ball||foe).bearer===bot.id;
   const defend=bot.botIndex%7===0;
   const rescue=!!(own.bearer||own.reset)&&bot.botIndex%3===0||defend&&!!own.bearer;
   const screen=!!foe.bearer&&!carrying;
@@ -295,17 +314,18 @@ function steer(r,ctx,now){
   if(r.atlas&&screen&&!guard&&!carrying&&(own.bearer||own.reset))goal=own.pos;
   // Take a rear passage when the central lane is crowded. Exit is on the
   // opposite bank, so the sign test prevents runners turning back.
-  if(r.atlas&&!(bot.padReady>r.elapsed)){
+  if(r.atlas&&!r.sport&&!(bot.padReady>r.elapsed)){
    const sign=Math.sign(bot.x);
    const returnRoute=carrying&&sign!==Math.sign(own.home.x)&&Math.abs(bot.x)>29;
    const raidRoute=!foe.bearer&&!defend&&!rescue&&!guard&&bot.botIndex%4===2&&sign===Math.sign(own.home.x);
    if(returnRoute||raidRoute)goal={x:sign*49,y:own.home.y,z:-41};
   }
+  if(r.sport)goal=rebirth.goal(r,bot,seen);
   let step=ctx.path(bot,goal)||goal;
   if(carrying && dist(bot,goal)<6)step=goal;
   let dx=step.x-bot.x,dz=step.z-bot.z;
   for(const t of players)if(t!==bot&&t.hp>0&&dist(t,bot)<6){
-   const yieldWay=bot.medic ? .05 : (t.medic || (r.operation&&!t.bot) || foe.bearer===t.id) ? 3 : .35;
+   const yieldWay=bot.medic ? .05 : (t.medic || (r.operation&&!t.bot) || (r.ball||foe).bearer===t.id) ? 3 : .35;
    dx+=(bot.x-t.x)*yieldWay;dz+=(bot.z-t.z)*yieldWay;
   }
   const desired=Math.atan2(dx,dz),err=wrap(desired-bot.yaw);
@@ -334,65 +354,14 @@ function steer(r,ctx,now){
   bot.fire=!bot.medic&&!!seen&&dist(bot,seen)<85&&Math.abs(wrap(bot.aim-bot.desiredAim))<.18;
  }
 }
-// Record only new forward progress, once per teammate per successful relay.
-const relays=new WeakMap();
-function reset(f){relays.delete(f);f.pos=f.home;f.bearer='';f.reset=0;}
 function advance(r,ctx,dt){
  if(!r.started||r.finished)return;
  if(r.atlas)ctx.step(dt);
  if(r.operation)return iron.advance(r,ctx,dt);
- const live=[...r.players.values()].filter(t=>t.hp>0&&!t.disconnectedUntil&&!t.jump);
+ const live=[...r.players.values()].filter(rebirth.grounded);
  const near=(t,p)=>dist(t,p)<3.8&&Math.abs(t.y-p.y)<2&&ctx.sim.visiblePoint(t,{...p,y:p.y+1.2});
- for(const p of live){p.onObjective=false;p.carrier=false;}
- for(const [i,f] of r.flags.entries()){
-  if(f.bearer){
-   const p=r.players.get(f.bearer);
-   if(!live.includes(p)){
-    if(r.atlas&&ctx.map.floor(f.pos.x,f.pos.z)==null){reset(f);continue;}
-    const relay=relays.get(f);
-    if(relay){
-     const remaining=dist(f.pos,relay.target);
-     if(relay.best-remaining>=5)relay.contributors.add(f.bearer);
-     relay.best=Math.min(relay.best,remaining);
-    }
-    f.bearer='';f.reset=r.atlas?5:8;continue;
-   }
-   f.pos=pos(p);p.onObjective=true;p.carrier=true;
-   if(p.moduleEnds)p.moduleEnds[1]=0;
-  }else{
-   if(f.reset>0){
-    f.reset-=dt;
-    if(f.reset<=0||live.some(t=>t.team===i&&near(t,f.pos))){reset(f);continue;}
-   }
-   const thief=live.find(t=>t.team!==i&&near(t,f.pos));
-   if(thief){
-    const target=r.flags[thief.team].home;
-    if(!relays.has(f))relays.set(f,{target,best:dist(f.pos,target),contributors:new Set()});
-    thief.carrier=true;
-    f.bearer=thief.id;f.reset=0;f.pos=pos(thief);thief.onObjective=true;
-    // A fresh theft gives the carrier a short escape window. Throttle repeated pickups by the same player.
-    if(thief.relayAt==null||r.elapsed-thief.relayAt>24){
-     thief.relayAt=r.elapsed;thief.protectedUntil=Math.max(thief.protectedUntil||0,r.elapsed+3);
-     thief.shield=Math.min(thief.maxShield,thief.shield+(r.atlas?130:45));
-    }}
-  }
- }
- for(const f of r.flags)if(f.bearer){
-  const p=r.players.get(f.bearer),home=r.flags[p.team];
-  if(!home.bearer&&!home.reset&&near(p,home.home)){
-   p.carrier=false;
-   r.scores[p.team]++;p.captures=(p.captures||0)+1;
-   for(const id of relays.get(f)?.contributors||[]){
-    const helper=r.players.get(id);
-    if(helper&&helper!==p&&helper.team===p.team){
-     helper.assists=(helper.assists||0)+1;
-     award(r,helper,7,'assistXP');
-    }
-   }
-   award(r,p,25,'pointXP');reset(f);
-   if(r.scores[p.team]>=3){r.finished=true;r.early=true;r.projectiles.length=0;return;}
-  }
- }
+ rebirth.advance(r,ctx,dt,live,near);
+ if(r.finished)return;
  if(r.atlas===titans.ATLAS)titans.drones(r,dt);
  if(r.atlas&&r.gold&&ctx.map.floor(r.gold.p.x,r.gold.p.z)==null)r.gold=null;
  if(r.elapsed>=r.nextDrop){
@@ -412,10 +381,10 @@ function advance(r,ctx,dt){
  }
 }
 function packet(r,p){
- if(r.atlas)return {title:atlas.names[r.atlas],atlas:r.atlas,night:r.night,...r.field,
+ if(r.atlas)return {title:atlas.names[r.atlas],atlas:r.atlas,night:r.night,...r.field,...rebirth.packet(r,p),
   flags:r.flags,walls:[],gold:r.gold||null,drone:p?.wing||0,boost:p?.wing?Math.max(0,p.wingUntil-r.elapsed):0,
   weather:.5-.5*Math.cos(r.elapsed*.107+(r.atlas===4?2:0))};
- return {title:sectors[r.map].title,...iron.packet(r,p),flags:r.flags,walls:r.walls,gold:r.gold||null,
+ return {title:sectors[r.map].title,...iron.packet(r,p),...rebirth.packet(r,p),flags:r.flags,walls:r.walls,gold:r.gold||null,
   drone:p?.wing||0,boost:p?.wing?Math.max(0,p.wingUntil-r.elapsed):0,weather:.5-.5*Math.cos(r.elapsed*.093)};
 }
 function season(now=Date.now()){return new Date(now).toISOString().slice(0,7);}

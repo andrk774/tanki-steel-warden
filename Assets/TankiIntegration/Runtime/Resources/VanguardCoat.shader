@@ -18,6 +18,7 @@ Shader "Steel Warden/Vanguard" {
    #pragma fragment frag
    #pragma multi_compile_fog
    #include "UnityCG.cginc"
+   #include "RebirthCoat.cginc"
    #include "Lighting.cginc"
    sampler2D _Skin,_SWLacquer,_SWAlloy;
    half4 _FinishColor,_StripeColor,_LensColor,_PaintColor;
@@ -68,6 +69,7 @@ Shader "Steel Warden/Vanguard" {
      base=GammaToLinearSpace(base);
     #endif
     half3 enamel=lerp(base,_FinishColor.rgb,step(.5,_Series));
+    enamel=painted38(enamel,_StripeColor.rgb,i.surfaceUV,_Series);
     half3 grain=tex2D(_SWLacquer,i.surfaceUV).rgb;
     half3 alloy=tex2D(_SWAlloy,i.surfaceUV*1.45).rgb;
     half chip=smoothstep(.4,.61,grain.b);

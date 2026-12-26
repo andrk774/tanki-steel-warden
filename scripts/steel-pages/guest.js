@@ -18,14 +18,14 @@ async function json(path){
  return res.json();
 }
 function arena(){
- return loading??=json('maps.json?v=37.1').then(maps=>{
+ return loading??=json('maps.json?v=38').then(maps=>{
   records=maps;
-  return require('./arena.cjs').attachArena(new Bus(),{base:'/',maps,rules:maps.rules,lazyMaps:true,
+  return require('./arena.cjs').attachArena(new Bus(),{base:'/',maps,rules:maps.rules,lazyMaps:true,guestLeague:true,
    onRoundEnd:roundEnd});
  }).catch(e=>{loading=null;throw e});
 }
 function sandbox(){
- return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=37.1')]).then(([,data])=>{
+ return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=38')]).then(([,data])=>{
   records.SandboxBattle=data;
  }).catch(e=>{sandboxLoad=null;throw e});
 }
@@ -187,6 +187,7 @@ class GuestSocket{
 }
 
 if(background){serve();return;}
+window.wardenLeagueRules=require('./league38.cjs');
 window.WebSocket=GuestSocket;
 
 // Match totals are local to this guest round. Never grant account currency here.

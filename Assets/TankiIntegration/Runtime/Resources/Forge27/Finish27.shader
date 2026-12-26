@@ -4,6 +4,8 @@ Shader "Steel Warden/Forge27" {
   _MainTex("Albedo",2D)="white"{}
   _Skin("Livery",2D)="white"{}
   _isSkin("Custom",Float)=0
+  _Series("Series", Float)=0
+  _StripeColor("Stripe",Color)=(1,.45,.08,1)
   _FinishColor("Enamel",Color)=(.42,.48,.43,1)
   _Metal("Metal",Float)=0
   _Material35("Weathering profile",Float)=0
@@ -22,6 +24,8 @@ Shader "Steel Warden/Forge27" {
    #pragma multi_compile_fog
    #include "UnityCG.cginc"
    #include "Lighting.cginc"
+   #include "../RebirthCoat.cginc"
+   half _Series;half4 _StripeColor;
    sampler2D _MainTex,_Skin,_SWSlab,_SWAlloy;
    half _Material35;
    half4 _FinishColor;
@@ -79,6 +83,7 @@ Shader "Steel Warden/Forge27" {
     a=saturate((a-.33)*1.13+.33);
     a=lerp(a,half3(.75,.86,.92)*(.48+a.g),.43*(1-_isSkin));
     a*=lerp(half3(1,1,1),tint,_Metal*(.28+.42*_isSkin));
+    if(_Series>.5)a=lerp(a,painted38(_FinishColor.rgb,_StripeColor.rgb,i.uv,_Series)*(.65+a.g),.71);
     half dirt=saturate(_BattleWear*(1.17-a.g)+_Wreck);
     a=lerp(a,half3(.112,.073,.052)+a*.13,dirt*.88);
     i.light.a*=(1-dirt*.81)*saturate(.3+a.g*1.65);

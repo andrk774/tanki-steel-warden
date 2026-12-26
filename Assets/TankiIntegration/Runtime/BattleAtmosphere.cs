@@ -507,6 +507,12 @@ namespace TankiIntegration
         [System.Serializable] public class CupWall {public Vector3 p,size;}
         [System.Serializable] public class CupDrop {public Vector3 p;public float high;public int kind;}
         [System.Serializable] public class CupFrame {
+            public int sport,sector,owner;
+            public CupFlag ball;
+            public Vector3 zone;
+            public float progress;
+            public bool contested;
+            public string[] champions;
             public int atlas,broken,cracked,strike;
             public int[] tiles;
             public bool night;
@@ -533,7 +539,8 @@ namespace TankiIntegration
         static readonly Color royal=new Color(.09f,.56f,1,.72f),ruby=new Color(1,.16f,.074f,.72f);
         void InstallCup(CupFrame state){
             if(state.atlas>0)BuildAtlas(state);
-            strips25=state.operation>0?0:PilotControls.Target==30?3:state.atlas==8&&CompactFront?4:12;
+            if(state.atlas==8)InstallRebirth38(state);
+            strips25=state.sport>0||state.operation>0?0:PilotControls.Target==30?3:state.atlas==8&&CompactFront?4:12;
             Debug.Log("IRON25 mode "+state.operation+" strips "+strips25);
             if(state.operation==3){
                 var ring=new FieldArt.Parts();
@@ -627,6 +634,7 @@ namespace TankiIntegration
         }
         void CupTick(){
             if(cup==null)return;
+            if(cup.atlas==8)TickRebirth38();
             float time=elapsedWeather;
             for(int i=0;i<2;i++){
                 var f=cup.flags[i];var pole=banners[i];
@@ -655,14 +663,14 @@ namespace TankiIntegration
                 escort.position=playerTank.Target+Vector3.up*(2.8f+.24f*Mathf.Sin(time*3))+Quaternion.Euler(0,time*96,0)*Vector3.right*2;
                 escort.rotation=playerTank.turret.rotation;
             }
-            sweep.enabled=BrowserGraphics.Level>0&&!PilotControls.Busy;
+            sweep.enabled=!CompactFront&&!PilotControls.Busy;
             sweep.intensity=6;sweep.transform.position=playerTank.transform.position+new Vector3(10,24,12);
             sweep.transform.LookAt(playerTank.transform.position+new Vector3(17*Mathf.Cos(time*.63f),0,17*Mathf.Sin(time*.63f)));
             daylightSource.intensity*=.47f+.3f*(1-cup.weather);
             RenderSettings.fogColor=cameraRig.backgroundColor=Color.Lerp(RenderSettings.fogColor,frontier<0?new Color(.56f,.34f,.16f):new Color(.06f,.09f,.2f),.67f);
         }
         void CupHud(){
-            if(cup==null||networkFinished||warming||focusHud)return;
+            if(cup==null||cup.sport>0||networkFinished||warming||focusHud)return;
             if(cup.operation>0){
                 var v=playerTank.transform.InverseTransformPoint(cup.waypoint);
                 bool danger=cup.radius>0 && new Vector2(v.x,v.z).magnitude>cup.radius;

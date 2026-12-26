@@ -4,6 +4,13 @@ const cup=require("./cup.cjs");
 const titans=require('./titans.cjs');
 const capacity=r=>r.operation?1:r.front?cup.capacity(r):CAPACITY;
 const CAPACITY=8,LEASE_MS=120000;
+const variant=r=>r.atlas===titans.ATLAS?{sport:r.sport??0,sector:r.sector??0}:{};
+function validateVariant(m,atlas){
+ for(const key of ['sport','sector']){
+  const id=m[key];
+  if(id!==undefined&&(!Number.isInteger(id)||id<0||id>(atlas===titans.ATLAS?3:0)))throw Error('unknown_'+key);
+ }
+}
 function createLobby(rooms,maps,{clock=Date.now}={}){
  const invitations=new Map();
  const humanPlayers=room=>[...room.players.values()].filter(p=>!p.bot);
@@ -44,20 +51,22 @@ function createLobby(rooms,maps,{clock=Date.now}={}){
   release(p.id);room.reservations??=new Map();const expires=clock()+LEASE_MS;room.reservations.set(p.id,expires);
   if(room.atlas===titans.ATLAS){
    (room.reservedRig??=new Map()).set(p.id,rig);
-   return {room:name,map:room.map,expires,rig};
+   return {room:name,map:room.map,expires,rig,...variant(room)};
   }
   return {room:name,map:room.map,expires};
  }
- function quick(p,map,front=false,operation=0,atlas=0,night=false,rig){
+ function quick(p,map,front=false,operation=0,atlas=0,night=false,rig,sport=0,sector=0){
   if(!maps.has(map))throw Error('unknown_map');
   if(activeRoom(p.id))throw Error('already_in_battle');
-  const own=reservation(p.id);if(own&&(own[1].atlas||0)===atlas&&!!own[1].night===night&&(own[1].operation||0)===operation&&!!own[1].front===front&&own[1].map===map&&listed(own[1]))return reserve(own[0],p,rig);
-  const candidates=[...rooms].filter(([,r])=>!operation&&!r.operation&&(r.atlas||0)===atlas&&!!r.night===night&&!!r.front===front&&r.map===map&&listed(r)&&canJoin(r,p.id));
+  const matches=r=>(r.atlas||0)===atlas&&!!r.night===night&&(r.operation||0)===operation&&
+   (r.sport||0)===sport&&(r.sector||0)===sector&&!!r.front===front&&r.map===map&&listed(r);
+  const own=reservation(p.id);if(own&&matches(own[1]))return reserve(own[0],p,rig);
+  const candidates=[...rooms].filter(([,r])=>!operation&&matches(r)&&canJoin(r,p.id));
   candidates.sort((a,b)=>Number(a[1].started)-Number(b[1].started)||occupancy(b[1])-occupancy(a[1]));
   if(candidates.length)return reserve(candidates[0][0],p,rig);
   if(rooms.size>=64)throw Error('server_busy');
   const name=(front?'cup-':'sw-')+crypto.randomBytes(5).toString('hex');
-  rooms.set(name,{...(front?{atlas,night,operation,front:true,teamBattle:true,mode:"ctf",serial:0,scores:[0,0],seats:new Map()}:{}),id:crypto.randomUUID(),map,players:new Map(),reservations:new Map(),elapsed:0,started:false,finished:false,shots:[],projectiles:[]});
+  rooms.set(name,{...(front?{atlas,night,...variant({atlas,sport,sector}),operation,front:true,teamBattle:true,mode:"ctf",serial:0,scores:[0,0],seats:new Map()}:{}),id:crypto.randomUUID(),map,players:new Map(),reservations:new Map(),elapsed:0,started:false,finished:false,shots:[],projectiles:[]});
   return reserve(name,p,rig);
  }
  const mutual=(p,q)=>q&&q.id!==p.id&&!(q.bannedUntil>clock())&&(p.friends||[]).includes(q.id)&&(q.friends||[]).includes(p.id);
@@ -70,12 +79,12 @@ function createLobby(rooms,maps,{clock=Date.now}={}){
    online:[...rooms.values()].filter(listed).reduce((n,r)=>n+humanPlayers(r).filter(m=>!m.disconnectedUntil).length,0),
    privateMatch:assigned?{map:assigned.map,mode:assigned.mode}:null,
    rooms:[...rooms].filter(([,r])=>!r.operation&&listed(r)).slice(0,64).map(([name,r])=>({name,map:r.map,players:humanPlayers(r).filter(m=>!m.disconnectedUntil).length,
-    free:Math.max(0,capacity(r)-occupancy(r)),
+    ...variant(r),free:Math.max(0,capacity(r)-occupancy(r)),
     needed:group.filter(id=>!r.reservations?.has(id)&&!humanPlayers(r).some(m=>m.accountId===id)).length,
     reserved:occupancy(r)-humanPlayers(r).length,capacity:capacity(r),front:!!r.front,atlas:r.atlas,night:r.night,available:Math.max(0,capacity(r)-occupancy(r,p.id)),started:!!r.started,remaining:Math.max(0,180-r.elapsed)})),
-   invitations:[...invitations].filter(([,i])=>i.to===p.id&&mutual(p,accounts.find(q=>q.id===i.from))).map(([id,i])=>({id,from:accounts.find(q=>q.id===i.from).name,room:i.room,map:rooms.get(i.room).map,expires:i.expires})),
+   invitations:[...invitations].filter(([,i])=>i.to===p.id&&mutual(p,accounts.find(q=>q.id===i.from))).map(([id,i])=>({id,from:accounts.find(q=>q.id===i.from).name,room:i.room,map:rooms.get(i.room).map,...variant(rooms.get(i.room)),expires:i.expires})),
    friends:accounts.filter(q=>mutual(p,q)).map(q=>({id:q.id,name:q.name,busy:!!activeRoom(q.id)})),
-   reservation:own?{...(own[1].reservedRig?{rig:own[1].reservedRig.get(p.id)}:{}),...(own[1].atlas?{atlas:own[1].atlas,night:own[1].night}:{}),...(own[1].operation?{operation:own[1].operation}:{}),room:own[0],map:own[1].map,expires:own[1].reservations.get(p.id)}:null,
+   reservation:own?{...variant(own[1]),...(own[1].reservedRig?{rig:own[1].reservedRig.get(p.id)}:{}),...(own[1].atlas?{atlas:own[1].atlas,night:own[1].night}:{}),...(own[1].operation?{operation:own[1].operation}:{}),room:own[0],map:own[1].map,expires:own[1].reservations.get(p.id)}:null,
   };
  }
  function handle(p,m,accounts,group=[p.id]){
@@ -85,13 +94,21 @@ function createLobby(rooms,maps,{clock=Date.now}={}){
    case 'atlas':
     if(!Number.isInteger(m.atlas)||m.atlas<1||m.atlas>titans.ATLAS)throw Error('unknown_atlas');
     if(m.atlas===titans.ATLAS&&!titans.valid(m.rig))throw Error('unknown_rig');
-    joined=quick(p,'HeliosBattle',true,0,m.atlas,m.night===true,m.rig);break;
+    validateVariant(m,m.atlas);
+    joined=quick(p,'HeliosBattle',true,0,m.atlas,m.night===true,m.rig,m.sport,m.sector);break;
    case 'iron':
     if(!Number.isInteger(m.operation)||m.operation<1||m.operation>5||!Object.hasOwn(cup.sectors,m.map))throw Error('unknown_operation');
     joined=quick(p,m.map,true,m.operation);break;
    case 'cup':if(!Object.hasOwn(cup.sectors,m.map))throw Error('unknown_map');joined=quick(p,m.map,true);break;
    case 'quick':joined=quick(p,m.map);break;
-   case 'join':joined=reserve(m.room,p,m.rig);break;
+   case 'join':{
+    const room=rooms.get(m.room);
+    if(!room)throw Error('room_unavailable');
+    validateVariant(m,room.atlas);
+    if(m.sport!==undefined&&m.sport!==(room.sport??0)||m.sector!==undefined&&m.sector!==(room.sector??0))
+     throw Error('room_unavailable');
+    joined=reserve(m.room,p,m.rig);break;
+   }
    case 'leave':release(p.id);break;
    case 'invite':{
     const friend=accounts.find(q=>q.id===m.friendId);if(!mutual(p,friend))throw Error('friend_required');

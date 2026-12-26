@@ -27,7 +27,7 @@ function spawn(p){
 function drones(room,dt){
  for(const p of room.players.values()){
   p.repair=0;
-  if(p.hp<=0||p.hp>=p.maxHP||p.disconnectedUntil||p.falling||p.flight||p.carrier||
+  if(p.hp<=0||p.hp>=p.maxHP||p.disconnectedUntil||p.falling||p.flight||p.jump||p.flipped||p.carrier||
      p.empUntil>room.elapsed||room.elapsed-p.lastHit<5||p.repairSupply<=0)continue;
   const amount=Math.min(p.maxHP*.02*dt,p.maxHP-p.hp,p.repairSupply);
   p.hp=Math.min(p.maxHP,p.hp+amount);

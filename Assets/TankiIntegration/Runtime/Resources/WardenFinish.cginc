@@ -1,5 +1,6 @@
 #ifndef SW_FINISH
 #define SW_FINISH
+#include "RebirthCoat.cginc"
 half _Series;
 fixed4 _FinishColor, _StripeColor, _LensColor;
 float4 _Insignia;
@@ -11,6 +12,7 @@ half3 factoryCoat(half3 enamel, half3 iron, float2 uv)
     half fiber = abs(weave.x-weave.y);
     half carbon = _Series>5.5 ? .81 + .33*fiber : 1;
     half3 finish = _Series>.5 ? _FinishColor.rgb*(.76+iron.g*1.65)*carbon : enamel;
+    finish=painted38(finish,_StripeColor.rgb,uv,_Series);
     // Fine scratches follow the rolled steel grain. Distance filtering limits shimmer.
     float scratch = abs(frac(uv.x*15 + uv.y*57)-.5);
     half worn = (1-smoothstep(.003,.026,scratch))*smoothstep(.17,.36,iron.g);

@@ -93,7 +93,7 @@ namespace TankiIntegration
             muzzleLocal=new Vector3(0,gunBounds.center.y,gunBounds.max.z+.12f);
             var muzzlePoint=turret.GetComponentsInChildren<Transform>().FirstOrDefault(t=>t.name=="muzzle_point");
             if(muzzlePoint)muzzleLocal=turret.InverseTransformPoint(muzzlePoint.position);
-            var style=isPlayer ? WardenStyle.Active : new WardenStyle();
+            var style=isPlayer ? WardenStyle.Active.ForParts(hullName,gunName) : new WardenStyle();
             var bodyModel=owner.IsTrial?null:WorkshopModels.Load(style.bodyModel,"Hull");
             var gunModel=owner.IsTrial?null:WorkshopModels.Load(style.towerModel,"Turret");
             if(bodyModel || gunModel)

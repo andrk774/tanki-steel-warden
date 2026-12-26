@@ -119,6 +119,24 @@ namespace TankiIntegration
                     (rear+front)*.5f+bend[side],front,drivePitch,driveRoll);
             }
         }
+        bool serverAttitude;
+        internal float lift38;
+        float serverRoll,serverNose,shownRoll,shownNose;
+        internal void NetAttitude(float bank,float nose,bool snap)
+        {
+            serverAttitude=true;
+            serverRoll=bank;serverNose=nose;
+            if(snap){shownRoll=bank;shownNose=nose;}
+        }
+        void Pose38(float dt,float pitch,float bank,float offset)
+        {
+            float k=1-Mathf.Exp(-14*dt);
+            shownRoll=Mathf.LerpAngle(shownRoll,serverRoll,k);
+            shownNose=Mathf.Lerp(shownNose,serverNose,k);
+            lift38=(1-Mathf.Cos(shownRoll*Mathf.Deg2Rad))*1.3f;
+            visual.localPosition=baseLocalPosition+Vector3.up*(lift38+offset);
+            visual.localRotation=Quaternion.Euler(pitch-shownNose,0,bank+shownRoll);
+        }
         void LateUpdate()
         {
             if(!tank || !visual)return;
@@ -151,6 +169,10 @@ namespace TankiIntegration
             suspensionTime+=dt;
             float threshold=PilotControls.Busy?18:PilotControls.Target<=45?28:55;
             bool distant=!tank.player && tank.battle.ViewDistanceSquared(transform.position)>threshold*threshold;
+            if(serverAttitude && !visual.gameObject.activeInHierarchy){
+                Pose38(dt,0,0,0);suspensionTime=0;
+                return;
+            }
             if(distant){
                 if(Time.time<nextSuspension){Drive(surfaceDistance,turn);return;}
                 nextSuspension=Time.time+(PilotControls.Busy?.16f:.08f);
@@ -228,6 +250,7 @@ namespace TankiIntegration
                     travel[2].Position,travel[3].Position));
                 trackRenderer.SetPropertyBlock(block,1);
             }
+            if(serverAttitude){Pose38(dt,pitch,roll,Mathf.Clamp(heave,-.2f,.26f));return;}
             visual.localRotation=slope*Quaternion.Euler(pitch,0,roll);
             visual.localPosition=baseLocalPosition+Vector3.up*Mathf.Clamp(heave,-.2f,.26f);
         }

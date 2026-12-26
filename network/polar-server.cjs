@@ -4,6 +4,7 @@ const fs=require('node:fs'), path=require('node:path'), http=require('node:http'
 const {randomUUID,randomBytes}=require('node:crypto');
 const {networkInterfaces}=require('node:os');
 const {attachArena}=require('./arena.cjs');
+const {createLeague}=require('./league38.cjs');
 const {guns,hulls}=require('./economy.cjs');
 const profile=require('../scripts/steel-pages/profile.json');
 const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css',
@@ -19,6 +20,18 @@ function createPolar(root,origin){
  const maps=read('maps.json');
  maps.SandboxBattle=read('sandbox.json');
  const sessions=new Map();
+ const league=createLeague(id=>{
+  for(const room of server.arena.rooms.values())
+   if(!room.finished)for(const p of room.players.values())if(p.accountId===id)return true;
+  return false;
+ });
+ function expire(){
+  const now=Date.now();
+  for(const [key,s] of sessions)if(s.until<=now){
+   league.forget(s.player.id);
+   sessions.delete(key);
+  }
+ }
  const base=new URL(origin);
  if(base.origin!==origin||!['http:','https:'].includes(base.protocol))throw Error('Expected an origin without a path');
  function authenticate(req){
@@ -30,12 +43,13 @@ function createPolar(root,origin){
   }
  }
  function allocate(res){
-  for(const [key,s] of sessions)if(s.until<=Date.now())sessions.delete(key);
+  expire();
   if(sessions.size>=128)return;
   const token=randomBytes(24).toString('hex'),id=randomUUID(),name='Пилот '+id.slice(0,5);
   const player={...structuredClone(profile),id,username:id,name,role:'player',trainingCompleted:true,
     online:true,inventory:[...hulls,...guns],loadout:{hull:'Titan',gun:'T01',paint:''}};
   sessions.set(token,{player,until:Date.now()+3600000});
+  league.register(player);
   res.setHeader('Set-Cookie','sw36='+token+'; Path=/; HttpOnly; SameSite=Strict'+(base.protocol==='https:'?'; Secure':''));
   return player;
  }
@@ -64,8 +78,14 @@ function createPolar(root,origin){
     if(file==='/operations/today')return send(200,require('./solo.cjs').contractAt());
     if(req.method!=='POST'||req.headers.origin!==origin)return send(403,{error:'origin'});
     let input='';
+    req.setEncoding('utf8');
     for await(const chunk of req){input+=chunk;if(input.length>2048)return send(413,{error:'size'});}
     const body=JSON.parse(input);
+    if(file==='/player/league'){
+     expire();
+     try{return send(200,league.handle(p,body));}
+     catch(e){return send(400,{error:e.message});}
+    }
     if(file==='/player/action'){
      const {category,item,revision}=body;
      if(revision!==p.revision||!(category==='hull'?hulls:category==='gun'?guns:[]).includes(item))
@@ -95,7 +115,7 @@ function createPolar(root,origin){
   }catch(e){if(!res.headersSent)send(e.code==='ENOENT'?404:400,{error:'request'});}
  });
  server.requestTimeout=10000;server.headersTimeout=8000;
- server.arena=attachArena(server,{publicOrigin:origin,authenticate,maps,rules:maps.rules,lazyMaps:true});
+ server.arena=attachArena(server,{publicOrigin:origin,authenticate,maps,rules:maps.rules,lazyMaps:true,guestLeague:true,settle:league.settle});
  return server;
 }
 if(require.main===module){
@@ -104,6 +124,6 @@ if(require.main===module){
  if(!host)throw Error('Подключитесь к локальной сети Wi-Fi.');
  const port=Number(process.env.PORT||8090),origin='http://'+host+':'+port;
  const game=createPolar(path.join(__dirname,'site'),origin);
- game.listen(port,host,()=>console.log('Steel Warden v37.1   '+origin+'/    Ctrl+C'));
+ game.listen(port,host,()=>console.log('Steel Warden v38 · Возрождение / Rebirth   '+origin+'/    Ctrl+C'));
 }
 module.exports={createPolar};

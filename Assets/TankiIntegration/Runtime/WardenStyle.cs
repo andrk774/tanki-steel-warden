@@ -8,12 +8,29 @@ namespace TankiIntegration
     internal sealed class WardenStyle
     {
         public int body, tower, number, sticker, crest, bay;
+        [Serializable] public class PartSkin { public string part; public int finish; }
+        public PartSkin[] partSkins;
+        public int[] moduleSkins;
+        internal int ModuleSkin(int id) => moduleSkins!=null && id>=0 && id<moduleSkins.Length ? Mathf.Clamp(moduleSkins[id],0,9) : 0;
+        internal Color ModuleColor(int id) => paints[ModuleSkin(id)];
+        internal Color ModuleAccent(int id) => stripes[ModuleSkin(id)];
+        internal WardenStyle ForParts(string hull,string gun)
+        {
+            if(partSkins==null||partSkins.Length==0)return this;
+            var clone=(WardenStyle)MemberwiseClone();
+            foreach(var entry in partSkins){
+                if(entry==null)continue;
+                if(entry.part==hull){clone.body=Mathf.Clamp(entry.finish,0,9);clone.bodyPaint="";}
+                if(entry.part==gun){clone.tower=Mathf.Clamp(entry.finish,0,9);clone.towerPaint="";}
+            }
+            return clone;
+        }
         public string bodyPaint="", towerPaint="";
         public string bodyModel="", towerModel="";
-        // A zero series follows the equipped skin. The six workshop finishes are free cosmetics.
-        static readonly string[] PaintHex = { "357977","422E69","337F80","282A31","E4EBE9","C06423","1F2938" };
-        static readonly string[] StripeHex = { "FC922E","B181FF","FFA635","EB3932","BE823B","FFC441","00EEEA" };
-        static readonly string[] LightHex = { "65E6FF","DB8FFF","63EBFF","FF4334","91CFFF","FFAB43","00FFDB" };
+        // A zero series follows the equipped skin. The workshop finishes are free cosmetics.
+        static readonly string[] PaintHex = { "357977","422E69","337F80","282A31","E4EBE9","C06423","1F2938","15404D","513636","243655" };
+        static readonly string[] StripeHex = { "FC922E","B181FF","FFA635","EB3932","BE823B","FFC441","00EEEA","AEFFE8","FFC064","F4529D" };
+        static readonly string[] LightHex = { "65E6FF","DB8FFF","63EBFF","FF4334","91CFFF","FFAB43","00FFDB","5FFFF2","FF8A42","C4A1FF" };
         static Color[] Palette(string[] hex) => hex.Select(value => { ColorUtility.TryParseHtmlString("#"+value,out var c); return c; }).ToArray();
         static readonly Color[] paints=Palette(PaintHex), stripes=Palette(StripeHex), lights=Palette(LightHex);
         static string key="Warden.Style.local";
@@ -28,7 +45,7 @@ namespace TankiIntegration
             WardenStyle s;
             try { s=JsonUtility.FromJson<WardenStyle>(json) ?? new WardenStyle(); }
             catch (ArgumentException) { s=new WardenStyle(); }
-            s.body=Mathf.Clamp(s.body,0,6); s.tower=Mathf.Clamp(s.tower,0,6);
+            s.body=Mathf.Clamp(s.body,0,9); s.tower=Mathf.Clamp(s.tower,0,9);
             if (!WorkshopModels.Has(s.bodyModel,"Hull")) s.bodyModel="";
             if (!WorkshopModels.Has(s.towerModel,"Turret")) s.towerModel="";
             if (s.bay<0 || s.bay>2 && !WorkshopModels.Has(WorkshopModels.Bay(s.bay),"Garage")) s.bay=0;
@@ -52,6 +69,7 @@ namespace TankiIntegration
         internal static void FollowEquipped()
         {
             Active.body=Active.tower=0;
+            Active.partSkins=null;
             Active.bodyPaint=Active.towerPaint="";
             Active.Save();
         }

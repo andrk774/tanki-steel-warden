@@ -1,6 +1,7 @@
 Shader "Steel Warden/Titan alloy"
 {
     Properties {
+        _Series ("Finish", Float) = 0
         _Steel ("Rolled steel", 2D) = "gray" {}
         _FinishColor ("Ceramic armour", Color) = (.31,.44,.50,1)
         _StripeColor ("Safety panels", Color) = (1,.45,.08,1)
@@ -18,6 +19,8 @@ Shader "Steel Warden/Titan alloy"
             #pragma target 3.0
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
+            #include "RebirthCoat.cginc"
+            half _Series;
             sampler2D _Steel;
             half4 _FinishColor, _StripeColor, _LensColor;
             half _BattleWear, _Wreck;
@@ -27,6 +30,7 @@ Shader "Steel Warden/Titan alloy"
                 float2 uv:TEXCOORD0;
                 half4 baseLight:TEXCOORD1;
                 half3 reflection:TEXCOORD2;
+                half plate:TEXCOORD3;
             };
 
             // Evaluate the sky, ground bounce, main light and clear coat at the
@@ -46,6 +50,7 @@ Shader "Steel Warden/Titan alloy"
                 glint*=glint;glint*=glint;glint*=glint;
                 half sky=smoothstep(-.13,.24,reflect(-view,n).y);
                 half code=v.uv.z;
+                o.plate=abs(code)<.5?1:0;
                 half3 paint=_FinishColor.rgb;
                 half polished=.34;
                 if(code<-.5){paint=half3(.058,.073,.085);polished=.08;}
@@ -70,6 +75,7 @@ Shader "Steel Warden/Titan alloy"
                 half grain=tex2D(_Steel,i.uv).g;
                 half wear=_BattleWear*i.baseLight.a;
                 half3 c=i.baseLight.rgb*lerp(1,.89+.46*grain,i.baseLight.a)+i.reflection;
+                c=lerp(c,painted38(c,_StripeColor.rgb,i.uv,_Series),i.plate);
                 c=lerp(c,half3(.135,.096,.075),saturate(wear*(1.1-grain*2.2))*.73);
                 c=lerp(c,half3(.09,.078,.071)*(.62+grain),_Wreck);
                 return half4(c,1);
