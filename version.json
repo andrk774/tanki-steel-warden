@@ -1,0 +1,16 @@
+{
+  "version": "37.1",
+  "release": "release-82e814bf674f95a9",
+  "sourceCommit": "7765cf089f8dbe5cec3577829fc51bfd24949af7",
+  "distributionCommit": "163d59774783a8abc9ae42ea508a9fb4b1737072",
+  "sha256": {
+    "release-82e814bf674f95a9/Build/WebGLStaging.data": "d6833258f9232dd963f9c75e274e2bbc3b10d0cb3f54ab80e0551c59e9218efb",
+    "release-82e814bf674f95a9/Build/WebGLStaging.framework.js": "3ed12487d41ab20a5d7a06a61854ea21998f81fd4bec2ceba1c06b67ac3a3e1a",
+    "release-82e814bf674f95a9/Build/WebGLStaging.loader.js": "a69edf137e530c89fd6b709c4d3b0474a4a8c93d7c43fab39c606077d2276e0d",
+    "release-82e814bf674f95a9/Build/WebGLStaging.wasm": "3285604724aef29c1ed50ba21f002a58d72cdb57394374751ce6bc7fe2df6c20",
+    "index.html": "c0b070cfac7cc766186beef3696d614bba9f803c9d20c359079a2a07ff83f9ff",
+    "guest.js": "3df722cf7b5d6c234c8fee577815b7ace613826364f9c20cd766f17913075f94",
+    "landing.js": "0d25c17098f0a87fe75f3c498ae08b53d700a7cd9e78c810351147dad8960f28",
+    "media/titan37.webp": "3681ff7c9fd3040569a10674dd744e851c1c7edbbf6ca371fe291c5a15c6c674"
+  }
+}
