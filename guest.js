@@ -1,4 +1,4 @@
-const guestPilot={"rank": {"level": 1, "ru": "\u041a\u0443\u0440\u0441\u0430\u043d\u0442", "en": "Cadet", "xp": 0, "start": 0, "next": 100}, "assists": 0, "captures": 0, "trainingCompleted": true, "id": "guest-v36", "career": {"battles": 0, "wins": 0, "kills": 0, "deaths": 0}, "avatar": 1, "beta": false, "league": 0, "rating": 0, "name": "\u0413\u043e\u0441\u0442\u044c", "role": "player", "bannedUntil": 0, "mutedUntil": 0, "balance": 0, "tankcoins": 0, "premiumUntil": 0, "cosmetics": [], "containers": {"paint": 0}, "availablePaints": [], "paintOdds": [], "revision": 0, "inventory": ["Wasp", "Hornet", "Hunter", "Viking", "Dictator", "Titan", "Mammoth", "H01", "H02", "H03", "H04", "H05", "H06", "Smoky", "Twins", "Railgun", "Firebird", "M65 Vulcan", "T01", "T02", "T03", "T04", "T05", "T06"], "upgrades": [], "loadout": {"hull": "Titan", "gun": "T01", "paint": ""}, "modules": {"levels": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "blueprints": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "slots": [0, 7, 3, 5, 15, 16]}, "lastSeen": "2026-12-22T04:43:04.776Z", "online": true},guestParts={"hull": ["Wasp", "Hornet", "Hunter", "Viking", "Dictator", "Titan", "Mammoth", "H01", "H02", "H03", "H04", "H05", "H06"], "gun": ["Smoky", "Twins", "Railgun", "Firebird", "M65 Vulcan", "T01", "T02", "T03", "T04", "T05", "T06"]};
+const guestPilot={"rank": {"level": 1, "ru": "\u041a\u0443\u0440\u0441\u0430\u043d\u0442", "en": "Cadet", "xp": 0, "start": 0, "next": 100}, "assists": 0, "captures": 0, "trainingCompleted": true, "id": "guest-v37", "career": {"battles": 0, "wins": 0, "kills": 0, "deaths": 0}, "avatar": 1, "beta": false, "league": 0, "rating": 0, "name": "\u0413\u043e\u0441\u0442\u044c", "role": "player", "bannedUntil": 0, "mutedUntil": 0, "balance": 0, "tankcoins": 0, "premiumUntil": 0, "cosmetics": [], "containers": {"paint": 0}, "availablePaints": [], "paintOdds": [], "revision": 0, "inventory": ["Wasp", "Hornet", "Hunter", "Viking", "Dictator", "Titan", "Mammoth", "H01", "H02", "H03", "H04", "H05", "H06", "Smoky", "Twins", "Railgun", "Firebird", "M65 Vulcan", "T01", "T02", "T03", "T04", "T05", "T06"], "upgrades": [], "loadout": {"hull": "Titan", "gun": "T01", "paint": ""}, "modules": {"levels": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "blueprints": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "slots": [0, 7, 3, 5, 15, 16]}, "lastSeen": "2026-12-22T04:43:04.776Z", "online": true},guestParts={"hull": ["Wasp", "Hornet", "Hunter", "Viking", "Dictator", "Titan", "Mammoth", "H01", "H02", "H03", "H04", "H05", "H06"], "gun": ["Smoky", "Twins", "Railgun", "Firebird", "M65 Vulcan", "T01", "T02", "T03", "T04", "T05", "T06"]};
 (()=>{const factories={"./arena.cjs":function(module,require){
 'use strict';
 const cup=require('./cup.cjs');
@@ -264,6 +264,7 @@ const {createSimulation,wrap}=require('./simulation.cjs');
 const {award}=require('./progression.cjs');
 const iron=require('./iron.cjs');
 const atlas=require('./atlas.cjs');
+const titans=require('./titans.cjs');
 const sectors={
  AuroraBattle:{title:'Радар «Аврора»',base:[36,0],cover:[[17,-6,5,3],[46,7,4,3],[17,33,5,3]],grid:true},
  GlacierBattle:{title:'Ледовая переправа',base:[36,0],cover:[[20,5,5,3],[43,-7,4,3],[19,29,5,4]],grid:true},
@@ -421,17 +422,19 @@ function setup(r,ctx){
  r.flags=ctx.bases.map(home=>({home,pos:home,bearer:'',reset:0}));
  r.walls=ctx.walls;r.nextDrop=15;r.roundSeason=season();r.week=week();r.dropNo=0;
 }
-function capacity(r){return iron.size(r,0)+iron.size(r,1);}
+function sideSize(r,team){return r.atlas===titans.ATLAS?titans.TEAM_SIZE:iron.size(r,team);}
+function capacity(r){return sideSize(r,0)+sideSize(r,1);}
 function fill(r,sim){
  if(r.finished)return;
  for(let team=0;team<2;team++){
   const group=[...r.players.values()].filter(p=>p.team===team);
-  for(let n=group.length;n<iron.size(r,team);n++){
+  for(let n=group.length;n<sideSize(r,team);n++){
    const k=++r.serial;
    const bot={id:'cpu'+k,name:'Бот '+k,bot:true,team,hull:['Hunter','Viking','Titan'][k%3],gun:['Smoky','Twins','Railgun'][k%3],kills:0,deaths:0,captures:0,assists:0,lastInput:0,hp:0,ws:{readyState:3},moduleSlots:[],moduleLevels:[],botIndex:k,botDamage:.34};
    if(r.operation)iron.equip(r,bot,n);
+   if(r.atlas===titans.ATLAS)titans.equipBot(bot,group);
    if(!sim.spawn(bot,r))break;
-   r.players.set(bot.id,bot);
+   r.players.set(bot.id,bot);group.push(bot);
   }
  }
 }
@@ -441,7 +444,11 @@ function join(r,p,ctx){
  p.team=humans.filter(t=>!t.team).length<=humans.length/2?0:1;
  const side=all.filter(t=>t.team===p.team);
  const bot=side.filter(t=>t.bot).sort((a,b)=>Number(r.flags.some(f=>f.bearer===a.id))-Number(r.flags.some(f=>f.bearer===b.id)))[0];
- if(side.length>=10&&!bot)return false;
+ if(side.length>=sideSize(r,p.team)&&!bot)return false;
+ if(r.atlas===titans.ATLAS){
+  p.rig=r.reservedRig?.get(p.accountId);
+  if(!titans.valid(p.rig))return false;
+ }
  if(bot)r.players.delete(bot.id);
  if(!ctx.sim.spawn(p,r)){if(bot)r.players.set(bot.id,bot);return false;}
  p.protectedUntil=r.elapsed+2;
@@ -646,6 +653,7 @@ function advance(r,ctx,dt){
    if(r.scores[p.team]>=3){r.finished=true;r.early=true;r.projectiles.length=0;return;}
   }
  }
+ if(r.atlas===titans.ATLAS)titans.drones(r,dt);
  if(r.atlas&&r.gold&&ctx.map.floor(r.gold.p.x,r.gold.p.z)==null)r.gold=null;
  if(r.elapsed>=r.nextDrop){
   const spots=ctx.drops||[];
@@ -779,6 +787,7 @@ module.exports={geometry,V,sphere,capsule};
 // Authoritative, fixed-step simulation. All tunable equipment values are exported
 // from BattleRules by Unity; clients send controls, never health or hit results.
 const iron=require('./iron.cjs');
+const titans=require('./titans.cjs');
 const {V,capsule}=require('./geometry.cjs');
 const {weaponBase}=require('./equipment-series.cjs');
 const progression=require('./progression.cjs');
@@ -882,6 +891,7 @@ function createSimulation(data,map,rules){
   p.lastEnemy=null;p.stuckSample=null;p.reverseUntil=0;const h=hulls.get(p.hull);
   p.contributions?.clear();
   Object.assign(p,choices[0],{carrier:false,engineUntil:0,trackUntil:0,jamUntil:0,jamReady:0,glance:0,droneUntil:0,yaw:0,aim:0,desiredAim:0,pitch:0,hp:h.hp*(1+.08*(p.hullLevel||0)),maxHP:h.hp*(1+.08*(p.hullLevel||0)),shield:h.shield,maxShield:h.shield,maxSpeed:h.speed*(1+.02*(p.hullLevel||0)),mass:h.mass,speed:0,driftSpeed:0,turnSpeed:0,drive:0,turn:0,fire:false,cooldown:1,reloadDuration:1,charge:0,charging:false,respawn:0,lastHit:-20,impact:{x:0,y:0,z:0},normal:{x:0,y:1,z:0},barrel:0});if(room.operation)iron.spawn(p);
+  if(room.atlas===titans.ATLAS)titans.spawn(p);
   if(room.atlas)p.yaw=p.aim=p.desiredAim=Math.atan2(-p.x,-p.z);
   return true;
  }
@@ -1025,7 +1035,7 @@ function createSimulation(data,map,rules){
   const preview=viewer&&viewer.hp>0&&!viewer.bot?muzzle(viewer):null;
   return {rubble:room.rubble||0,obstructed:!!(preview&&clearance(preview)),nextSide:preview?.side||0,
    flanks:room.training?.flanks,
-   incomingYaw:viewer?.incomingYaw||0,drill:!!room.drill,coverStage:room.training?.firingPosition?2:room.training?.cover?1:0,warming:!!room.warming,countdown:Math.max(0,Math.ceil((room.countdown||0)-1e-7)),progress:progression.packet(room,viewer),trainingStep:room.training?.step??-1,reward:room.rewardResults?.get(viewer?.id),type:'state',protocol:2,teamBattle:!!room.teamBattle,closed:!!room.closed,mercy:room.mercyAt?Math.max(0,Math.ceil(room.mercyAt-room.elapsed)):0,drops:require('./supply-drops.cjs').packet(room),lastDrop:viewer?.lastDrop,map:room.map,started:room.started,finished:room.finished,remaining:Math.max(0,(room.limit||180)-room.elapsed),solo:room.solo!==undefined,contract:room.contract,victory:!!room.victory,award:viewer?.award||room.award||0,wave:room.wave||1,hold:room.hold||0,objective:room.objective,points:room.points,scores:room.scores,draw:!!room.draw,devices:(room.devices||[]).map(d=>({id:d.id,kind:d.kind,x:d.x,y:d.y,z:d.z})),players:[...room.players.values()].filter(p=>!viewer||p===viewer||!modules.active(p,1,room.elapsed)||modules.active(viewer,9,room.elapsed)).map(p=>({...Object.fromEntries(['id','name','hull','gun','team','x','y','z','yaw','aim','pitch','hp','maxHP','shield','maxShield','maxSpeed','speed','kills','assists','captures','deaths','respawn','charge','warp'].map(k=>[k,p[k]])),bearing:p.incomingYaw||0,engine:p.engineUntil>room.elapsed,track:p.trackUntil>room.elapsed,jammed:p.hp>0&&p.jamUntil>room.elapsed,glance:p.glance||0,droneSeconds:p.hp>0&&p.droneUntil>room.elapsed?p.droneUntil-room.elapsed:undefined,protection:p.hp>0?Math.max(0,(p.protectedUntil||0)-room.elapsed):0,reloadProgress:p===viewer?clamp(1-p.cooldown/(p.reloadDuration||1),0,1):undefined,moduleSlots:p===viewer?p.moduleSlots:undefined,moduleCooldowns:p===viewer?p.moduleSlots?.slice(0,4).map(id=>Math.max(0,(p.moduleReady?.[id]||0)-room.elapsed)):undefined,moduleActive:p===viewer?p.moduleSlots?.slice(0,4).map(id=>Math.max(0,(p.moduleEnds?.[id]||0)-room.elapsed)):undefined})),shots:room.shots,projectiles:room.projectiles.map(b=>({id:b.id,position:b.position}))};}
+   incomingYaw:viewer?.incomingYaw||0,drill:!!room.drill,coverStage:room.training?.firingPosition?2:room.training?.cover?1:0,warming:!!room.warming,countdown:Math.max(0,Math.ceil((room.countdown||0)-1e-7)),progress:progression.packet(room,viewer),trainingStep:room.training?.step??-1,reward:room.rewardResults?.get(viewer?.id),type:'state',protocol:2,teamBattle:!!room.teamBattle,closed:!!room.closed,mercy:room.mercyAt?Math.max(0,Math.ceil(room.mercyAt-room.elapsed)):0,drops:require('./supply-drops.cjs').packet(room),lastDrop:viewer?.lastDrop,map:room.map,started:room.started,finished:room.finished,remaining:Math.max(0,(room.limit||180)-room.elapsed),solo:room.solo!==undefined,contract:room.contract,victory:!!room.victory,award:viewer?.award||room.award||0,wave:room.wave||1,hold:room.hold||0,objective:room.objective,points:room.points,scores:room.scores,draw:!!room.draw,devices:(room.devices||[]).map(d=>({id:d.id,kind:d.kind,x:d.x,y:d.y,z:d.z})),players:[...room.players.values()].filter(p=>!viewer||p===viewer||!modules.active(p,1,room.elapsed)||modules.active(viewer,9,room.elapsed)).map(p=>({...Object.fromEntries(['id','name','hull','gun','team','x','y','z','yaw','aim','pitch','hp','maxHP','shield','maxShield','maxSpeed','speed','kills','assists','captures','deaths','respawn','charge','warp'].map(k=>[k,p[k]])),...(room.atlas===titans.ATLAS?{rig:p.rig,repair:room.finished?0:p.repair}:{}),bearing:p.incomingYaw||0,engine:p.engineUntil>room.elapsed,track:p.trackUntil>room.elapsed,jammed:p.hp>0&&p.jamUntil>room.elapsed,glance:p.glance||0,droneSeconds:p.hp>0&&p.droneUntil>room.elapsed?p.droneUntil-room.elapsed:undefined,protection:p.hp>0?Math.max(0,(p.protectedUntil||0)-room.elapsed):0,reloadProgress:p===viewer?clamp(1-p.cooldown/(p.reloadDuration||1),0,1):undefined,moduleSlots:p===viewer?p.moduleSlots:undefined,moduleCooldowns:p===viewer?p.moduleSlots?.slice(0,4).map(id=>Math.max(0,(p.moduleReady?.[id]||0)-room.elapsed)):undefined,moduleActive:p===viewer?p.moduleSlots?.slice(0,4).map(id=>Math.max(0,(p.moduleEnds?.[id]||0)-room.elapsed)):undefined})),shots:room.shots,projectiles:room.projectiles.map(b=>({id:b.id,position:b.position}))};}
  return {captureSites:name=>points.captureSites(map,name),visiblePoint,spawn,tick,packet,trace,damage,hulls,weapons,muzzleHeight:p=>{const l=layouts.get(p.hull+'|'+p.gun);return p.y+(l.pivot.y+l.muzzle.y)*(p.scale||1);},activate:abilities.activate};
 }
 module.exports={groundGrip,createSimulation,contact,tankHit,wrap,clamp};
@@ -1176,6 +1186,47 @@ function packet(r,p){
  return {operation,title:titles[operation],waypoint:{x:waypoint.x,y:waypoint.y,z:waypoint.z},task,report,radius};
 }
 module.exports={setup,size,equip,spawn,finish,goal,advance,packet};
+
+},
+"./titans.cjs":function(module,require){
+'use strict';
+// The rig is part of a match seat, not a permanent change to a pilot's loadout.
+const ATLAS=8, TEAM_SIZE=6, WALKER=1, HEAVY=2;
+const valid=rig=>rig===WALKER||rig===HEAVY;
+
+function equipBot(bot,team){
+ // Keep a mix of classes as people take over available seats.
+ const walkers=team.filter(p=>p.rig===WALKER).length;
+ bot.rig=2*walkers<=team.length?WALKER:HEAVY;
+ bot.name=(bot.rig===WALKER?'Шагоход ':'Тяжёлый ')+bot.botIndex;
+}
+
+function spawn(p){
+ // Base stats, including upgrades, have just been reset by the simulation.
+ if(p.rig===HEAVY){
+  p.hp=p.maxHP=Math.round(p.maxHP*1.55);
+  p.maxSpeed*=.8;
+  p.mass*=1.45;
+ }else{
+  p.maxSpeed*=1.12;
+  p.mass*=.85;
+ }
+ p.repair=0;
+ p.repairSupply=p.maxHP*.25;
+}
+
+function drones(room,dt){
+ for(const p of room.players.values()){
+  p.repair=0;
+  if(p.hp<=0||p.hp>=p.maxHP||p.disconnectedUntil||p.falling||p.flight||p.carrier||
+     p.empUntil>room.elapsed||room.elapsed-p.lastHit<5||p.repairSupply<=0)continue;
+  const amount=Math.min(p.maxHP*.02*dt,p.maxHP-p.hp,p.repairSupply);
+  p.hp=Math.min(p.maxHP,p.hp+amount);
+  p.repairSupply-=amount;
+  p.repair=1;
+ }
+}
+module.exports={ATLAS,TEAM_SIZE,WALKER,HEAVY,valid,equipBot,spawn,drones};
 
 },
 "./equipment-series.cjs":function(module,require){
@@ -1635,7 +1686,7 @@ const {createSimulation}=require('./simulation.cjs');
 // A self-contained battlefield above the host scene. All dimensions are metres.
 // x,z,width,depth,kind,height,base elevation relative to Y,breakable bit.
 const Y=240;
-const names=['','Песчаный рубеж','Промзона','Цитадель','Арктика','Мегаполис','Припять','Вулкан'];
+const names=['','Песчаный рубеж','Промзона','Цитадель','Арктика','Мегаполис','Припять','Вулкан','Литейный цех'];
 const plans=[
  [],
  [[17,-12,8,4,4],[37,15,4,14,6],[42,-18,10,3,3],[55,4,5,10,6]],
@@ -1644,18 +1695,22 @@ const plans=[
  [[19,-16,5,6,4],[36,8,5,6,5],[54,-8,5,6,4],[42,29,10,4,6]],
  [[18,10,5,6,15],[30,-11,6,7,19],[46,11,7,8,18],[53,-13,7,6,16],[55,31,6,8,11]],
  [[21,-13,15,4,9],[38,12,4,12,13],[44,-21,4,14,9],[56,10,5,13,7],[32,32,9,5,4]],
- [[22,14,6,4,4],[39,-8,6,7,7],[51,21,6,7,6],[56,-31,5,7,9]]
+ [[22,14,6,4,4],[39,-8,6,7,7],[51,21,6,7,6],[56,-31,5,7,9]],
+ // Twin furnaces. The gantry, a roofed casting line and the broad central
+ // transfer platform remain separate lanes even when every shutter opens.
+ [[18,-11,9,4,5],[36,-18,6,11,12],[33,20,5,8,7],[54,12,7,4,4],[57,-16,4,8,9]]
 ];
 const inside=(t,x,z,pad=0)=>Math.abs(t[0]-x)<=t[2]/2+pad&&Math.abs(t[1]-z)<=t[3]/2+pad;
 function layout(n){
  if(!Number.isInteger(n)||!names[n])throw Error('unknown_atlas');
- const lane=[0,24,28,26,30,22,24,28][n],width=[0,14,12,18,20,12,16,14][n];
+ const lane=[0,24,28,26,30,22,24,28,28][n],width=[0,14,12,18,20,12,16,14,18][n];
  const tiles=[[0,0,16,width,0,1,-1,-1],[0,-lane,16,14,0,1,-1,-1],
   [0,-lane,26,14,5,1,7,-1],[0,lane,16,12,3,1,5,0]];
  for(const s of [-1,1]){
   tiles.push([36*s,0,56,96,0,1,-1,-1],[18*s,lane,20,12,4,6,0,-1],
     [27*s,0,2,8,2,3,0,s<0?1:2],[16*s,12,6,5,6,0,0,-1],
     [49*s,-41,6,6,7,0,0,-1],[10*s,lane-6,3,3,2,4,0,s<0?3:4]);
+  if(n===8)tiles.push([34*s,-8,3,8,2,4,0,s<0?5:6]);
   for(const z of [-lane-7,-lane+7])tiles.push([9*s,z,5,2,8,7,0,-1]);
   for(const [x,z,w,d,h] of plans[n]){
    const px=Math.abs(z-12)<d/2+3&&x-w/2<22?Math.ceil(23+w/2):x;
@@ -1667,6 +1722,10 @@ function layout(n){
 function arena(r,rules,routes,faces){
  const {lane,width,tiles}=layout(r.atlas);
  const state=r.field={broken:0,strike:0,rockX:0,rockZ:0,eta:12,hitX:0,hitZ:0,tiles:tiles.flat()};
+ // Repeated ticks can see the same event before the outbound snapshot.
+ // A single shot may weaken a structure or destroy it, never both.
+ const foundry=r.atlas===8,processed=foundry?new WeakSet():null;
+ if(foundry)state.cracked=0;
  const solid=t=>t[7]<0||!(state.broken&(1<<t[7]));
  const blocks=tiles.filter(t=>[1,2,8].includes(t[4]));
  const pads=tiles.filter(t=>t[4]===6||t[4]===7);
@@ -1725,12 +1784,19 @@ function arena(r,rules,routes,faces){
  ctx.step=dt=>{
   let changed=false;
   for(const hit of r.shots){
-   if(!hit.impact)continue;
+   if(!hit.impact||processed?.has(hit))continue;
+   if(processed)processed.add(hit);
    const b=hit.b;
    for(const t of tiles)if(t[7]>=0&&solid(t)&&inside(t,b.x,b.z,.55)&&b.y>=Y+t[6]-.55&&b.y<=Y+t[6]+t[5]+.55){
-    state.broken|=1<<t[7];
-    if(t[7]>=3||t[7]===0)state.broken|=25;
+    // The deck and either pier share their damage and fail together.
+    const bit=1<<t[7],mask=(bit&25)?25:bit;
+    if(foundry&&!(state.cracked&mask)){
+     state.cracked|=mask;
+     break;
+    }
+    state.broken|=mask;
     changed=true;
+    if(foundry)break;
    }
   }
   if(changed)rebuild();
@@ -2069,17 +2135,22 @@ module.exports.repeat=repeat;
 'use strict';
 const crypto=require('node:crypto');
 const cup=require("./cup.cjs");
-const capacity=r=>r.operation?1:r.front?20:CAPACITY;
+const titans=require('./titans.cjs');
+const capacity=r=>r.operation?1:r.front?cup.capacity(r):CAPACITY;
 const CAPACITY=8,LEASE_MS=120000;
 function createLobby(rooms,maps,{clock=Date.now}={}){
  const invitations=new Map();
  const humanPlayers=room=>[...room.players.values()].filter(p=>!p.bot);
  const activeRoom=id=>[...rooms.entries()].find(([,r])=>humanPlayers(r).some(p=>p.accountId===id));
  const reservation=id=>[...rooms.entries()].find(([,r])=>r.reservations?.has(id));
+ function unreserve(room,id){
+  room?.reservations?.delete(id);
+  room?.reservedRig?.delete(id);
+ }
  function cleanup(){
   const now=clock();
   for(const [name,room]of rooms){
-   for(const [id,expires]of room.reservations||[])if(expires<=now||room.finished)room.reservations.delete(id);
+   for(const [id,expires]of room.reservations||[])if(expires<=now||room.finished)unreserve(room,id);
    if(!room.players.size&&!room.reservations?.size&&!room.seats?.size)rooms.delete(name);
   }
   for(const [id,i] of invitations){
@@ -2094,26 +2165,34 @@ function createLobby(rooms,maps,{clock=Date.now}={}){
  }
  function canJoin(room,id){return occupancy(room,id)<capacity(room);}
  function release(id){
-  for(const room of rooms.values())room.reservations?.delete(id);
+  for(const room of rooms.values())unreserve(room,id);
   for(const [key,i]of invitations)if(i.to===id)invitations.delete(key);
  }
- function reserve(name,p){
+ function reserve(name,p,rig){
   const room=rooms.get(name);if(!room||!listed(room)||!canJoin(room,p.id))throw Error('room_unavailable');
   const active=activeRoom(p.id);if(active)throw Error('already_in_battle');
+  if(room.atlas===titans.ATLAS){
+   if(rig===undefined)rig=room.reservedRig?.get(p.id)??titans.WALKER;
+   if(!titans.valid(rig))throw Error('unknown_rig');
+  }
   release(p.id);room.reservations??=new Map();const expires=clock()+LEASE_MS;room.reservations.set(p.id,expires);
+  if(room.atlas===titans.ATLAS){
+   (room.reservedRig??=new Map()).set(p.id,rig);
+   return {room:name,map:room.map,expires,rig};
+  }
   return {room:name,map:room.map,expires};
  }
- function quick(p,map,front=false,operation=0,atlas=0,night=false){
+ function quick(p,map,front=false,operation=0,atlas=0,night=false,rig){
   if(!maps.has(map))throw Error('unknown_map');
   if(activeRoom(p.id))throw Error('already_in_battle');
-  const own=reservation(p.id);if(own&&(own[1].atlas||0)===atlas&&!!own[1].night===night&&(own[1].operation||0)===operation&&!!own[1].front===front&&own[1].map===map&&listed(own[1]))return reserve(own[0],p);
+  const own=reservation(p.id);if(own&&(own[1].atlas||0)===atlas&&!!own[1].night===night&&(own[1].operation||0)===operation&&!!own[1].front===front&&own[1].map===map&&listed(own[1]))return reserve(own[0],p,rig);
   const candidates=[...rooms].filter(([,r])=>!operation&&!r.operation&&(r.atlas||0)===atlas&&!!r.night===night&&!!r.front===front&&r.map===map&&listed(r)&&canJoin(r,p.id));
   candidates.sort((a,b)=>Number(a[1].started)-Number(b[1].started)||occupancy(b[1])-occupancy(a[1]));
-  if(candidates.length)return reserve(candidates[0][0],p);
+  if(candidates.length)return reserve(candidates[0][0],p,rig);
   if(rooms.size>=64)throw Error('server_busy');
   const name=(front?'cup-':'sw-')+crypto.randomBytes(5).toString('hex');
   rooms.set(name,{...(front?{atlas,night,operation,front:true,teamBattle:true,mode:"ctf",serial:0,scores:[0,0],seats:new Map()}:{}),id:crypto.randomUUID(),map,players:new Map(),reservations:new Map(),elapsed:0,started:false,finished:false,shots:[],projectiles:[]});
-  return reserve(name,p);
+  return reserve(name,p,rig);
  }
  const mutual=(p,q)=>q&&q.id!==p.id&&!(q.bannedUntil>clock())&&(p.friends||[]).includes(q.id)&&(q.friends||[]).includes(p.id);
  function snapshot(p,accounts,group){
@@ -2130,7 +2209,7 @@ function createLobby(rooms,maps,{clock=Date.now}={}){
     reserved:occupancy(r)-humanPlayers(r).length,capacity:capacity(r),front:!!r.front,atlas:r.atlas,night:r.night,available:Math.max(0,capacity(r)-occupancy(r,p.id)),started:!!r.started,remaining:Math.max(0,180-r.elapsed)})),
    invitations:[...invitations].filter(([,i])=>i.to===p.id&&mutual(p,accounts.find(q=>q.id===i.from))).map(([id,i])=>({id,from:accounts.find(q=>q.id===i.from).name,room:i.room,map:rooms.get(i.room).map,expires:i.expires})),
    friends:accounts.filter(q=>mutual(p,q)).map(q=>({id:q.id,name:q.name,busy:!!activeRoom(q.id)})),
-   reservation:own?{...(own[1].atlas?{atlas:own[1].atlas,night:own[1].night}:{}),...(own[1].operation?{operation:own[1].operation}:{}),room:own[0],map:own[1].map,expires:own[1].reservations.get(p.id)}:null,
+   reservation:own?{...(own[1].reservedRig?{rig:own[1].reservedRig.get(p.id)}:{}),...(own[1].atlas?{atlas:own[1].atlas,night:own[1].night}:{}),...(own[1].operation?{operation:own[1].operation}:{}),room:own[0],map:own[1].map,expires:own[1].reservations.get(p.id)}:null,
   };
  }
  function handle(p,m,accounts,group=[p.id]){
@@ -2138,14 +2217,15 @@ function createLobby(rooms,maps,{clock=Date.now}={}){
   switch(m.action||'list'){
    case 'list':break;
    case 'atlas':
-    if(!Number.isInteger(m.atlas)||m.atlas<1||m.atlas>7)throw Error('unknown_atlas');
-    joined=quick(p,'HeliosBattle',true,0,m.atlas,m.night===true);break;
+    if(!Number.isInteger(m.atlas)||m.atlas<1||m.atlas>titans.ATLAS)throw Error('unknown_atlas');
+    if(m.atlas===titans.ATLAS&&!titans.valid(m.rig))throw Error('unknown_rig');
+    joined=quick(p,'HeliosBattle',true,0,m.atlas,m.night===true,m.rig);break;
    case 'iron':
     if(!Number.isInteger(m.operation)||m.operation<1||m.operation>5||!Object.hasOwn(cup.sectors,m.map))throw Error('unknown_operation');
     joined=quick(p,m.map,true,m.operation);break;
    case 'cup':if(!Object.hasOwn(cup.sectors,m.map))throw Error('unknown_map');joined=quick(p,m.map,true);break;
    case 'quick':joined=quick(p,m.map);break;
-   case 'join':joined=reserve(m.room,p);break;
+   case 'join':joined=reserve(m.room,p,m.rig);break;
    case 'leave':release(p.id);break;
    case 'invite':{
     const friend=accounts.find(q=>q.id===m.friendId);if(!mutual(p,friend))throw Error('friend_required');
@@ -2172,14 +2252,14 @@ function createLobby(rooms,maps,{clock=Date.now}={}){
    }
    case 'decline':{
     const invite=invitations.get(m.id);if(!invite||invite.to!==p.id)throw Error('invitation_expired');
-    if(invite.heldByInvite)rooms.get(invite.room)?.reservations?.delete(p.id);
+    if(invite.heldByInvite)unreserve(rooms.get(invite.room),p.id);
     invitations.delete(m.id);break;
    }
    default:throw Error('unknown_action');
   }
   return {...snapshot(p,accounts,group),joined,serverTime:clock()};
  }
- return {handle,cleanup,canJoin,consume(room,id){room.reservations?.delete(id);for(const [key,i]of invitations)if(i.to===id)invitations.delete(key);}};
+ return {handle,cleanup,canJoin,consume(room,id){unreserve(room,id);for(const [key,i]of invitations)if(i.to===id)invitations.delete(key);}};
 }
 module.exports={createLobby,CAPACITY,LEASE_MS};
 
@@ -2204,14 +2284,14 @@ async function json(path){
  return res.json();
 }
 function arena(){
- return loading??=json('maps.json?v=36').then(maps=>{
+ return loading??=json('maps.json?v=37').then(maps=>{
   records=maps;
   return require('./arena.cjs').attachArena(new Bus(),{base:'/',maps,rules:maps.rules,lazyMaps:true,
    onRoundEnd:detail=>window.dispatchEvent(new CustomEvent('warden-round-end',{detail}))});
  }).catch(e=>{loading=null;throw e});
 }
 function sandbox(){
- return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=36')]).then(([,data])=>{
+ return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=37')]).then(([,data])=>{
   records.SandboxBattle=data;
  }).catch(e=>{sandboxLoad=null;throw e});
 }
