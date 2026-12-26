@@ -11,7 +11,20 @@ namespace TankiIntegration
     {
         BattleTank tank;
         Transform visual,baseFrame,body,legs,drone,beam;
-        MeshFilter plate;
+        MeshFilter plate,crown;
+        Transform pivot;
+        static Material alloy;
+        static Material Alloy
+        {
+            get{
+                if(alloy)return alloy;
+                var shader=Resources.Load<Shader>("TitanAlloy");
+                if(!shader||!shader.isSupported)return BorealTrim.Coachwork;
+                alloy=new Material(shader){name="Titan alloy",hideFlags=HideFlags.HideAndDontSave};
+                alloy.SetTexture("_Steel",Resources.Load<Texture2D>("BorealSteel"));
+                return alloy;
+            }
+        }
         readonly Transform[] thigh=new Transform[2],shin=new Transform[2],foot=new Transform[2];
         readonly List<GameObject> hidden=new List<GameObject>();
         readonly List<Renderer> panels=new List<Renderer>(),hiddenShells=new List<Renderer>();
@@ -39,6 +52,7 @@ namespace TankiIntegration
 
         void Clear()
         {
+            if(far && visual)visual.gameObject.SetActive(true);
             if(baseFrame){baseFrame.gameObject.SetActive(false);Destroy(baseFrame.gameObject);}
             foreach(var obj in hidden)if(obj)obj.SetActive(true);
             foreach(var shell in hiddenShells)if(shell)shell.enabled=true;
@@ -53,7 +67,9 @@ namespace TankiIntegration
             o.transform.SetParent(parent,false);
             o.GetComponent<MeshFilter>().sharedMesh=TitanForge.Cast(kind);
             var surface=o.GetComponent<MeshRenderer>();
-            surface.sharedMaterial=BorealTrim.Coachwork;
+            surface.sharedMaterial=Alloy;
+            surface.lightProbeUsage=LightProbeUsage.Off;
+            surface.reflectionProbeUsage=ReflectionProbeUsage.Off;
             surface.shadowCastingMode=shadow?ShadowCastingMode.On:ShadowCastingMode.Off;
             if(kind==Piece.Drone||kind==Piece.Ray){
                 paint.Clear();paint.SetFloat("_Series",1);
@@ -69,6 +85,7 @@ namespace TankiIntegration
         {
             tank=owner;walker=biped;enabled=true;
             visual=transform.Find("Detailed tank");
+            pivot=tank.TitanTop;
             if(walker){
                 // Leave both the aiming transform and any separate workshop gun alive.
                 var gun=tank.TitanTop;
@@ -92,6 +109,10 @@ namespace TankiIntegration
             plate=body.GetComponent<MeshFilter>();
             rideHeight=walker?Mathf.Clamp(transform.InverseTransformPoint(tank.turret.position).y/1.51f,.9f,1.15f):1;
             body.localScale=V(1,rideHeight,1);
+            // A sibling of the visual hull keeps imported centimetre-scale pivots
+            // from changing the dimensions of the rotating armour.
+            crown=Part(baseFrame,walker?Piece.Crown:Piece.TurretFar,walker).GetComponent<MeshFilter>();
+            if(!walker)crown.gameObject.SetActive(false);
             if(walker){
                 legs=new GameObject("Articulated chassis").transform;legs.SetParent(baseFrame,false);
                 for(int i=0;i<2;i++){
@@ -111,8 +132,8 @@ namespace TankiIntegration
             if(condition==step)return;
             condition=step;
             paint.Clear();paint.SetFloat("_Series",1);
-            paint.SetColor("_FinishColor",walker?new Color(.36f,.49f,.56f):new Color(.29f,.35f,.27f));
-            paint.SetColor("_StripeColor",walker?new Color(1,.46f,.061f):new Color(.89f,.73f,.38f));
+            paint.SetColor("_FinishColor",walker?new Color(.32f,.445f,.525f):new Color(.29f,.35f,.27f));
+            paint.SetColor("_StripeColor",walker?new Color(1,.45f,.069f):new Color(.89f,.73f,.38f));
             paint.SetColor("_LensColor",tank.team==0?new Color(.12f,.87f,1):new Color(1,.12f,.04f));
             paint.SetFloat("_BattleWear",Mathf.Min(8,step)*.125f);
             paint.SetFloat("_Wreck",tank.dead?1:0);
@@ -122,26 +143,39 @@ namespace TankiIntegration
         void LateUpdate()
         {
             if(!baseFrame || !tank || !tank.battle || !visual)return;
-            float limit=(PilotControls.Busy?16:PilotControls.Target<=45?27:47)+(far?-2:2);
+            float limit=(PilotControls.Busy?15:PilotControls.Target<=45?22:42)+(far?-2:2);
             bool distant=!tank.player && tank.battle.ViewDistanceSquared(transform.position)>limit*limit;
             if(far!=distant){
                 far=distant;
                 plate.sharedMesh=TitanForge.Cast(walker?(far?Piece.WalkerFar:Piece.Walker):(far?Piece.HeavyFar:Piece.Heavy));
-                if(walker)legs.gameObject.SetActive(!far);
+                // The original render tree contains dozens of fittings per vehicle.
+                // Server physics, aim and muzzle are driven by the parent BattleTank.
+                visual.gameObject.SetActive(!far);
+                if(walker){
+                    crown.sharedMesh=TitanForge.Cast(far?Piece.CrownFar:Piece.Crown);
+                    legs.gameObject.SetActive(!far);
+                }else crown.gameObject.SetActive(far);
             }
             baseFrame.localRotation=visual.localRotation;
             bool show=!tank.dead && (!far || repairing);
             if(drone.gameObject.activeSelf!=show)drone.gameObject.SetActive(show);
             if(beam.gameObject.activeSelf!=(show&&repairing))beam.gameObject.SetActive(show&&repairing);
             if(walker&&!far)Walk();
-            else body.localPosition=Vector3.zero;
+            else {body.localPosition=Vector3.zero;body.localRotation=Quaternion.identity;}
+            if((walker||far)&&pivot){
+                // Honour recoil and the ejected turret on destruction.
+                Vector3 sway=body.localPosition;
+                if(walker&&!far&&!tank.dead)sway.y*=.6f;
+                crown.transform.SetPositionAndRotation(pivot.position+baseFrame.TransformVector(sway),pivot.rotation);
+            }
             if(!show)return;
             float t=Time.time+seed;
-            drone.localPosition=V(1.34f+.24f*Mathf.Cos(t),2.91f+.15f*Mathf.Sin(t*2.6f),-1.15f+.24f*Mathf.Sin(t));
+            drone.localPosition=V((walker?2.13f:1.57f)+.19f*Mathf.Cos(t),(walker?3.65f:3.06f)+.15f*Mathf.Sin(t*2.6f),
+                (walker?-1.69f:-1.32f)+.24f*Mathf.Sin(t));
             drone.localRotation=Quaternion.Euler(6*Mathf.Sin(t),-18+9*Mathf.Cos(t),7*Mathf.Cos(t*2));
             if(repairing){
                 Vector3 from=drone.localPosition-Vector3.up*.09f;
-                Vector3 point=V(.9f+.26f*Mathf.Sin(t*9),1.43f,-1.07f+.36f*Mathf.Cos(t*7));
+                Vector3 point=V(1.04f+.16f*Mathf.Sin(t*9),walker?1.29f:1.43f,-.91f+.32f*Mathf.Cos(t*7));
                 Link(beam,from,point);
             }
         }
@@ -163,7 +197,9 @@ namespace TankiIntegration
             // in stance. A smooth arch clears the deck as the other foot takes load.
             if(!tank.dead)phase=Mathf.Repeat(phase+Mathf.Min(3.35f,stride/2.54f)*Time.deltaTime,1);
             float bob=-.064f*Mathf.Abs(Mathf.Sin(phase*Mathf.PI*2))*weight;
-            body.localPosition=V(.036f*Mathf.Sin(phase*2*Mathf.PI)*weight,bob,0);
+            float transfer=Mathf.Sin(phase*2*Mathf.PI)*weight;
+            body.localPosition=V(.071f*transfer,bob,0);
+            body.localRotation=Quaternion.Euler(1.8f*weight,-3.3f*transfer,-2.5f*transfer);
             for(int i=0;i<2;i++){
                 float s=i*2-1,f=Mathf.Repeat(phase+i*.5f,1);
                 float direction=Mathf.Clamp((velocity-turn*s)/Mathf.Max(1,stride),-1,1);

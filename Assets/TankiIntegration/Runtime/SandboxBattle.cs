@@ -216,7 +216,8 @@ namespace TankiIntegration
             float targetLead=playerTank.chassis && !playerTank.dead?
                 Mathf.Clamp(playerTank.chassis.ForwardSpeed*.14f,-.65f,1.45f)*PilotControls.Motion:0;
             cameraLead=snap?0:Mathf.Lerp(cameraLead,targetLead,1-Mathf.Exp(-4*Time.deltaTime));
-            Vector3 focus=playerTank.transform.position+Vector3.up*2;
+            bool titan=cup!=null && cup.atlas==8;
+            Vector3 focus=playerTank.transform.position+Vector3.up*(titan?2.62f:2f);
             if(Running && AdminProfileSync.InputFocused && !PointerOverUI)
             {
                 float zoom=(Input.GetKey(KeyCode.Equals)||Input.GetKey(KeyCode.KeypadPlus)?1:0)
@@ -225,7 +226,9 @@ namespace TankiIntegration
             }
             smoothFocus=snap?focus:Vector3.SmoothDamp(smoothFocus,focus,ref focusVelocity,.12f);
             Quaternion heading=Quaternion.Euler(0,viewYaw,0);
-            Vector3 desired=smoothFocus+heading*new Vector3(0,viewDistance*.54f+.18f*Mathf.Abs(cameraLead),-viewDistance-Mathf.Abs(cameraLead)*.58f);
+            // The taller silhouette leaves the reticle clear at this lower chase angle.
+            float boom=titan?Mathf.Max(7.1f,viewDistance*.775f):viewDistance;
+            Vector3 desired=smoothFocus+heading*new Vector3(0,boom*(titan?.47f:.54f)+.18f*Mathf.Abs(cameraLead),-boom-Mathf.Abs(cameraLead)*.58f);
             // Trace from the hull, not above the turret, so low walls cannot hide the entire tank.
             Vector3 traceStart=playerTank.transform.position+Vector3.up*.8f,offset=desired-traceStart;
             float allowed=BattleCamera.ClearDistance(traceStart,desired,.4f,1<<WorldLayer);

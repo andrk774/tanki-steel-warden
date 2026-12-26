@@ -111,7 +111,7 @@ namespace TankiIntegration
                 float offset=transform.InverseTransformPoint(belt.transform.position).x;
                 belt.Move((distance-turn*offset)/Mathf.Max(.001f,belt.transform.lossyScale.z));
             }
-            if(drives==null)return;
+            if(drives==null || !visual.gameObject.activeInHierarchy)return;
             for(int side=0;side<2;side++)
             {
                 float rear=travel[2*side].Position,front=travel[2*side+1].Position;
@@ -146,7 +146,7 @@ namespace TankiIntegration
             LeftTravel=Mathf.Repeat(LeftTravel+surfaceDistance+turn*1.25f,32);
             RightTravel=Mathf.Repeat(RightTravel+surfaceDistance-turn*1.25f,32);
 
-            if(trackRenderer){block.SetFloat("_LeftOffset",LeftTravel);block.SetFloat("_RightOffset",RightTravel);trackRenderer.SetPropertyBlock(block,1);}
+            if(trackRenderer&&trackRenderer.gameObject.activeInHierarchy){block.SetFloat("_LeftOffset",LeftTravel);block.SetFloat("_RightOffset",RightTravel);trackRenderer.SetPropertyBlock(block,1);}
             lastPosition=transform.position;lastYaw=transform.eulerAngles.y;
             suspensionTime+=dt;
             float threshold=PilotControls.Busy?18:PilotControls.Target<=45?28:55;

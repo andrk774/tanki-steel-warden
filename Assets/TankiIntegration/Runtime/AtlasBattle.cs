@@ -18,18 +18,24 @@ namespace TankiIntegration
             int n=f.atlas-1;
             bool mill=n==7;
             int district=mill?1:n;
-            if(mill)fractures37=new Collapse37[7];
+            if(mill){
+                fractures37=new Collapse37[7];
+                broken37=f.broken;
+                cracked37=moving37=0;
+            }
             cameraRig.farClipPlane=190;
-            sky26=Pigment(new[]{0xffd599,0x94acb5,0xc5c3b1,0xc2e6ff,0x746094,0xa2b493,0xaf483b,0xbc9882}[n]);
-            var deck=Pigment(new[]{0xb98248,0x495c65,0x686758,0x92b6c9,0x333249,0x5b624e,0x45373d,0x59626b}[n]);
+            sky26=Pigment(new[]{0xffd599,0x94acb5,0xc5c3b1,0xc2e6ff,0x746094,0xa2b493,0xaf483b,0xdeb38b}[n]);
+            var deck=Pigment(new[]{0xb98248,0x495c65,0x686758,0x92b6c9,0x333249,0x5b624e,0x45373d,0x424f58}[n]);
             var trim=Pigment(new[]{0xffc563,0xff873c,0xe7bc62,0xb2ffff,0x3cffff,0xffcf54,0xff4314,0xff9e32}[n],.52f);
             var dark=FieldArt.Ink;
             var scene=new FieldArt.Parts();
+            // Only the floor needs the extra pavement and joint samples.
+            var iron=mill?new FieldArt.Parts():scene;
             var origin=new Vector3(0,AtlasY,0);
             for(int i=0;i<f.tiles.Length;i+=8){
                 int x=f.tiles[i],z=f.tiles[i+1],w=f.tiles[i+2],d=f.tiles[i+3],kind=f.tiles[i+4],h=f.tiles[i+5],y=f.tiles[i+6],bit=f.tiles[i+7];
                 var root=origin+new Vector3(x,y,z);
-                var a=bit<0?scene:new FieldArt.Parts();
+                var a=bit<0?(kind==0||kind==4?scene:iron):new FieldArt.Parts();
                 var p=bit<0?root:Vector3.zero;
                 var size=new Vector3(w,h,d);
                 var mid=p+Vector3.up*(h*.5f);
@@ -53,7 +59,8 @@ namespace TankiIntegration
                 if(kind==0||kind==3||kind==5){
                     for(int s=-1;s<=1;s+=2)a.Box(top+new Vector3(0,.02f,s*(d*.5f-.22f)),new Vector3(w,.05f,.19f),trim);
                     for(float j=-w*.5f+4;j<w*.5f;j+=8)a.Box(top+new Vector3(j,.016f,0),new Vector3(.055f,.04f,d),dark);
-                    if(kind==0&&d>32)for(int j=-4;j<=4;j++)a.Box(top+new Vector3(j*5,.04f,0),new Vector3(2,.06f,.18f),trim);
+                    if(mill&&kind==0)DeckLines37(iron,top,w,d);
+                    if(!mill&&kind==0&&d>32)for(int j=-4;j<=4;j++)a.Box(top+new Vector3(j*5,.04f,0),new Vector3(2,.06f,.18f),trim);
                 }else if(kind==4){
                     for(int s=-1;s<=1;s+=2)a.Box(mid+new Vector3(0,.54f,s*(d*.5f-.4f)),new Vector3(size.x,.09f,.24f),trim,0,roll);
                 }else if(!cover){
@@ -78,6 +85,8 @@ namespace TankiIntegration
                         parent.gameObject.SetActive(false);
                         fracture.Ruin(false);
                     }
+                }else if(mill&&kind==1){
+                    Press37(iron,p,size);
                 }else if(kind==1){
                     int id=h<=4?(w>d?43:44):district27[district,(i/8)%3];
                     Place27(id,p,new Vector3(w,h,d),0,parent);
@@ -88,7 +97,8 @@ namespace TankiIntegration
                     Place27(39,p-Vector3.up*1.4f,new Vector3(w,2.3f,d),0,parent);
                 }else if(kind==5){
                     // Leave the corridor clear underneath the roof.
-                    Place27(41,top,new Vector3(w,4,d));
+                    if(mill)Press37(iron,top,new Vector3(w,4,d));
+                    else Place27(41,top,new Vector3(w,4,d));
                 }
                 var o=new GameObject("Atlas solid");o.layer=WorldLayer;o.transform.SetParent(parent,false);
                 o.transform.localPosition=mid;o.transform.localRotation=Quaternion.Euler(0,0,roll);
@@ -124,6 +134,10 @@ namespace TankiIntegration
                 }else if(n==2){
                     skyline.Lathe(p,7,6,h*.5f,10,deck,FieldArt.Steel);
                     skyline.Lathe(p+Vector3.up*h*.5f,7,0,8,10,dark,deck);
+                }else if(mill){
+                    skyline.Lathe(p,4.9f,4.4f,h*.56f,7,FieldArt.Steel,dark);
+                    skyline.Lathe(p+Vector3.up*h*.56f,2.1f,1.2f,h*.44f,7,deck,dark);
+                    skyline.Lathe(p+Vector3.up*h,1.3f,1.3f,.43f,7,trim,trim);
                 }else if(district==1){
                     skyline.Lathe(p,4,4,h*.6f,10,FieldArt.Steel,dark);
                     skyline.Lathe(p+Vector3.up*h*.6f,4,4,.7f,10,trim,trim);
@@ -137,7 +151,18 @@ namespace TankiIntegration
                     skyline=new FieldArt.Parts();
                 }
             }
-            District27(district,origin);
+            if(mill){
+                // Keep only the two moving landmark pairs in the Forge LOD list.
+                for(int side=0;side<2;side++){
+                    var at=origin+new Vector3((side*2-1)*36,-.35f,-54);
+                    int id=district27[district,side];
+                    standing27[side]=Place27(id,at,new Vector3(18,12,11));
+                    ruins27[side]=Place27(id+12,at,new Vector3(18,8.52f,11));
+                    ruins27[side].gameObject.SetActive(false);
+                }
+                Foundry37(iron,origin);
+                iron.Build(transform,"Mill structures");
+            }else District27(n,origin);
             if(n==6){
                 var rock=new FieldArt.Parts();
                 rock.Lathe(Vector3.zero,1.3f,.7f,2,7,dark,trim);
@@ -147,7 +172,6 @@ namespace TankiIntegration
                 warning26=warning.Build(transform,"Danger radius");
                 scene.Box(origin-Vector3.up*14,new Vector3(144,1,116),trim);
             }
-            if(mill)Foundry37(scene,origin);
             var ground28=scene.Build(transform,"Atlas "+f.title);
             var surface=ground28.GetComponent<MeshRenderer>();
             pavement28=new Material(surface.sharedMaterial);
@@ -155,28 +179,20 @@ namespace TankiIntegration
             grit28.LoadImage(Resources.Load<TextAsset>("Grit28").bytes,true);
             grit28.wrapMode=TextureWrapMode.Repeat;
             pavement28.SetTexture("_Road",grit28);
-            pavement28.EnableKeyword("STEEL_DECK");
+            pavement28.EnableKeyword(mill&&PilotControls.Target<=45?"MILL_DECK":"STEEL_DECK");
+            if(mill&&PilotControls.Target<=45){
+                cameraRig.allowMSAA=false;
+                cameraRig.allowHDR=false;
+            }
             surface.sharedMaterial=pavement28;
             Debug.Log("ATLAS26 "+f.atlas+" "+f.title+" solids "+f.tiles.Length/8);
         }
         void AtlasTick(){
             Tick27();
-            for(int k=0;k<breakables26.Length;k++){
+            if(fractures37!=null)FractureTick37();
+            else for(int k=0;k<breakables26.Length;k++){
                 var piece=breakables26[k];if(!piece)continue;
                 bool gone=(cup.broken&(1<<k))!=0;
-                if(fractures37!=null){
-                    var fracture=fractures37[k];
-                    if(gone && piece.gameObject.activeSelf){
-                        piece.gameObject.SetActive(false);
-                        bool near=ViewDistanceSquared(piece.position)<(PilotControls.Busy?900f:3600f);
-                        fracture.Ruin(near||k==0);
-                        if(k!=3&&k!=4)effects.Explosion(piece.position+Vector3.up);
-                        if(near)effects.Crumble(piece.position);
-                    }
-                    if(fracture.Tick(Time.deltaTime,(cup.cracked&(1<<k))!=0)&&!PilotControls.Busy)
-                        effects.Crumble(piece.position+Vector3.up*.18f);
-                    continue;
-                }
                 if(piece.gameObject.activeSelf==gone){
                     piece.gameObject.SetActive(!gone);
                     if(gone)effects.Explosion(piece.position+Vector3.up);

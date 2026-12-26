@@ -5,6 +5,104 @@ namespace TankiIntegration
     public sealed partial class SandboxBattle
     {
         Collapse37[] fractures37;
+        int broken37,cracked37,moving37;
+
+        void FractureTick37()
+        {
+            // The untouched state needs no Transform lookups or renderer polling.
+            int lost=cup.broken&~broken37, hit=cup.cracked&~cracked37;
+            if((lost|hit|moving37)==0)return;
+            broken37=cup.broken;cracked37=cup.cracked;
+            for(int k=0;k<fractures37.Length;k++){
+                int mask=1<<k;
+                if(((lost|hit|moving37)&mask)==0)continue;
+                var fracture=fractures37[k];
+                if((lost&mask)!=0){
+                    var piece=breakables26[k];
+                    piece.gameObject.SetActive(false);
+                    bool near=ViewDistanceSquared(piece.position)<(PilotControls.Busy?900f:3600f);
+                    fracture.Ruin(near||k==0);
+                    if(k!=3&&k!=4)effects.Explosion(piece.position+Vector3.up);
+                    if(near)effects.Crumble(piece.position);
+                }
+                if(fracture.Tick(Time.deltaTime,(cup.cracked&mask)!=0)&&!PilotControls.Busy)
+                    effects.Crumble(breakables26[k].position+Vector3.up*.18f);
+                if(fracture.Moving)moving37|=mask;
+                else moving37&=~mask;
+            }
+        }
+
+        // Single-sided paint and punched louvers. Axis order sets the front face.
+        static void Mark37(FieldArt.Parts a,Vector3 p,Vector3 u,Vector3 v,Color c)
+        {
+            a.Face(p-u-v,p+u-v,p+u+v,p-u+v,c);
+        }
+
+        static void DeckLines37(FieldArt.Parts a,Vector3 p,float width,float length)
+        {
+            var yellow=Pigment(0xdf9427,.1f);
+            var ivory=Pigment(0xc9c8b5);
+            var dark=FieldArt.Ink;
+            var x=Vector3.right;var z=Vector3.forward;
+            for(int s=-1;s<=1;s+=2){
+                if(length<32){
+                    var crossing=p+new Vector3(0,.062f,s*(length*.5f-.72f));
+                    Mark37(a,crossing,z*.27f,x*(width*.5f),dark);
+                    for(int i=-6;i<=6;i++)
+                        Mark37(a,crossing+x*i*1.14f+Vector3.up*.012f,z*.26f+x*.18f,x*.22f,yellow);
+                    continue;
+                }
+                // Pair of service rails alongside each base. Mark the route
+                // to the central crossing with arrows pointing away from home.
+                var side=p+new Vector3(0,.052f,s*4.92f);
+                Mark37(a,side,z*.21f,x*(width*.5f),dark);
+                Mark37(a,side+Vector3.up*.016f,z*.05f,x*(width*.5f),Pigment(0x8e918c));
+                for(int i=-5;i<=5;i++)
+                    Mark37(a,side+x*(i*5)+z*s*.48f,z*.085f,x*1.38f,ivory);
+                var edge=p+new Vector3(-Mathf.Sign(p.x)*(width*.5f-.62f),.055f,s*15.5f);
+                Mark37(a,edge,z*6.48f,x*.56f,dark);
+                for(int j=-4;j<=4;j++)
+                    Mark37(a,edge+z*(j*1.36f)+Vector3.up*.013f,z*.33f,x*.55f+z*.36f,yellow);
+                for(int j=0;j<3;j++){
+                    float dir=Mathf.Sign(p.x);
+                    var point=p+new Vector3(-dir*(14+1.85f*j),.054f,s*.94f);
+                    Mark37(a,point,z*.96f+x*(dir*s*.81f),x*.38f,ivory);
+                }
+            }
+        }
+
+        // Factory blocks are drawn in the common iron batch. Vents and
+        // steel end plates lie on the exact server obstacle envelope.
+        static void Press37(FieldArt.Parts a,Vector3 p,Vector3 size)
+        {
+            var dark=FieldArt.Ink;
+            var iron=Pigment(0x354654);
+            var oxide=Pigment(0xa74b2d);
+            float h=size.y;
+            var center=p+Vector3.up*(h*.5f);
+            a.Box(center,size,iron);
+            a.Box(p+Vector3.up*(h-.36f),new Vector3(size.x+.12f,.68f,size.z+.12f),dark);
+            a.Box(p+Vector3.up*.19f,new Vector3(size.x+.11f,.37f,size.z+.11f),dark);
+            for(int k=0;k<4;k++){
+                var outwards=k==0?Vector3.right:k==1?Vector3.left:k==2?Vector3.forward:Vector3.back;
+                var along=Vector3.Cross(outwards,Vector3.up);
+                float width=k<2?size.z:size.x;
+                var face=center+outwards*((k<2?size.x:size.z)*.5f);
+                var cut=face+outwards*.018f;
+                Mark37(a,cut,Vector3.up*(h*.32f),along*(width*.36f),dark);
+                for(int j=-2;j<=2;j++)
+                    Mark37(a,cut+outwards*.017f+Vector3.up*(j*h*.108f),Vector3.up*(h*.027f),
+                        along*(width*.32f),j==1&&h>5?Pigment(0xfd7b29,.45f):FieldArt.Steel);
+                for(int s=-1;s<=1;s+=2)
+                    Mark37(a,cut+along*(width*s*.426f)-Vector3.up*.16f,Vector3.up*(h*.39f),
+                        along*(width*.042f),oxide);
+                Mark37(a,face+outwards*.078f+Vector3.up*(h*.5f-.38f),Vector3.up*.075f,along*(width*.31f),FieldArt.Ice);
+            }
+            for(int i=-1;i<=1;i++){
+                var strip=p+Vector3.up*(h+.014f)+Vector3.right*(i*size.x*.25f);
+                Mark37(a,strip,Vector3.forward*(size.z*.35f),Vector3.right*(size.x*.092f),FieldArt.Steel);
+            }
+        }
 
         // The open channel under the crossings carries molten steel. The crane
         // rails and furnace stacks beyond the banks are outside the play area.
@@ -35,6 +133,13 @@ namespace TankiIntegration
                     for(int j=0;j<6;j++)
                         mill.Box(foot+Vector3.up*(1+3*j),new Vector3(2.18f,.23f,2.18f),j==5?core:rust);
                     mill.Box(foot+Vector3.up*18,new Vector3(14,1.4f,2.6f),rust);
+                    mill.Box(foot+new Vector3(-s*3.8f,13,0),new Vector3(.68f,10.5f,.74f),rust,0,42*s);
+                    var stack=p+new Vector3(69*s,0,22*k);
+                    mill.Lathe(stack,4.8f,4.2f,14,10,FieldArt.Steel,coal);
+                    for(int m=0;m<4;m++)
+                        mill.Lathe(stack+Vector3.up*(2.4f+3.5f*m),4.82f,4.82f,.36f,10,rust,rust);
+                    mill.Lathe(stack+Vector3.up*14,4.2f,2.26f,3.7f,10,coal,FieldArt.Steel);
+                    mill.Lathe(stack+Vector3.up*17.7f,2.3f,2.3f,.29f,10,core,hot);
                 }
                 mill.Box(p+new Vector3(0,17,50*s),new Vector3(54,.5f,1.4f),coal);
                 for(int i=-7;i<=7;i++)
@@ -56,6 +161,7 @@ namespace TankiIntegration
             readonly int bit;
             readonly bool deck;
             float age=-1;
+            public bool Moving=>age>=0;
             bool ruined,landed;
 
             public Collapse37(Transform anchor,Vector3 size,int index)
@@ -88,6 +194,14 @@ namespace TankiIntegration
                             panels.Box(rib,new Vector3(.12f,height,.24f),steel);
                             panels.Box(rib+Vector3.right*s*.07f,new Vector3(.05f,height*.32f,.14f),warning);
                         }
+                        // A dark, striped safety band distinguishes fragile
+                        // shutters from nearby armour and solid grey presses.
+                        var band=new Vector3(x+s*.078f,height*.54f,0);
+                        Mark37(panels,band,Vector3.up*.29f,Vector3.forward*(depth*s*.44f),dark);
+                        int stripes=(int)(depth*.45f);
+                        for(int j=-stripes;j<=stripes;j++)
+                            Mark37(panels,band+new Vector3(s*.02f,0,j*.81f),new Vector3(0,.246f,.14f),
+                                Vector3.forward*(s*.17f),warning);
                         for(int j=0;j<5;j++)
                             rubble.Box(new Vector3(.27f*(j-2)+s*.6f,.03f,s*(depth*.39f+j*.09f)),
                                 new Vector3(.34f,.14f+.034f*j,.58f),j%2==0?dark:steel,j*39,12);
@@ -121,6 +235,19 @@ namespace TankiIntegration
                 chunks=new Transform[deck?2:mobile?2:4];
                 for(int j=0;j<chunks.Length;j++)
                 {
+                    if(j>0){
+                        // Identical fragments share a single owner mesh. All
+                        // pieces have the scene parent and expire together.
+                        var clone=new GameObject("Plate instance");
+                        clone.transform.SetParent(anchor.parent,false);
+                        clone.AddComponent<MeshFilter>().sharedMesh=chunks[0].GetComponent<MeshFilter>().sharedMesh;
+                        var renderer=clone.AddComponent<MeshRenderer>();
+                        renderer.sharedMaterial=chunks[0].GetComponent<MeshRenderer>().sharedMaterial;
+                        renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                        clone.SetActive(false);
+                        chunks[j]=clone.transform;
+                        continue;
+                    }
                     var fragment=new FieldArt.Parts();
                     float width=deck?8:size.x*.57f;
                     float length=deck?depth:depth*.36f;

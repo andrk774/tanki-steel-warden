@@ -108,7 +108,7 @@
    row.querySelector('b').textContent=fmt(Math.round(v[id]*10)/10)+(id==='speed'?t(' м/с',' m/s'):'');
   }
   get('.orbit span').textContent=t('Вращайте танк мышью','Drag to rotate');
-  get('.version').textContent='v37 · '+t('Титаны','Titans');
+  get('.version').textContent='v37.1 · '+t('Титаны','Titans');
   labels();dock();
  }
  hu.addEventListener('click',e=>{

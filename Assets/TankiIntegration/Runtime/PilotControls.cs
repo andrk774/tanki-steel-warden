@@ -125,7 +125,10 @@ namespace TankiIntegration
                 sampleSeconds=0;sampleFrames=0;return;
             }
             sampleSeconds+=Time.unscaledDeltaTime;sampleFrames++;
-            if(sampleSeconds<2)return;
+            // Reach a sustainable tier sooner on a cold foundry spawn. Keep
+            // the two-second window once the initial quality choice is made.
+            bool foundry=cup!=null&&cup.atlas==8;
+            if(sampleSeconds<(foundry&&budget.tier<2&&PilotControls.Adaptive?1.0f:2f))return;
             float fps=sampleFrames/sampleSeconds;
             sampleFrames=0;sampleSeconds=0;
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -157,6 +160,11 @@ namespace TankiIntegration
             }
             // Skip one framebuffer resize on economy devices. Keep the HUD resolution floor.
             float next=tier==0?1:PilotControls.Target<=45?(tier==1?.82f:.65f):tier==1?.9f:tier==2?.78f:.65f;
+            if(foundry&&tier>=2&&PilotControls.Target<=45){
+                // Keep a legible floor. The instruments live in native-resolution DOM.
+                float floor=Mathf.Min(1,220f/Mathf.Max(1,initialHeight));
+                next=Mathf.Max(floor,tier==2?.71f:.615f);
+            }
             if(next==resolutionScale)return;
             resolutionScale=next;
             requestedWidth=Mathf.Max(1,Mathf.RoundToInt(initialWidth*next));

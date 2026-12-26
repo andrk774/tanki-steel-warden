@@ -4,11 +4,23 @@ Shader "Steel Warden/Field metal" {
   Tags { "RenderType"="Opaque" }
   CGPROGRAM
   #pragma surface surf Lambert noforwardadd
-  #pragma multi_compile_local __ STEEL_DECK
+  #pragma multi_compile_local __ STEEL_DECK MILL_DECK
   sampler2D _Road,_SWAlloy,_SWSlab;
   struct Input { float4 color : COLOR; float3 worldPos; };
 
   void surf(Input i,inout SurfaceOutput o) {
+   #if defined(MILL_DECK)
+   // The coarse aggregate already carries dirt and wear. Retain slab joints
+   // and sheen in a single fetch on the mobile foundry floor.
+   float2 tile=i.worldPos.xz;
+   half3 grain=tex2D(_Road,tile*.11).rgb;
+   float2 seamWidth=abs(frac(tile*.25)-.5);
+   half groove=smoothstep(.48,.499,max(seamWidth.x,seamWidth.y))*saturate(1-length(fwidth(tile)));
+   half wet=smoothstep(.57,.87,grain.g);
+   o.Albedo=i.color.rgb*clamp(.54+grain*.98,.55,1.35)*(1-.23*groove-.18*wet);
+   o.Emission=half3(.025,.045,.067)*wet+i.color.rgb*i.color.a;
+   o.Alpha=1;
+   #else
    float3 face=cross(ddy(i.worldPos),ddx(i.worldPos));
    half side=1-saturate(abs(face.y)*rsqrt(max(dot(face,face),1e-16)));
    float2 coord=i.worldPos.xz+i.worldPos.y;
@@ -31,6 +43,7 @@ Shader "Steel Warden/Field metal" {
    #endif
    o.Emission=i.color.rgb*i.color.a*1.45;
    o.Alpha=1;
+   #endif
   }
   ENDCG
  }
