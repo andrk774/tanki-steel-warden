@@ -407,6 +407,46 @@ var require_iron = __commonJS({
   }
 });
 
+// network/titans.cjs
+var require_titans = __commonJS({
+  "network/titans.cjs"(exports2, module2) {
+    "use strict";
+    var ATLAS = 8;
+    var TEAM_SIZE = 6;
+    var WALKER = 1;
+    var HEAVY = 2;
+    var valid = (rig) => rig === WALKER || rig === HEAVY;
+    function equipBot(bot, team) {
+      const walkers = team.filter((p) => p.rig === WALKER).length;
+      bot.rig = 2 * walkers <= team.length ? WALKER : HEAVY;
+      bot.name = (bot.rig === WALKER ? "\u0428\u0430\u0433\u043E\u0445\u043E\u0434 " : "\u0422\u044F\u0436\u0451\u043B\u044B\u0439 ") + bot.botIndex;
+    }
+    function spawn(p) {
+      if (p.rig === HEAVY) {
+        p.hp = p.maxHP = Math.round(p.maxHP * 1.55);
+        p.maxSpeed *= 0.8;
+        p.mass *= 1.45;
+      } else {
+        p.maxSpeed *= 1.12;
+        p.mass *= 0.85;
+      }
+      p.repair = 0;
+      p.repairSupply = p.maxHP * 0.25;
+    }
+    function drones(room, dt) {
+      for (const p of room.players.values()) {
+        p.repair = 0;
+        if (p.hp <= 0 || p.hp >= p.maxHP || p.disconnectedUntil || p.falling || p.flight || p.carrier || p.empUntil > room.elapsed || room.elapsed - p.lastHit < 5 || p.repairSupply <= 0) continue;
+        const amount = Math.min(p.maxHP * 0.02 * dt, p.maxHP - p.hp, p.repairSupply);
+        p.hp = Math.min(p.maxHP, p.hp + amount);
+        p.repairSupply -= amount;
+        p.repair = 1;
+      }
+    }
+    module2.exports = { ATLAS, TEAM_SIZE, WALKER, HEAVY, valid, equipBot, spawn, drones };
+  }
+});
+
 // network/equipment-series.cjs
 var require_equipment_series = __commonJS({
   "network/equipment-series.cjs"(exports2, module2) {
@@ -1016,6 +1056,7 @@ var require_simulation = __commonJS({
   "network/simulation.cjs"(exports2, module2) {
     "use strict";
     var iron = require_iron();
+    var titans = require_titans();
     var { V, capsule } = require_geometry();
     var { weaponBase } = require_equipment_series();
     var progression = require_progression();
@@ -1156,6 +1197,7 @@ var require_simulation = __commonJS({
         p.contributions?.clear();
         Object.assign(p, choices[0], { carrier: false, engineUntil: 0, trackUntil: 0, jamUntil: 0, jamReady: 0, glance: 0, droneUntil: 0, yaw: 0, aim: 0, desiredAim: 0, pitch: 0, hp: h.hp * (1 + 0.08 * (p.hullLevel || 0)), maxHP: h.hp * (1 + 0.08 * (p.hullLevel || 0)), shield: h.shield, maxShield: h.shield, maxSpeed: h.speed * (1 + 0.02 * (p.hullLevel || 0)), mass: h.mass, speed: 0, driftSpeed: 0, turnSpeed: 0, drive: 0, turn: 0, fire: false, cooldown: 1, reloadDuration: 1, charge: 0, charging: false, respawn: 0, lastHit: -20, impact: { x: 0, y: 0, z: 0 }, normal: { x: 0, y: 1, z: 0 }, barrel: 0 });
         if (room.operation) iron.spawn(p);
+        if (room.atlas === titans.ATLAS) titans.spawn(p);
         if (room.atlas) p.yaw = p.aim = p.desiredAim = Math.atan2(-p.x, -p.z);
         return true;
       }
@@ -1443,7 +1485,7 @@ var require_simulation = __commonJS({
           scores: room.scores,
           draw: !!room.draw,
           devices: (room.devices || []).map((d) => ({ id: d.id, kind: d.kind, x: d.x, y: d.y, z: d.z })),
-          players: [...room.players.values()].filter((p) => !viewer || p === viewer || !modules.active(p, 1, room.elapsed) || modules.active(viewer, 9, room.elapsed)).map((p) => ({ ...Object.fromEntries(["id", "name", "hull", "gun", "team", "x", "y", "z", "yaw", "aim", "pitch", "hp", "maxHP", "shield", "maxShield", "maxSpeed", "speed", "kills", "assists", "captures", "deaths", "respawn", "charge", "warp"].map((k) => [k, p[k]])), bearing: p.incomingYaw || 0, engine: p.engineUntil > room.elapsed, track: p.trackUntil > room.elapsed, jammed: p.hp > 0 && p.jamUntil > room.elapsed, glance: p.glance || 0, droneSeconds: p.hp > 0 && p.droneUntil > room.elapsed ? p.droneUntil - room.elapsed : void 0, protection: p.hp > 0 ? Math.max(0, (p.protectedUntil || 0) - room.elapsed) : 0, reloadProgress: p === viewer ? clamp(1 - p.cooldown / (p.reloadDuration || 1), 0, 1) : void 0, moduleSlots: p === viewer ? p.moduleSlots : void 0, moduleCooldowns: p === viewer ? p.moduleSlots?.slice(0, 4).map((id) => Math.max(0, (p.moduleReady?.[id] || 0) - room.elapsed)) : void 0, moduleActive: p === viewer ? p.moduleSlots?.slice(0, 4).map((id) => Math.max(0, (p.moduleEnds?.[id] || 0) - room.elapsed)) : void 0 })),
+          players: [...room.players.values()].filter((p) => !viewer || p === viewer || !modules.active(p, 1, room.elapsed) || modules.active(viewer, 9, room.elapsed)).map((p) => ({ ...Object.fromEntries(["id", "name", "hull", "gun", "team", "x", "y", "z", "yaw", "aim", "pitch", "hp", "maxHP", "shield", "maxShield", "maxSpeed", "speed", "kills", "assists", "captures", "deaths", "respawn", "charge", "warp"].map((k) => [k, p[k]])), ...room.atlas === titans.ATLAS ? { rig: p.rig, repair: room.finished ? 0 : p.repair } : {}, bearing: p.incomingYaw || 0, engine: p.engineUntil > room.elapsed, track: p.trackUntil > room.elapsed, jammed: p.hp > 0 && p.jamUntil > room.elapsed, glance: p.glance || 0, droneSeconds: p.hp > 0 && p.droneUntil > room.elapsed ? p.droneUntil - room.elapsed : void 0, protection: p.hp > 0 ? Math.max(0, (p.protectedUntil || 0) - room.elapsed) : 0, reloadProgress: p === viewer ? clamp(1 - p.cooldown / (p.reloadDuration || 1), 0, 1) : void 0, moduleSlots: p === viewer ? p.moduleSlots : void 0, moduleCooldowns: p === viewer ? p.moduleSlots?.slice(0, 4).map((id) => Math.max(0, (p.moduleReady?.[id] || 0) - room.elapsed)) : void 0, moduleActive: p === viewer ? p.moduleSlots?.slice(0, 4).map((id) => Math.max(0, (p.moduleEnds?.[id] || 0) - room.elapsed)) : void 0 })),
           shots: room.shots,
           projectiles: room.projectiles.map((b) => ({ id: b.id, position: b.position }))
         };
@@ -1464,7 +1506,7 @@ var require_atlas = __commonJS({
     var { geometry } = require_geometry();
     var { createSimulation } = require_simulation();
     var Y = 240;
-    var names = ["", "\u041F\u0435\u0441\u0447\u0430\u043D\u044B\u0439 \u0440\u0443\u0431\u0435\u0436", "\u041F\u0440\u043E\u043C\u0437\u043E\u043D\u0430", "\u0426\u0438\u0442\u0430\u0434\u0435\u043B\u044C", "\u0410\u0440\u043A\u0442\u0438\u043A\u0430", "\u041C\u0435\u0433\u0430\u043F\u043E\u043B\u0438\u0441", "\u041F\u0440\u0438\u043F\u044F\u0442\u044C", "\u0412\u0443\u043B\u043A\u0430\u043D"];
+    var names = ["", "\u041F\u0435\u0441\u0447\u0430\u043D\u044B\u0439 \u0440\u0443\u0431\u0435\u0436", "\u041F\u0440\u043E\u043C\u0437\u043E\u043D\u0430", "\u0426\u0438\u0442\u0430\u0434\u0435\u043B\u044C", "\u0410\u0440\u043A\u0442\u0438\u043A\u0430", "\u041C\u0435\u0433\u0430\u043F\u043E\u043B\u0438\u0441", "\u041F\u0440\u0438\u043F\u044F\u0442\u044C", "\u0412\u0443\u043B\u043A\u0430\u043D", "\u041B\u0438\u0442\u0435\u0439\u043D\u044B\u0439 \u0446\u0435\u0445"];
     var plans = [
       [],
       [[17, -12, 8, 4, 4], [37, 15, 4, 14, 6], [42, -18, 10, 3, 3], [55, 4, 5, 10, 6]],
@@ -1473,12 +1515,15 @@ var require_atlas = __commonJS({
       [[19, -16, 5, 6, 4], [36, 8, 5, 6, 5], [54, -8, 5, 6, 4], [42, 29, 10, 4, 6]],
       [[18, 10, 5, 6, 15], [30, -11, 6, 7, 19], [46, 11, 7, 8, 18], [53, -13, 7, 6, 16], [55, 31, 6, 8, 11]],
       [[21, -13, 15, 4, 9], [38, 12, 4, 12, 13], [44, -21, 4, 14, 9], [56, 10, 5, 13, 7], [32, 32, 9, 5, 4]],
-      [[22, 14, 6, 4, 4], [39, -8, 6, 7, 7], [51, 21, 6, 7, 6], [56, -31, 5, 7, 9]]
+      [[22, 14, 6, 4, 4], [39, -8, 6, 7, 7], [51, 21, 6, 7, 6], [56, -31, 5, 7, 9]],
+      // Twin furnaces. The gantry, a roofed casting line and the broad central
+      // transfer platform remain separate lanes even when every shutter opens.
+      [[18, -11, 9, 4, 5], [36, -18, 6, 11, 12], [33, 20, 5, 8, 7], [54, 12, 7, 4, 4], [57, -16, 4, 8, 9]]
     ];
     var inside = (t, x, z, pad = 0) => Math.abs(t[0] - x) <= t[2] / 2 + pad && Math.abs(t[1] - z) <= t[3] / 2 + pad;
     function layout(n) {
       if (!Number.isInteger(n) || !names[n]) throw Error("unknown_atlas");
-      const lane = [0, 24, 28, 26, 30, 22, 24, 28][n], width = [0, 14, 12, 18, 20, 12, 16, 14][n];
+      const lane = [0, 24, 28, 26, 30, 22, 24, 28, 28][n], width = [0, 14, 12, 18, 20, 12, 16, 14, 18][n];
       const tiles = [
         [0, 0, 16, width, 0, 1, -1, -1],
         [0, -lane, 16, 14, 0, 1, -1, -1],
@@ -1494,6 +1539,7 @@ var require_atlas = __commonJS({
           [49 * s, -41, 6, 6, 7, 0, 0, -1],
           [10 * s, lane - 6, 3, 3, 2, 4, 0, s < 0 ? 3 : 4]
         );
+        if (n === 8) tiles.push([34 * s, -8, 3, 8, 2, 4, 0, s < 0 ? 5 : 6]);
         for (const z of [-lane - 7, -lane + 7]) tiles.push([9 * s, z, 5, 2, 8, 7, 0, -1]);
         for (const [x, z, w, d, h] of plans[n]) {
           const px = Math.abs(z - 12) < d / 2 + 3 && x - w / 2 < 22 ? Math.ceil(23 + w / 2) : x;
@@ -1505,6 +1551,8 @@ var require_atlas = __commonJS({
     function arena(r, rules, routes, faces) {
       const { lane, width, tiles } = layout(r.atlas);
       const state = r.field = { broken: 0, strike: 0, rockX: 0, rockZ: 0, eta: 12, hitX: 0, hitZ: 0, tiles: tiles.flat() };
+      const foundry = r.atlas === 8, processed = foundry ? /* @__PURE__ */ new WeakSet() : null;
+      if (foundry) state.cracked = 0;
       const solid = (t) => t[7] < 0 || !(state.broken & 1 << t[7]);
       const blocks = tiles.filter((t) => [1, 2, 8].includes(t[4]));
       const pads = tiles.filter((t) => t[4] === 6 || t[4] === 7);
@@ -1583,12 +1631,18 @@ var require_atlas = __commonJS({
       ctx.step = (dt) => {
         let changed = false;
         for (const hit of r.shots) {
-          if (!hit.impact) continue;
+          if (!hit.impact || processed?.has(hit)) continue;
+          if (processed) processed.add(hit);
           const b = hit.b;
           for (const t of tiles) if (t[7] >= 0 && solid(t) && inside(t, b.x, b.z, 0.55) && b.y >= Y + t[6] - 0.55 && b.y <= Y + t[6] + t[5] + 0.55) {
-            state.broken |= 1 << t[7];
-            if (t[7] >= 3 || t[7] === 0) state.broken |= 25;
+            const bit = 1 << t[7], mask = bit & 25 ? 25 : bit;
+            if (foundry && !(state.cracked & mask)) {
+              state.cracked |= mask;
+              break;
+            }
+            state.broken |= mask;
             changed = true;
+            if (foundry) break;
           }
         }
         if (changed) rebuild();
@@ -1657,6 +1711,7 @@ var require_cup = __commonJS({
     var { award } = require_progression();
     var iron = require_iron();
     var atlas = require_atlas();
+    var titans = require_titans();
     var sectors = {
       AuroraBattle: { title: "\u0420\u0430\u0434\u0430\u0440 \xAB\u0410\u0432\u0440\u043E\u0440\u0430\xBB", base: [36, 0], cover: [[17, -6, 5, 3], [46, 7, 4, 3], [17, 33, 5, 3]], grid: true },
       GlacierBattle: { title: "\u041B\u0435\u0434\u043E\u0432\u0430\u044F \u043F\u0435\u0440\u0435\u043F\u0440\u0430\u0432\u0430", base: [36, 0], cover: [[20, 5, 5, 3], [43, -7, 4, 3], [19, 29, 5, 4]], grid: true },
@@ -1846,19 +1901,24 @@ var require_cup = __commonJS({
       r.week = week();
       r.dropNo = 0;
     }
+    function sideSize(r, team) {
+      return r.atlas === titans.ATLAS ? titans.TEAM_SIZE : iron.size(r, team);
+    }
     function capacity(r) {
-      return iron.size(r, 0) + iron.size(r, 1);
+      return sideSize(r, 0) + sideSize(r, 1);
     }
     function fill(r, sim) {
       if (r.finished) return;
       for (let team = 0; team < 2; team++) {
         const group = [...r.players.values()].filter((p) => p.team === team);
-        for (let n = group.length; n < iron.size(r, team); n++) {
+        for (let n = group.length; n < sideSize(r, team); n++) {
           const k = ++r.serial;
           const bot = { id: "cpu" + k, name: "\u0411\u043E\u0442 " + k, bot: true, team, hull: ["Hunter", "Viking", "Titan"][k % 3], gun: ["Smoky", "Twins", "Railgun"][k % 3], kills: 0, deaths: 0, captures: 0, assists: 0, lastInput: 0, hp: 0, ws: { readyState: 3 }, moduleSlots: [], moduleLevels: [], botIndex: k, botDamage: 0.34 };
           if (r.operation) iron.equip(r, bot, n);
+          if (r.atlas === titans.ATLAS) titans.equipBot(bot, group);
           if (!sim.spawn(bot, r)) break;
           r.players.set(bot.id, bot);
+          group.push(bot);
         }
       }
     }
@@ -1868,7 +1928,11 @@ var require_cup = __commonJS({
       p.team = humans.filter((t) => !t.team).length <= humans.length / 2 ? 0 : 1;
       const side = all.filter((t) => t.team === p.team);
       const bot = side.filter((t) => t.bot).sort((a, b) => Number(r.flags.some((f) => f.bearer === a.id)) - Number(r.flags.some((f) => f.bearer === b.id)))[0];
-      if (side.length >= 10 && !bot) return false;
+      if (side.length >= sideSize(r, p.team) && !bot) return false;
+      if (r.atlas === titans.ATLAS) {
+        p.rig = r.reservedRig?.get(p.accountId);
+        if (!titans.valid(p.rig)) return false;
+      }
       if (bot) r.players.delete(bot.id);
       if (!ctx.sim.spawn(p, r)) {
         if (bot) r.players.set(bot.id, bot);
@@ -2106,6 +2170,7 @@ var require_cup = __commonJS({
           }
         }
       }
+      if (r.atlas === titans.ATLAS) titans.drones(r, dt);
       if (r.atlas && r.gold && ctx.map.floor(r.gold.p.x, r.gold.p.z) == null) r.gold = null;
       if (r.elapsed >= r.nextDrop) {
         const spots = ctx.drops || [];
@@ -6324,7 +6389,8 @@ var require_lobby = __commonJS({
     "use strict";
     var crypto = require("node:crypto");
     var cup = require_cup();
-    var capacity = (r) => r.operation ? 1 : r.front ? 20 : CAPACITY;
+    var titans = require_titans();
+    var capacity = (r) => r.operation ? 1 : r.front ? cup.capacity(r) : CAPACITY;
     var CAPACITY = 8;
     var LEASE_MS = 12e4;
     function createLobby(rooms, maps, { clock = Date.now } = {}) {
@@ -6332,10 +6398,14 @@ var require_lobby = __commonJS({
       const humanPlayers = (room) => [...room.players.values()].filter((p) => !p.bot);
       const activeRoom = (id) => [...rooms.entries()].find(([, r]) => humanPlayers(r).some((p) => p.accountId === id));
       const reservation = (id) => [...rooms.entries()].find(([, r]) => r.reservations?.has(id));
+      function unreserve(room, id) {
+        room?.reservations?.delete(id);
+        room?.reservedRig?.delete(id);
+      }
       function cleanup() {
         const now = clock();
         for (const [name, room] of rooms) {
-          for (const [id, expires] of room.reservations || []) if (expires <= now || room.finished) room.reservations.delete(id);
+          for (const [id, expires] of room.reservations || []) if (expires <= now || room.finished) unreserve(room, id);
           if (!room.players.size && !room.reservations?.size && !room.seats?.size) rooms.delete(name);
         }
         for (const [id, i] of invitations) {
@@ -6352,32 +6422,40 @@ var require_lobby = __commonJS({
         return occupancy(room, id) < capacity(room);
       }
       function release(id) {
-        for (const room of rooms.values()) room.reservations?.delete(id);
+        for (const room of rooms.values()) unreserve(room, id);
         for (const [key, i] of invitations) if (i.to === id) invitations.delete(key);
       }
-      function reserve(name, p) {
+      function reserve(name, p, rig) {
         const room = rooms.get(name);
         if (!room || !listed(room) || !canJoin(room, p.id)) throw Error("room_unavailable");
         const active = activeRoom(p.id);
         if (active) throw Error("already_in_battle");
+        if (room.atlas === titans.ATLAS) {
+          if (rig === void 0) rig = room.reservedRig?.get(p.id) ?? titans.WALKER;
+          if (!titans.valid(rig)) throw Error("unknown_rig");
+        }
         release(p.id);
         room.reservations ??= /* @__PURE__ */ new Map();
         const expires = clock() + LEASE_MS;
         room.reservations.set(p.id, expires);
+        if (room.atlas === titans.ATLAS) {
+          (room.reservedRig ??= /* @__PURE__ */ new Map()).set(p.id, rig);
+          return { room: name, map: room.map, expires, rig };
+        }
         return { room: name, map: room.map, expires };
       }
-      function quick(p, map, front = false, operation = 0, atlas = 0, night = false) {
+      function quick(p, map, front = false, operation = 0, atlas = 0, night = false, rig) {
         if (!maps.has(map)) throw Error("unknown_map");
         if (activeRoom(p.id)) throw Error("already_in_battle");
         const own = reservation(p.id);
-        if (own && (own[1].atlas || 0) === atlas && !!own[1].night === night && (own[1].operation || 0) === operation && !!own[1].front === front && own[1].map === map && listed(own[1])) return reserve(own[0], p);
+        if (own && (own[1].atlas || 0) === atlas && !!own[1].night === night && (own[1].operation || 0) === operation && !!own[1].front === front && own[1].map === map && listed(own[1])) return reserve(own[0], p, rig);
         const candidates = [...rooms].filter(([, r]) => !operation && !r.operation && (r.atlas || 0) === atlas && !!r.night === night && !!r.front === front && r.map === map && listed(r) && canJoin(r, p.id));
         candidates.sort((a, b) => Number(a[1].started) - Number(b[1].started) || occupancy(b[1]) - occupancy(a[1]));
-        if (candidates.length) return reserve(candidates[0][0], p);
+        if (candidates.length) return reserve(candidates[0][0], p, rig);
         if (rooms.size >= 64) throw Error("server_busy");
         const name = (front ? "cup-" : "sw-") + crypto.randomBytes(5).toString("hex");
         rooms.set(name, { ...front ? { atlas, night, operation, front: true, teamBattle: true, mode: "ctf", serial: 0, scores: [0, 0], seats: /* @__PURE__ */ new Map() } : {}, id: crypto.randomUUID(), map, players: /* @__PURE__ */ new Map(), reservations: /* @__PURE__ */ new Map(), elapsed: 0, started: false, finished: false, shots: [], projectiles: [] });
-        return reserve(name, p);
+        return reserve(name, p, rig);
       }
       const mutual = (p, q) => q && q.id !== p.id && !(q.bannedUntil > clock()) && (p.friends || []).includes(q.id) && (q.friends || []).includes(p.id);
       function snapshot(p, accounts, group) {
@@ -6404,7 +6482,7 @@ var require_lobby = __commonJS({
           })),
           invitations: [...invitations].filter(([, i]) => i.to === p.id && mutual(p, accounts.find((q) => q.id === i.from))).map(([id, i]) => ({ id, from: accounts.find((q) => q.id === i.from).name, room: i.room, map: rooms.get(i.room).map, expires: i.expires })),
           friends: accounts.filter((q) => mutual(p, q)).map((q) => ({ id: q.id, name: q.name, busy: !!activeRoom(q.id) })),
-          reservation: own ? { ...own[1].atlas ? { atlas: own[1].atlas, night: own[1].night } : {}, ...own[1].operation ? { operation: own[1].operation } : {}, room: own[0], map: own[1].map, expires: own[1].reservations.get(p.id) } : null
+          reservation: own ? { ...own[1].reservedRig ? { rig: own[1].reservedRig.get(p.id) } : {}, ...own[1].atlas ? { atlas: own[1].atlas, night: own[1].night } : {}, ...own[1].operation ? { operation: own[1].operation } : {}, room: own[0], map: own[1].map, expires: own[1].reservations.get(p.id) } : null
         };
       }
       function handle(p, m, accounts, group = [p.id]) {
@@ -6414,8 +6492,9 @@ var require_lobby = __commonJS({
           case "list":
             break;
           case "atlas":
-            if (!Number.isInteger(m.atlas) || m.atlas < 1 || m.atlas > 7) throw Error("unknown_atlas");
-            joined = quick(p, "HeliosBattle", true, 0, m.atlas, m.night === true);
+            if (!Number.isInteger(m.atlas) || m.atlas < 1 || m.atlas > titans.ATLAS) throw Error("unknown_atlas");
+            if (m.atlas === titans.ATLAS && !titans.valid(m.rig)) throw Error("unknown_rig");
+            joined = quick(p, "HeliosBattle", true, 0, m.atlas, m.night === true, m.rig);
             break;
           case "iron":
             if (!Number.isInteger(m.operation) || m.operation < 1 || m.operation > 5 || !Object.hasOwn(cup.sectors, m.map)) throw Error("unknown_operation");
@@ -6429,7 +6508,7 @@ var require_lobby = __commonJS({
             joined = quick(p, m.map);
             break;
           case "join":
-            joined = reserve(m.room, p);
+            joined = reserve(m.room, p, m.rig);
             break;
           case "leave":
             release(p.id);
@@ -6466,7 +6545,7 @@ var require_lobby = __commonJS({
           case "decline": {
             const invite = invitations.get(m.id);
             if (!invite || invite.to !== p.id) throw Error("invitation_expired");
-            if (invite.heldByInvite) rooms.get(invite.room)?.reservations?.delete(p.id);
+            if (invite.heldByInvite) unreserve(rooms.get(invite.room), p.id);
             invitations.delete(m.id);
             break;
           }
@@ -6476,7 +6555,7 @@ var require_lobby = __commonJS({
         return { ...snapshot(p, accounts, group), joined, serverTime: clock() };
       }
       return { handle, cleanup, canJoin, consume(room, id) {
-        room.reservations?.delete(id);
+        unreserve(room, id);
         for (const [key, i] of invitations) if (i.to === id) invitations.delete(key);
       } };
     }
@@ -7244,6 +7323,6 @@ if (require.main === module) {
   if (!host) throw Error("\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u0435\u0441\u044C \u043A \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E\u0439 \u0441\u0435\u0442\u0438 Wi-Fi.");
   const port = Number(process.env.PORT || 8090), origin = "http://" + host + ":" + port;
   const game = createPolar(path.join(__dirname, "site"), origin);
-  game.listen(port, host, () => console.log("Steel Warden v36   " + origin + "/    Ctrl+C"));
+  game.listen(port, host, () => console.log("Steel Warden v37   " + origin + "/    Ctrl+C"));
 }
 module.exports = { createPolar };
