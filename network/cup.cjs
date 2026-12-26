@@ -4,6 +4,7 @@ const {createSimulation,wrap}=require('./simulation.cjs');
 const {award}=require('./progression.cjs');
 const iron=require('./iron.cjs');
 const atlas=require('./atlas.cjs');
+const titans=require('./titans.cjs');
 const sectors={
  AuroraBattle:{title:'Радар «Аврора»',base:[36,0],cover:[[17,-6,5,3],[46,7,4,3],[17,33,5,3]],grid:true},
  GlacierBattle:{title:'Ледовая переправа',base:[36,0],cover:[[20,5,5,3],[43,-7,4,3],[19,29,5,4]],grid:true},
@@ -161,17 +162,19 @@ function setup(r,ctx){
  r.flags=ctx.bases.map(home=>({home,pos:home,bearer:'',reset:0}));
  r.walls=ctx.walls;r.nextDrop=15;r.roundSeason=season();r.week=week();r.dropNo=0;
 }
-function capacity(r){return iron.size(r,0)+iron.size(r,1);}
+function sideSize(r,team){return r.atlas===titans.ATLAS?titans.TEAM_SIZE:iron.size(r,team);}
+function capacity(r){return sideSize(r,0)+sideSize(r,1);}
 function fill(r,sim){
  if(r.finished)return;
  for(let team=0;team<2;team++){
   const group=[...r.players.values()].filter(p=>p.team===team);
-  for(let n=group.length;n<iron.size(r,team);n++){
+  for(let n=group.length;n<sideSize(r,team);n++){
    const k=++r.serial;
    const bot={id:'cpu'+k,name:'Бот '+k,bot:true,team,hull:['Hunter','Viking','Titan'][k%3],gun:['Smoky','Twins','Railgun'][k%3],kills:0,deaths:0,captures:0,assists:0,lastInput:0,hp:0,ws:{readyState:3},moduleSlots:[],moduleLevels:[],botIndex:k,botDamage:.34};
    if(r.operation)iron.equip(r,bot,n);
+   if(r.atlas===titans.ATLAS)titans.equipBot(bot,group);
    if(!sim.spawn(bot,r))break;
-   r.players.set(bot.id,bot);
+   r.players.set(bot.id,bot);group.push(bot);
   }
  }
 }
@@ -181,7 +184,11 @@ function join(r,p,ctx){
  p.team=humans.filter(t=>!t.team).length<=humans.length/2?0:1;
  const side=all.filter(t=>t.team===p.team);
  const bot=side.filter(t=>t.bot).sort((a,b)=>Number(r.flags.some(f=>f.bearer===a.id))-Number(r.flags.some(f=>f.bearer===b.id)))[0];
- if(side.length>=10&&!bot)return false;
+ if(side.length>=sideSize(r,p.team)&&!bot)return false;
+ if(r.atlas===titans.ATLAS){
+  p.rig=r.reservedRig?.get(p.accountId);
+  if(!titans.valid(p.rig))return false;
+ }
  if(bot)r.players.delete(bot.id);
  if(!ctx.sim.spawn(p,r)){if(bot)r.players.set(bot.id,bot);return false;}
  p.protectedUntil=r.elapsed+2;
@@ -386,6 +393,7 @@ function advance(r,ctx,dt){
    if(r.scores[p.team]>=3){r.finished=true;r.early=true;r.projectiles.length=0;return;}
   }
  }
+ if(r.atlas===titans.ATLAS)titans.drones(r,dt);
  if(r.atlas&&r.gold&&ctx.map.floor(r.gold.p.x,r.gold.p.z)==null)r.gold=null;
  if(r.elapsed>=r.nextDrop){
   const spots=ctx.drops||[];

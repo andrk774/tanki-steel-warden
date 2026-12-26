@@ -507,7 +507,7 @@ namespace TankiIntegration
         [System.Serializable] public class CupWall {public Vector3 p,size;}
         [System.Serializable] public class CupDrop {public Vector3 p;public float high;public int kind;}
         [System.Serializable] public class CupFrame {
-            public int atlas,broken,strike;
+            public int atlas,broken,cracked,strike;
             public int[] tiles;
             public bool night;
             public float rockX,rockZ,hitX,hitZ,eta;
@@ -533,7 +533,7 @@ namespace TankiIntegration
         static readonly Color royal=new Color(.09f,.56f,1,.72f),ruby=new Color(1,.16f,.074f,.72f);
         void InstallCup(CupFrame state){
             if(state.atlas>0)BuildAtlas(state);
-            strips25=state.operation>0?0:PilotControls.Target==30?3:12;
+            strips25=state.operation>0?0:PilotControls.Target==30?3:state.atlas==8&&CompactFront?4:12;
             Debug.Log("IRON25 mode "+state.operation+" strips "+strips25);
             if(state.operation==3){
                 var ring=new FieldArt.Parts();

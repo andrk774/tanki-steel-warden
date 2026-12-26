@@ -52,6 +52,7 @@ namespace TankiIntegration
         MaterialPropertyBlock properties;
         public Vector3 Muzzle => turret.TransformPoint(muzzleLocal);
         Transform displayTurret, displayTip;
+        internal Transform TitanTop => displayTurret ? displayTurret : turret;
         Vector3 displayMount;
         BarrelStroke displayStroke;
         internal float networkPitch;

@@ -46,15 +46,21 @@ fs.mkdirSync(out,{recursive:true});
      const old=window.wardenPilot.packet;
      window.battleStates=0;
      window.wardenPilot.packet=function(msg){
+      if(msg.type==='welcome')window.localPilot=msg.id;
       if(msg.type==='state'){window.battleState=msg;window.battleStates++}
       return old.call(this,msg);
      };
     });
     await click('#steel-hangar [data-action=rooms]');
-    const card=scene==='ChernobylBattle'?'[data-cup=ChernobylBattle]':'[data-steel='+scene+']';
+    const rig=scene==='HeliosBattle'?Number(process.env.RIG||1):0;
+    const card=rig?'[data-rig="'+rig+'"]':scene==='ChernobylBattle'?'[data-cup=ChernobylBattle]':'[data-steel='+scene+']';
     await p.waitForSelector(card);await p.locator(card).scrollIntoViewIfNeeded();await save('rooms');
     await click(card);await p.waitForSelector('.sw-enter');
     assert.doesNotMatch(await p.locator('.sw-lobby-selected').innerText(),/undefined/);
+    if(rig){
+     assert.match(await p.locator('.sw-lobby-selected').innerText(),rig===1?/Шагоход/:/Бастион/);
+     await save('reservation');
+    }
     await click('.sw-enter');
     await p.waitForFunction(s=>document.body.dataset.tankiScene===s&&window.tankiArena?.readyState===1,scene);
     console.log('connected',scene);
@@ -84,7 +90,13 @@ fs.mkdirSync(out,{recursive:true});
       size:[canvas.width,canvas.height],fps:window.wardenMetrics.fps,rafHz:48000/window.bench.reduce((a,b)=>a+b),released:window.wardenPilot.read().slice(0,3)};
     });
     console.log(JSON.stringify({summary,errors}));
-    assert(summary.connected&&summary.scene===scene&&summary.tanks===20&&summary.adaptive===1);
+    assert(summary.connected&&summary.scene===scene&&summary.tanks===(rig?12:20)&&summary.adaptive===1);
+    if(rig){
+      const match=await p.evaluate(()=>({local:window.localPilot,players:window.battleState.players,arena:window.battleState.cup.atlas}));
+      assert.equal(match.arena,8);
+      assert.equal(match.players.find(a=>a.id===match.local).rig,rig);
+      for(const side of [0,1])assert.equal(match.players.filter(a=>a.team===side).length,6);
+    }
     assert.deepEqual(summary.released,[0,0,0]);assert.deepEqual(errors,[]);
     await save('battle');
    }catch(e){console.log('failure',scene,errors);console.log(e.message);await save('failed').catch(()=>{});throw e}finally{await p.close()}

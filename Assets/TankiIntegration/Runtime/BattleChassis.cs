@@ -106,6 +106,8 @@ namespace TankiIntegration
         {
             foreach(var belt in wardenTracks)
             {
+                // Walkers keep the aiming pivot but hide the complete belt assembly.
+                if(!belt.gameObject.activeInHierarchy)continue;
                 float offset=transform.InverseTransformPoint(belt.transform.position).x;
                 belt.Move((distance-turn*offset)/Mathf.Max(.001f,belt.transform.lossyScale.z));
             }
@@ -211,6 +213,7 @@ namespace TankiIntegration
             aerial?.Update(dt,acceleration,ForwardSpeed*TurnRate*Mathf.Deg2Rad,pitch,roll);
             foreach(var belt in wardenTracks)
             {
+                if(!belt.gameObject.activeInHierarchy)continue;
                 int i=belt.left?0:2;
                 float rear=travel[i].Position,front=travel[i+1].Position;
                 belt.Follow(transform,slope,heave,rear,front,frequency*1.7f,dt,

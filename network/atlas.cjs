@@ -4,7 +4,7 @@ const {createSimulation}=require('./simulation.cjs');
 // A self-contained battlefield above the host scene. All dimensions are metres.
 // x,z,width,depth,kind,height,base elevation relative to Y,breakable bit.
 const Y=240;
-const names=['','Песчаный рубеж','Промзона','Цитадель','Арктика','Мегаполис','Припять','Вулкан'];
+const names=['','Песчаный рубеж','Промзона','Цитадель','Арктика','Мегаполис','Припять','Вулкан','Литейный цех'];
 const plans=[
  [],
  [[17,-12,8,4,4],[37,15,4,14,6],[42,-18,10,3,3],[55,4,5,10,6]],
@@ -13,18 +13,22 @@ const plans=[
  [[19,-16,5,6,4],[36,8,5,6,5],[54,-8,5,6,4],[42,29,10,4,6]],
  [[18,10,5,6,15],[30,-11,6,7,19],[46,11,7,8,18],[53,-13,7,6,16],[55,31,6,8,11]],
  [[21,-13,15,4,9],[38,12,4,12,13],[44,-21,4,14,9],[56,10,5,13,7],[32,32,9,5,4]],
- [[22,14,6,4,4],[39,-8,6,7,7],[51,21,6,7,6],[56,-31,5,7,9]]
+ [[22,14,6,4,4],[39,-8,6,7,7],[51,21,6,7,6],[56,-31,5,7,9]],
+ // Twin furnaces. The gantry, a roofed casting line and the broad central
+ // transfer platform remain separate lanes even when every shutter opens.
+ [[18,-11,9,4,5],[36,-18,6,11,12],[33,20,5,8,7],[54,12,7,4,4],[57,-16,4,8,9]]
 ];
 const inside=(t,x,z,pad=0)=>Math.abs(t[0]-x)<=t[2]/2+pad&&Math.abs(t[1]-z)<=t[3]/2+pad;
 function layout(n){
  if(!Number.isInteger(n)||!names[n])throw Error('unknown_atlas');
- const lane=[0,24,28,26,30,22,24,28][n],width=[0,14,12,18,20,12,16,14][n];
+ const lane=[0,24,28,26,30,22,24,28,28][n],width=[0,14,12,18,20,12,16,14,18][n];
  const tiles=[[0,0,16,width,0,1,-1,-1],[0,-lane,16,14,0,1,-1,-1],
   [0,-lane,26,14,5,1,7,-1],[0,lane,16,12,3,1,5,0]];
  for(const s of [-1,1]){
   tiles.push([36*s,0,56,96,0,1,-1,-1],[18*s,lane,20,12,4,6,0,-1],
     [27*s,0,2,8,2,3,0,s<0?1:2],[16*s,12,6,5,6,0,0,-1],
     [49*s,-41,6,6,7,0,0,-1],[10*s,lane-6,3,3,2,4,0,s<0?3:4]);
+  if(n===8)tiles.push([34*s,-8,3,8,2,4,0,s<0?5:6]);
   for(const z of [-lane-7,-lane+7])tiles.push([9*s,z,5,2,8,7,0,-1]);
   for(const [x,z,w,d,h] of plans[n]){
    const px=Math.abs(z-12)<d/2+3&&x-w/2<22?Math.ceil(23+w/2):x;
@@ -36,6 +40,10 @@ function layout(n){
 function arena(r,rules,routes,faces){
  const {lane,width,tiles}=layout(r.atlas);
  const state=r.field={broken:0,strike:0,rockX:0,rockZ:0,eta:12,hitX:0,hitZ:0,tiles:tiles.flat()};
+ // Repeated ticks can see the same event before the outbound snapshot.
+ // A single shot may weaken a structure or destroy it, never both.
+ const foundry=r.atlas===8,processed=foundry?new WeakSet():null;
+ if(foundry)state.cracked=0;
  const solid=t=>t[7]<0||!(state.broken&(1<<t[7]));
  const blocks=tiles.filter(t=>[1,2,8].includes(t[4]));
  const pads=tiles.filter(t=>t[4]===6||t[4]===7);
@@ -94,12 +102,19 @@ function arena(r,rules,routes,faces){
  ctx.step=dt=>{
   let changed=false;
   for(const hit of r.shots){
-   if(!hit.impact)continue;
+   if(!hit.impact||processed?.has(hit))continue;
+   if(processed)processed.add(hit);
    const b=hit.b;
    for(const t of tiles)if(t[7]>=0&&solid(t)&&inside(t,b.x,b.z,.55)&&b.y>=Y+t[6]-.55&&b.y<=Y+t[6]+t[5]+.55){
-    state.broken|=1<<t[7];
-    if(t[7]>=3||t[7]===0)state.broken|=25;
+    // The deck and either pier share their damage and fail together.
+    const bit=1<<t[7],mask=(bit&25)?25:bit;
+    if(foundry&&!(state.cracked&mask)){
+     state.cracked|=mask;
+     break;
+    }
+    state.broken|=mask;
     changed=true;
+    if(foundry)break;
    }
   }
   if(changed)rebuild();

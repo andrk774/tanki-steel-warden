@@ -18,14 +18,14 @@ async function json(path){
  return res.json();
 }
 function arena(){
- return loading??=json('maps.json?v=36').then(maps=>{
+ return loading??=json('maps.json?v=37').then(maps=>{
   records=maps;
   return require('./arena.cjs').attachArena(new Bus(),{base:'/',maps,rules:maps.rules,lazyMaps:true,
    onRoundEnd:detail=>window.dispatchEvent(new CustomEvent('warden-round-end',{detail}))});
  }).catch(e=>{loading=null;throw e});
 }
 function sandbox(){
- return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=36')]).then(([,data])=>{
+ return sandboxLoad??=Promise.all([arena(),json('sandbox.json?v=37')]).then(([,data])=>{
   records.SandboxBattle=data;
  }).catch(e=>{sandboxLoad=null;throw e});
 }

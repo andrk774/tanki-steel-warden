@@ -33,6 +33,31 @@ async function connect(client,seat){
 }
 (async()=>{
  assert.equal((await fetch(url+'/player/sync')).status,401);
+ // Verify the packaged server with twelve independent guest sessions.
+ const pilots=await Promise.all(Array.from({length:12},session));
+ const crew=[];
+ for(let i=0;i<12;i++){
+  const rig=i<6?1:2;
+  const seat=(await pilots[i].lobby({action:'atlas',atlas:8,rig,night:false})).reservation;
+  assert.equal(seat.rig,rig);
+  const link=await connect(pilots[i],seat);
+  crew.push({seat,rig,link});
+ }
+ const ids=new Set(crew.map(c=>c.link.welcome.id));
+ assert.equal(ids.size,12);
+ const input=setInterval(()=>{for(const {link}of crew)if(link.socket.readyState===1)
+    link.socket.send(JSON.stringify({type:'input',drive:.6,turn:0,aim:0,pitch:0,fire:true}));},100);
+ try{
+  await until(()=>crew.every(({link})=>link.state?.started&&link.state.players.length===12&&link.state.players.every(p=>ids.has(p.id))),'twelve pilots failed to share a match');
+  const state=crew[0].link.state;
+  for(const team of [0,1])assert.equal(state.players.filter(p=>p.team===team).length,6);
+  for(const {link,rig,seat}of crew){
+   assert.equal(seat.room,crew[0].seat.room);
+   assert.equal(state.players.find(p=>p.id===link.welcome.id).rig,rig);
+  }
+  console.log('PASS Foundry, 12 independent network pilots, two teams of 6, both rigs');
+ }finally{clearInterval(input);for(const {link}of crew)link.socket.close(1000)}
+ await delay(350);
  const a=await session(),b=await session();
  assert.notEqual(a.me.id,b.me.id);
  for(const map of ['AuroraBattle','GlacierBattle']){

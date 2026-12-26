@@ -16,10 +16,13 @@ namespace TankiIntegration
         }
         void BuildAtlas(CupFrame f){
             int n=f.atlas-1;
+            bool mill=n==7;
+            int district=mill?1:n;
+            if(mill)fractures37=new Collapse37[7];
             cameraRig.farClipPlane=190;
-            sky26=Pigment(new[]{0xffd599,0x94acb5,0xc5c3b1,0xc2e6ff,0x746094,0xa2b493,0xaf483b}[n]);
-            var deck=Pigment(new[]{0xb98248,0x495c65,0x686758,0x92b6c9,0x333249,0x5b624e,0x45373d}[n]);
-            var trim=Pigment(new[]{0xffc563,0xff873c,0xe7bc62,0xb2ffff,0x3cffff,0xffcf54,0xff4314}[n],.52f);
+            sky26=Pigment(new[]{0xffd599,0x94acb5,0xc5c3b1,0xc2e6ff,0x746094,0xa2b493,0xaf483b,0xbc9882}[n]);
+            var deck=Pigment(new[]{0xb98248,0x495c65,0x686758,0x92b6c9,0x333249,0x5b624e,0x45373d,0x59626b}[n]);
+            var trim=Pigment(new[]{0xffc563,0xff873c,0xe7bc62,0xb2ffff,0x3cffff,0xffcf54,0xff4314,0xff9e32}[n],.52f);
             var dark=FieldArt.Ink;
             var scene=new FieldArt.Parts();
             var origin=new Vector3(0,AtlasY,0);
@@ -68,8 +71,15 @@ namespace TankiIntegration
                     parent.position=root;
                     breakables26[bit]=parent;
                 }
-                if(kind==1){
-                    int id=h<=4?(w>d?43:44):district27[n,(i/8)%3];
+                if(mill&&bit>=0){
+                    var fracture=fractures37[bit]=new Collapse37(parent,size,bit);
+                    if((f.broken&(1<<bit))!=0){
+                        // Late joiners see wreckage without replaying old blasts.
+                        parent.gameObject.SetActive(false);
+                        fracture.Ruin(false);
+                    }
+                }else if(kind==1){
+                    int id=h<=4?(w>d?43:44):district27[district,(i/8)%3];
                     Place27(id,p,new Vector3(w,h,d),0,parent);
                 }else if(kind==2){
                     int id=bit<=2?42:40;
@@ -114,7 +124,7 @@ namespace TankiIntegration
                 }else if(n==2){
                     skyline.Lathe(p,7,6,h*.5f,10,deck,FieldArt.Steel);
                     skyline.Lathe(p+Vector3.up*h*.5f,7,0,8,10,dark,deck);
-                }else if(n==1){
+                }else if(district==1){
                     skyline.Lathe(p,4,4,h*.6f,10,FieldArt.Steel,dark);
                     skyline.Lathe(p+Vector3.up*h*.6f,4,4,.7f,10,trim,trim);
                     skyline.Lathe(p,1.4f,1,h,8,deck,dark);
@@ -127,7 +137,7 @@ namespace TankiIntegration
                     skyline=new FieldArt.Parts();
                 }
             }
-            District27(n,origin);
+            District27(district,origin);
             if(n==6){
                 var rock=new FieldArt.Parts();
                 rock.Lathe(Vector3.zero,1.3f,.7f,2,7,dark,trim);
@@ -137,6 +147,7 @@ namespace TankiIntegration
                 warning26=warning.Build(transform,"Danger radius");
                 scene.Box(origin-Vector3.up*14,new Vector3(144,1,116),trim);
             }
+            if(mill)Foundry37(scene,origin);
             var ground28=scene.Build(transform,"Atlas "+f.title);
             var surface=ground28.GetComponent<MeshRenderer>();
             pavement28=new Material(surface.sharedMaterial);
@@ -153,6 +164,19 @@ namespace TankiIntegration
             for(int k=0;k<breakables26.Length;k++){
                 var piece=breakables26[k];if(!piece)continue;
                 bool gone=(cup.broken&(1<<k))!=0;
+                if(fractures37!=null){
+                    var fracture=fractures37[k];
+                    if(gone && piece.gameObject.activeSelf){
+                        piece.gameObject.SetActive(false);
+                        bool near=ViewDistanceSquared(piece.position)<(PilotControls.Busy?900f:3600f);
+                        fracture.Ruin(near||k==0);
+                        if(k!=3&&k!=4)effects.Explosion(piece.position+Vector3.up);
+                        if(near)effects.Crumble(piece.position);
+                    }
+                    if(fracture.Tick(Time.deltaTime,(cup.cracked&(1<<k))!=0)&&!PilotControls.Busy)
+                        effects.Crumble(piece.position+Vector3.up*.18f);
+                    continue;
+                }
                 if(piece.gameObject.activeSelf==gone){
                     piece.gameObject.SetActive(!gone);
                     if(gone)effects.Explosion(piece.position+Vector3.up);

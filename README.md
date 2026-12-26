@@ -1,6 +1,16 @@
-# Steel Warden v36 · Полярный фронт
+# Steel Warden v37 · Титаны
 
-**[Играть в v36 с ботами](https://andrk774.github.io/tanki-steel-warden/?v=36)** · [Пять операций и тактика](docs/IRON_LINE_RU.md) · [Запуск со счётчиком FPS](https://andrk774.github.io/tanki-steel-warden/?perf=1)
+**[Открыть игру](https://andrk774.github.io/tanki-steel-warden/?v=37)** · [Скачать WebGL и сервер для Wi-Fi](https://github.com/andrk774/tanki-steel-warden/archive/refs/heads/webgl-v37.zip) · [Карта, техника и проверки](docs/TITANS_V37.md)
+
+Зайдите в **Комнаты → Титаны · 6 × 6**. Выберите быстрого шагохода или тяжёлый танк «Бастион». В «Литейном цехе» разбейте ворота, обрушьте верхний мост или пройдите по крытой переправе. Между перестрелками дрон восстанавливает повреждённую броню. Для победы доставьте три флага.
+
+На GitHub Pages вы играете с ботами. Для матча до 12 игроков запустите **Network.cmd** или `node server.cjs --lan` из архива в доверенной сети Wi-Fi. Понадобится Node.js 22 или новее. Освободившиеся места займут боты.
+
+[![Шагоход и ремонтный дрон на ночной смене в Литейном цехе](docs/screenshots/v37-Walker.jpg)](docs/TITANS_V37.md#кадры-из-сборки)
+
+## v36 · Полярный фронт
+
+[Пять операций и тактика](docs/IRON_LINE_RU.md) · [Запуск со счётчиком FPS](https://andrk774.github.io/tanki-steel-warden/?perf=1)
 
 **[Открыть 3D-каталог всех 63 моделей](https://andrk774.github.io/tanki-steel-warden/catalog/)** · [Код и проверка](tools/catalog31/README.md)
 

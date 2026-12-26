@@ -33,11 +33,12 @@ async function join(map){
  assert.equal(await join('SandboxBattle'),'SandboxBattle');
  assert.equal(await join('SandboxBattle'),'SandboxBattle');
  assert.deepEqual(loads,['maps.json','sandbox.json','sandbox.json']);
- for(const key of [1,2,3,4,5,11,12,13,14,15,16,17,'AuroraBattle','GlacierBattle','StationBattle','BreakwaterBattle','MesaBattle']){
+ for(const key of [1,2,3,4,5,11,12,13,14,15,16,17,18,28,'AuroraBattle','GlacierBattle','StationBattle','BreakwaterBattle','MesaBattle']){
   const steel=typeof key==='string';
-  const operation=key>10?0:key,atlas=key>10?key-10:0;
+  const rig=key===18?1:key===28?2:0;
+  const operation=key>10?0:key,atlas=rig?8:key>10?key-10:0;
   const map=steel?key:atlas?'HeliosBattle':'ChernobylBattle';
-  const response=await api.fetch('/player/lobby',{body:JSON.stringify(steel?{action:'cup',map}:atlas?{action:'atlas',atlas,night:true}:{action:'iron',map,operation})});
+  const response=await api.fetch('/player/lobby',{body:JSON.stringify(steel?{action:'cup',map}:atlas?{action:'atlas',atlas,night:true,...(rig?{rig}:{})}:{action:'iron',map,operation})});
   const {reservation}=await response.json();
   if(steel)assert.equal(reservation.map,map);else assert.equal(atlas?reservation.atlas:reservation.operation,atlas||operation);
   const socket=new api.WebSocket('wss://example.org/arena');
@@ -56,7 +57,14 @@ async function join(map){
    console.log('PASS',map,'CTF, 20 tanks');
   }else if(atlas){
    assert.equal(last.cup.atlas,atlas);assert.ok(last.cup.tiles.length>100);assert.ok(last.cup.night);
-   assert.equal(last.players.length,20);assert.ok(last.players.every(t=>t.y>=230));
+   assert.equal(last.players.length,rig?12:20);assert.ok(last.players.every(t=>t.y>=230));
+   if(rig){
+    assert.equal(reservation.rig,rig);
+    assert.equal(last.players.filter(p=>p.team===1).length,6);
+    assert(last.players.every(p=>p.rig===1||p.rig===2));
+    assert.equal(last.players.find(p=>!p.id.startsWith('cpu')).rig,rig);
+    console.log('PASS Foundry guest seat',rig,'six on each team');
+   }
   }else{
    assert.equal(last.cup.operation,operation);assert.ok(last.cup.task);assert.ok(last.players.length<20);
   }
