@@ -7323,6 +7323,6 @@ if (require.main === module) {
   if (!host) throw Error("\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u0435\u0441\u044C \u043A \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E\u0439 \u0441\u0435\u0442\u0438 Wi-Fi.");
   const port = Number(process.env.PORT || 8090), origin = "http://" + host + ":" + port;
   const game = createPolar(path.join(__dirname, "site"), origin);
-  game.listen(port, host, () => console.log("Steel Warden v37   " + origin + "/    Ctrl+C"));
+  game.listen(port, host, () => console.log("Steel Warden v37.1   " + origin + "/    Ctrl+C"));
 }
 module.exports = { createPolar };
