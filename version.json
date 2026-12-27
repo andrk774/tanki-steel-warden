@@ -1,7 +1,7 @@
 {
-  "version": "38.1-field",
+  "version": "39.0-cinema",
   "release": "release-394d600b3ea0527f",
-  "sourceCommit": "eecf964447c3e65fa8cda671eac9df4b1f4ebeb1",
+  "sourceCommit": "68cbb46f49b32f984653a723f9f50039e719b9ed",
   "distributionCommit": "aaaabecedf75b5100b0a89426b0034a093c1b4c7",
   "sha256": {
     "auth.js": "bf5dd7325cecb0f32b316f5bb077047fc388f74b1ab57d08a480ce9a2dc40b1a",
@@ -9,10 +9,10 @@
     "guest.js": "881db1131e31de752bbeddaf1b130472bdcb3d18cf3fc127307932fd197d947f",
     "hangar.css": "725ac8f56db42fb86176a3162da07df9ee664d2207a2b948b3cb21129cb53dcb",
     "hangar.js": "ebee7cd536f80f4e3edc47e3d9d111fdb356f655da9339462c93be75bbcb6f82",
-    "index.html": "ffeb27363732c4a2eccc4402ec13c1227c324cf89b2bce5d515b9cfaecaf2178",
-    "lan-landing.js": "1033b690463fdd2b8c71a127673a55fbc40fa34baffca980feff157e1e33d7a4",
+    "index.html": "7de1d61b04ec94b888b7943f8f2533e3005cbdbe84666b29bcb729dc81df74a6",
+    "lan-landing.js": "559e04d8f55d25c553035e44bd722d93ef5c260acfdeaebc6e3079bc390a37a0",
     "lan-lobby.js": "29ee026970970df27d49598d010a6b1c2d7e3d898a0adbe623328400ea5d3075",
-    "landing.js": "cd53bc6ee8587f1ccb9f4fefa2ba2f15cb72c281cfb421b24a95931a12797704",
+    "landing.js": "ebcd3518032ab3228bead32ebe70782e3e85c9f0c25598a09ad1ee95072f9937",
     "league38.js": "89f6d13bb07fb85e5cddff3146130c429235cfdb95f2786e232364f092b5123c",
     "lobby.js": "be88726dac3e7225a49ad14ed13a925fb842299474615cec1eadcccf11491393",
     "media/fronts/Atlas1.webp": "fc72a4b26d9ae00c3dde0e51ab4ca52f87f2eb521bb8e1874a59bf4d112c0198",
@@ -47,14 +47,14 @@
     "media/fronts/StationBattle.webp": "3f21b62b08bd9d1ac9cadc971e75d61230b66bfc4b21b896dfd1c82a8d2f16b4",
     "media/fronts/VolcanoBattle.webp": "fd1daff9688094b0fc79770d66f7f52fa3dadbbd29a4736d50446351414618cc",
     "media/titan37.webp": "3681ff7c9fd3040569a10674dd744e851c1c7edbbf6ca371fe291c5a15c6c674",
-    "pilot.js": "e7238fe80482aaef6465b042dbfda1e78ccccb1401e15abe643127efa5bdb528",
+    "pilot.js": "394852fb92c48d321d3b67b5dae3d7d1e916816fd804c44faad4a5b673d6afdf",
     "release-394d600b3ea0527f/Build/WebGLStaging.data": "79cff1861dcc51cdbfa5aa2b43c2ff6f541ba68a3b165865d75d156226fbd0ec",
     "release-394d600b3ea0527f/Build/WebGLStaging.framework.js": "e72a8b5268490cbf2d575bcc18ecf27554d3f6fe7de3ad57446c2cb7a270aeb0",
     "release-394d600b3ea0527f/Build/WebGLStaging.loader.js": "79ee6f3789547de07b8b53eae3a7ec68f9eabfaeffae63c93bef62f42191a695",
     "release-394d600b3ea0527f/Build/WebGLStaging.wasm": "71e5870528459adbcbe0a4f8ef94b5029e53ecf938af56d30224d4e31fe297f0",
     "skills38.js": "e3f4b0f290c71993098880570446a9f268dff4831e4a86baa6ee0902be7b4982",
-    "pilot.css": "a371dd120c03e52cb3ece615e8e1ecd46676b5ee8a26669363cefa69f68729fd"
+    "pilot.css": "e841d5496c2bc211543010b9a3b08cbe18979293e091c213c91d6b8d12f56d92"
   },
   "unitySourceCommit": "ee9206f5a109c4fd8bac6c6259132e07bed23fa8",
-  "webUiSourceCommit": "eecf964447c3e65fa8cda671eac9df4b1f4ebeb1"
+  "webUiSourceCommit": "68cbb46f49b32f984653a723f9f50039e719b9ed"
 }

@@ -11,7 +11,7 @@
  const light=handheld||economical;
  const defaults={keys:['KeyW','KeyS','KeyA','KeyD','Space','Digit1','Digit2','Digit3','Digit4','KeyP'],
   sensitivity:100,dead:18,scale:100,touch:handheld,left:false,invert:false,
-  signals:true,reverseTurn:false,precision:45,diagnostics:true,centerDot:false,flash:100,motion:100,text:100,fps:handheld?60:economical?30:60,focus:false,thermal:false,night:false,adaptive:true,shadows:light?0:1,range:light?140:180,low:light};
+  signals:true,reverseTurn:false,precision:45,diagnostics:true,centerDot:false,flash:100,motion:100,text:100,fps:handheld?60:economical?30:60,focus:false,thermal:false,night:false,adaptive:true,shadows:light?0:1,range:light?140:180,low:light,cinema:light?0:1};
  const labels=()=>[tr('Вперёд','Forward'),tr('Назад','Reverse'),tr('Влево','Left'),tr('Вправо','Right'),tr('Выстрел','Fire'),'1','2','3','4',tr('Меню','Menu')];
  const load=()=>{try{return JSON.parse(localStorage.getItem('warden.pilot.3'))||{};}catch{return {};}};
  const pref={...defaults,...load()};
@@ -21,7 +21,7 @@
     new Set(pref.keys).size!==defaults.keys.length||
     !pref.keys.every(k=>typeof k==='string'&&/^(Key[A-Z]|Digit[0-9]|Space|Numpad[0-9])$/.test(k)))pref.keys=defaults.keys.slice();
  for(const [k,min,max] of [['sensitivity',50,160],['dead',5,45],['scale',70,140],['precision',20,80],
-     ['flash',0,100],['motion',0,100],['text',90,120],['shadows',0,2],['range',130,440]]){
+     ['flash',0,100],['motion',0,100],['text',90,120],['shadows',0,2],['range',130,440],['cinema',0,2]]){
   if(!Number.isInteger(pref[k])||pref[k]<min||pref[k]>max)pref[k]=defaults[k];
  }
  if(![30,45,60,75,90].includes(pref.fps))pref.fps=defaults.fps;
@@ -39,6 +39,195 @@
  const heat=btn(tr('ИК','IR'),()=>toggleOptic('thermal')),night=btn(tr('Ночь','Night'),()=>toggleOptic('night'));
  heat.setAttribute('aria-label',tr('Тепловизор','Thermal vision'));
  optics.append(heat,night);document.body.append(optics);
+ // One palette per climate. Only the game buffer is graded, never the DOM controls.
+ const views39={
+  StationBattle:["Северная станция","North Station","rail"],
+  AuroraBattle:["Радар «Аврора»","Aurora Array","frost"],
+  GlacierBattle:["Ледовая переправа","Glacier Crossing","frost"],
+  BreakwaterBattle:["Ледовый порт","Ice Harbor","frost"],
+  MesaBattle:["Медный каньон","Copper Canyon","dune"],
+  SandboxBattle:["Sandbox","Sandbox","day"],
+  FoundryBattle:["Литейная","Foundry","forge"],
+  PolarBattle:["Полярная база","Polar Base","frost"],
+  RuinsBattle:["Мёртвый город","Dead City","dune"],
+  ForestBattle:["Лесной рубеж","Forest Line","forest"],
+  VolcanoBattle:["Вулкан","Volcano","forge"],
+  PortBattle:["Порт","Port","river"],
+  HeliosBattle:["Гелиос","Helios","dune"],
+  LockBattle:["Шлюз","Lock","river"],
+  PripyatBattle:["Припять","Pripyat","forest"],
+  ChernobylBattle:["Чернобыль","Chernobyl","forest"],
+  NeonBattle:["Неоновый мегаполис","Neon Metropolis","urban"],
+  QuarryBattle:["Карьер","Quarry","dune"],
+  Atlas1:["Atlas · Песчаный рубеж","Atlas · Sand Line","dune"],
+  Atlas2:["Atlas · Промзона","Atlas · Industrial Park","river"],
+  Atlas3:["Atlas · Цитадель","Atlas · Citadel","day"],
+  Atlas4:["Atlas · Арктика","Atlas · Arctic","frost"],
+  Atlas5:["Atlas · Мегаполис","Atlas · Metropolis","urban"],
+  Atlas6:["Atlas · Припять","Atlas · Pripyat","forest"],
+  Atlas7:["Atlas · Вулкан","Atlas · Volcano","forge"],
+  Sector0:["6×6 · Литейный цех","6×6 · Foundry","forge"],
+  Sector1:["6×6 · Северный док","6×6 · North Dock","frost"],
+  Sector2:["6×6 · Янтарный карьер","6×6 · Amber Quarry","dune"],
+  Sector3:["6×6 · Нулевая орбита","6×6 · Zero Orbit","orbit"],
+  Level1:["Полигон 1","Range 1","day"],
+  Level2:["Полигон 2","Range 2","day"]
+ };
+ const looks39={
+  rail:  ['contrast(1.105) saturate(1.13) brightness(1.025)','#62ccff30','#ffad5218','snow'],
+  frost: ['contrast(1.085) saturate(1.09)','#65dfff26','#22568d22','snow'],
+  urban: ['contrast(1.06) saturate(1.21) brightness(1.07)','#8d6aff25','#21cfff25','mist'],
+  forge: ['contrast(1.085) saturate(1.15) brightness(1.04)','#5e539d20','#ff641727','ember'],
+  dune:  ['contrast(1.09) saturate(1.07) sepia(.08)','#558ed422','#ffb44424','dust'],
+  river: ['contrast(1.085) saturate(1.13)','#80eff522','#2d628d22','mist'],
+  forest:['contrast(1.08) saturate(1.12) sepia(.05)','#d6ee8421','#16635c24','pollen'],
+  day:   ['contrast(1.095) saturate(1.12)','#58b7ff20','#ffc46c1c','dust'],
+  orbit: ['contrast(1.06) saturate(1.2) brightness(1.09)','#7354ed29','#51fdd71a','stars']
+ };
+ const reduced39=matchMedia('(prefers-reduced-motion: reduce)');
+ const film39=el('div',null,'sw39-air sw39-live');
+ film39.setAttribute('aria-hidden','true');film39.hidden=true;
+ document.body.append(film39);
+ // Sparse, seamless 224px tiles. One compositor animation, no polling loop or second WebGL context.
+ const tiles39=new Map();
+ function particles39(kind){
+  if(tiles39.has(kind))return tiles39.get(kind);
+  const [color,count,rise]={
+   snow:['#e5f7ff',13,false],mist:['#a5e4ff',6,true],ember:['#ffb75d',8,true],
+   dust:['#ffdf9b',8,true],pollen:['#fcffa6',7,true],stars:['#baeeff',9,false]
+  }[kind];
+  let svg='<svg xmlns="http://www.w3.org/2000/svg" width="224" height="224" fill="'+color+'">';
+  for(let i=0;i<count;i++){
+   const x=8+(i*71+i*i*13)%205,y=8+(i*117+i*i*7)%204,r=kind==='mist'?2:.7+(i%4)*.27;
+   svg+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" opacity="'+(.25+(i%3)*.22)+'"/>';
+   if(kind==='ember'||kind==='stars')svg+='<circle cx="'+x+'" cy="'+y+'" r="4" opacity=".1"/>';
+  }
+  const tile=['url("data:image/svg+xml,'+encodeURIComponent(svg+'</svg>')+'")',rise?'reverse':'normal',
+   kind==='snow'?'5s':kind==='stars'?'32s':kind==='mist'?'20s':'12s'];
+  tiles39.set(kind,tile);return tile;
+ }
+ function grade39(surface,air,key,tier,moving,night=false){
+  if(!tier){
+   surface.style.removeProperty('--sw39-grade');surface.removeAttribute('data-grade');
+   air.hidden=true;air.removeAttribute('data-wind');return;
+  }
+  const [grade,sky,ground,kind]=looks39[views39[key][2]];
+  surface.dataset.grade=key;
+  surface.style.setProperty('--sw39-grade',night?'brightness(1.06) saturate(1.12)':grade);
+  air.hidden=tier<2;
+  if(air.hidden||!moving)air.removeAttribute('data-wind');
+  if(air.hidden)return;
+  air.style.setProperty('--zenith',sky);air.style.setProperty('--bounce',ground);
+  if(moving){
+   const [tile,flow,duration]=particles39(kind);
+   air.style.setProperty('--motes',tile);air.style.setProperty('--flow',flow);
+   air.style.setProperty('--period',duration);air.dataset.wind=kind;
+  }
+ }
+ let scene39='',view39='',isNight39=false,running39=false,pressure39=0,slow39=0,fast39=0,last39;
+ function apply39(){
+  const active=running39&&!document.hidden&&view39&&!pref.thermal&&!pref.night;
+  const tier=active?Math.max(0,pref.cinema-pressure39):0;
+  grade39(canvas(),film39,view39,tier,!reduced39.matches&&pref.motion>0&&!pref.focus,isNight39);
+ }
+ function reset39(){
+  pressure39=slow39=fast39=0;last39=window.wardenMetrics;
+  apply39();
+ }
+ function sample39(on){
+  const playing=!!on,stats=window.wardenMetrics;
+  if(playing!==running39){running39=playing;apply39();}
+  if(!playing||stats===last39||!stats||!pref.adaptive||!pref.cinema||document.hidden)return;
+  last39=stats;
+  const ratio=stats.fps/Math.min(60,pref.fps);
+  if(!Number.isFinite(ratio)||ratio<=0)return;
+  slow39=ratio<.84?slow39+1:0;fast39=ratio>=.96?fast39+1:0;
+  if(slow39>=2||ratio<.55){
+   pressure39=Math.min(pref.cinema,pressure39+(ratio<.55?2:1));slow39=0;apply39();
+  }else if(fast39>=6&&pressure39){
+   pressure39--;fast39=0;apply39();
+  }
+ }
+ function match39(cup){
+  if(!cup||!scene39)return;
+  let key=scene39;
+  if(scene39==='HeliosBattle'&&cup.atlas)key=cup.atlas===8?'Sector'+(cup.sector||0):'Atlas'+cup.atlas;
+  const night=!!cup.night||cup.operation===4;
+  if(!Object.hasOwn(views39,key)||view39===key&&isNight39===night)return;
+  isNight39=night;view39=key;apply39();
+ }
+ window.addEventListener('tanki-scene',()=>{
+  const key=(document.body.dataset.tankiScene||'').replace(/^Level ([12])$/,'Level$1');
+  scene39=Object.hasOwn(views39,key)?key:'';
+  view39=scene39;isNight39=false;
+  // Legacy ranges have no WardenDials feed. Other maps wait for the first live HUD.
+  running39=key==='Level1'||key==='Level2';
+  reset39();
+ });
+ window.addEventListener('pilot-settings',reset39);
+ document.addEventListener('visibilitychange',apply39);
+ reduced39.addEventListener?.('change',apply39);
+ function names39(){
+  return [tr('Эко','Eco'),tr('Цвет','Color'),tr('Кино','Cinema')];
+ }
+ function controls39(current,change){
+  const group=el('div',null,'sw39-options');
+  group.setAttribute('role','group');group.setAttribute('aria-label',tr('Эффекты боя','Battle effects'));
+  const paint=value=>Array.from(group.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===value)));
+  names39().forEach((name,i)=>group.append(btn(name,()=>{paint(i);change(i);})));
+  paint(current);return group;
+ }
+ function setTier39(value){
+  pref.cinema=value;save();
+  if(modal.open&&tab===2){
+   body.querySelectorAll('.sw39-options button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===value)));
+   body.querySelectorAll('.pilot-presets button').forEach(b=>b.refreshPreset());
+  }
+ }
+ function preview39(initial){
+  if(document.querySelector('.sw39-gallery'))return;
+  const panel=el('dialog',null,'sw39-gallery'),top=el('header'),heading=el('h2',tr('Кинематографическая графика','Cinematic graphics'));
+  const exit=btn('×',()=>panel.close());
+  panel.setAttribute('aria-labelledby','sw39-title');heading.id='sw39-title';
+  exit.setAttribute('aria-label',tr('Закрыть','Close'));
+  const choose=el('select'),stage=el('div',null,'sw39-stage'),base=el('img'),effect=el('div',null,'sw39-effect');
+  const photo=el('img'),air=el('div',null,'sw39-air'),line=el('span',null,'sw39-line');
+  const before=el('b',tr('Исходный кадр','Original')),after=el('b'),split=el('input');
+  const help=el('small',tr('Потяните разделитель, чтобы сравнить обработку кадра.','Drag the divider to compare the two looks.'));
+  choose.setAttribute('aria-label',tr('Локация','Location'));
+  for(const [key,[ru,en]] of Object.entries(views39))choose.add(new Option(tr(ru,en),key));
+  choose.value=Object.hasOwn(views39,initial)?initial:'StationBattle';
+  base.alt=photo.alt='';effect.setAttribute('aria-hidden','true');
+  let tier=2;
+  function paint(){
+   after.textContent=names39()[tier];
+   grade39(photo,air,choose.value,tier,!reduced39.matches&&pref.motion>0);
+  }
+  function show(){
+   const url='media/fronts/'+choose.value+'.webp';
+   base.src=photo.src=url;paint();
+  }
+  Object.assign(split,{type:'range',min:0,max:100,value:44});
+  split.setAttribute('aria-label',tr('Доля исходного кадра','Original image share'));
+  split.oninput=()=>stage.style.setProperty('--split',split.value+'%');
+  split.oninput();choose.onchange=show;
+  const controls=controls39(tier,value=>{tier=value;paint();});
+  const apply=btn(tr('Применить в боях','Apply in battle'),()=>{setTier39(tier);panel.close();});
+  apply.className='sw39-apply';
+  const bottom=el('footer');bottom.append(controls,apply);
+  top.append(heading,exit);effect.append(photo,air);stage.append(base,effect,line,before,after,split);
+  panel.append(top,choose,stage,help,bottom);
+  panel.onclose=()=>panel.remove();
+  document.body.append(panel);show();panel.showModal();
+ }
+ function graphics39(){
+  const box=el('div',null,'sw39-tools'),label=el('strong',tr('Эффекты боя','Battle effects'));
+  const preview=btn(tr('Сравнить на карте','Compare on a map'),()=>preview39(view39));
+  box.append(label,preview,controls39(pref.cinema,setTier39),
+   el('small',tr('Эко отключает обработку. Цвет меняет палитру карты. Кино добавляет подсветку краёв и частицы. С оптикой эффекты отключены.',
+    'Eco turns processing off. Color grades the scene. Cinema adds edge lighting and particles. Vision modes bypass these effects.')));
+  body.append(box);
+ }
  function paintOptics(){
   heat.textContent=tr('ИК','IR');night.textContent=tr('Ночь','Night');
   heat.setAttribute('aria-label',tr('Тепловизор','Thermal vision'));
@@ -207,6 +396,7 @@
  }
  window.addEventListener('tanki-scene',()=>{captureTask=sector38='';pointer38.hidden=true;hideDials();});
  window.wardenDials=(on,hp,max,shield,cap,reload,weapon,state,map,task,time,modules)=>{
+  sample39(on);
   if(!on){hideDials();return;}
   if(cockpit.hidden)cockpit.hidden=false;
   cockpit.classList.toggle('touch',pref.touch);
@@ -360,13 +550,13 @@
     [tr('Детализация','Detail'),2,360,60,true,false],
     [tr('Ультра','Ultra'),2,440,90,true,false]
    ]){
-    const values={shadows,range,fps,adaptive,low};
+    const values={shadows,range,fps,adaptive,low,cinema:low?0:shadows};
     const preset=btn(label,()=>{Object.assign(pref,values);save();render();});
     preset.refreshPreset=()=>preset.setAttribute('aria-pressed',String(Object.entries(values).every(([k,v])=>pref[k]===v)));
     preset.refreshPreset();
     presets.append(preset);
    }
-   body.append(presets);
+   body.append(presets);graphics39();
    setting('focus',tr('Фокус в бою · F2','Battle focus · F2'));
    setting('thermal',tr('Тепловизор · V','Thermal vision · V'));
    setting('night',tr('Ночной режим · N','Night mode · N'));
@@ -674,6 +864,7 @@
   if(p.type==='pong')rtt=Math.round(now-p.sent);
   if(p.type!=='state')return;
   const me=observer?null:p.players?.find(isLocalTank);
+  match39(p.cup);
   captureTask=task38(p,me);
   roundStats(p,me);
   commands(p);
@@ -699,9 +890,12 @@
   skins38=pairs;
   for(const [,tile] of moduleDials)tile.lastValue=undefined;
  },focus(enabled){
-  pref.focus=enabled;
+  pref.focus=enabled;apply39();
   try{localStorage.setItem('warden.pilot.3',JSON.stringify(pref));}catch{}
- },read,open,keyNames,packet,pref};
+ },cinemaFlags(){
+  const tier=Math.max(0,pref.cinema-pressure39);
+  return tier | (!reduced39.matches && pref.motion>0 && !pref.focus ? 4 : 0);
+ },read,open,keyNames,packet,pref,preview39};
 })();
 // Opt-in recording of the game canvas only. No microphone or screen permissions.
 (()=>{

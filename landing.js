@@ -3,9 +3,9 @@
   let opened = false;
   const copy = {
     ru: {
-      studio:'Осмотр в 3D',catalog:'3D-каталог · 63',update:'v38.1 · Возрождение',balance: 'Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.',
+      studio:'Осмотр в 3D',catalog:'3D-каталог · 63',update:'v39 · Кинематографическая графика',balance: 'Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.',
       modes: 'Режимы', garage: 'Твой танк', footage: 'Кадры игры', play: 'Играть',
-      eyebrow: 'V38.1  /  ВОЗРОЖДЕНИЕ',
+      eyebrow: 'V39  /  СРАВНИТЬ ГРАФИКУ',
       intro: 'Четыре арены, четыре режима, две команды по шесть пилотов. Подними шагоход на реактивной тяге и передай мяч союзнику.',
       watch: 'Смотреть обзор', note: 'Гостевой режим без регистрации. Управляй касанием или с клавиатуры.',
       scene: '01 / СЕВЕРНАЯ СТАНЦИЯ', sceneNote: 'Реальный кадр локальной WebGL-сборки',
@@ -24,9 +24,9 @@
       screenshotAlt: 'Бой танка на Северной станции', garageAlt: 'Танк в ангаре Steel Warden', languages: 'Язык', skip: 'К режимам игры',
     },
     en: {
-      studio:'View in 3D',catalog:'3D gallery · 63',update:'v38.1 · Rebirth',balance: 'Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.',
+      studio:'View in 3D',catalog:'3D gallery · 63',update:'v39 · Cinematic graphics',balance: 'Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.',
       modes: 'Modes', garage: 'Your tank', footage: 'Game footage', play: 'Play',
-      eyebrow: 'V38.1  /  REBIRTH',
+      eyebrow: 'V39  /  COMPARE GRAPHICS',
       intro: 'Four arenas, four modes and two teams of six. Fire your jump jets, cross the gap and pass the ball.',
       watch: 'Watch overview', note: 'No account required. Touch controls or keyboard and mouse.',
       scene: '01 / NORTH STATION', sceneNote: 'Actual frame from a local WebGL build',
@@ -57,7 +57,7 @@
       <nav class="sw-nav"><a href="#sw-modes" data-copy="modes"></a><a href="#sw-garage" data-copy="garage"></a><a href="#sw-footage" data-copy="footage"></a></nav>
       <div class="sw-languages"><button type="button" data-lang="ru">RU</button><button type="button" data-lang="en">EN</button></div>
     </header>
-    <section class="sw-hero sw-wrap" id="sw-home"><div class="sw-hero-copy"><p class="sw-kicker" data-copy="eyebrow"></p><h1>STEEL<br><span>WARDEN</span></h1><p class="sw-intro" data-copy="intro"></p>
+    <section class="sw-hero sw-wrap" id="sw-home"><div class="sw-hero-copy"><button type="button" class="sw-kicker sw39-link" aria-haspopup="dialog" data-copy="eyebrow"></button><h1>STEEL<br><span>WARDEN</span></h1><p class="sw-intro" data-copy="intro"></p>
       <div class="sw-actions"><button class="sw-button" type="button" data-play><span data-copy="play"></span><span class="sw-arrow" aria-hidden="true"></span></button><a class="sw-text-button" href="catalog/" data-copy="catalog"></a></div><div><a class="sw-text-button" href="#sw-footage"><span aria-hidden="true">▷</span> <span data-copy="watch"></span></a></div><p class="sw-note" data-copy="note"></p></div>
       <img class="sw-cover" src="media/titan37.webp?v=38.1-maps" alt="" fetchpriority="high">
     </section>
@@ -90,5 +90,9 @@
   page.querySelectorAll('[data-play]').forEach(el => el.addEventListener('click', openGame));
   page.querySelectorAll('[data-lang]').forEach(el => el.addEventListener('click', () => { language = el.dataset.lang; try { localStorage.setItem('tanki.language', language); } catch {} labels(); }));
   labels();
+  const cinema = new URLSearchParams(location.search);
+  page.querySelector('.sw39-link').onclick = () => window.wardenPilot.preview39('StationBattle');
+  if (cinema.has('cinema') && !cinema.has('auth') && !window.wardenResumeGarage)
+    window.wardenPilot.preview39(cinema.get('cinema'));
   if (window.wardenResumeGarage || new URLSearchParams(location.search).has('auth')) openGame();
 })();
