@@ -97,7 +97,13 @@
   if(restarting)return;
   if(!Object.hasOwn(sectors,name)||progress<0){hide();return;}
   if(map!==name){if(name==='SandboxBattle')window.dispatchEvent(new Event('warden-sandbox'));
-   map=name;panel.dataset.arena=name;last=-1;plan={map,room:room||"",mission:mission??-1,trial,squad:window.wardenEntry?.room};panel.style.setProperty('--scene',sectors[name][0]>=5?'url("media/'+name+'-terrain.png")':'url("sector-'+sectors[name][0]+'.jpg")');
+   map=name;panel.dataset.arena=name;last=-1;plan={map,room:room||"",mission:mission??-1,trial,squad:window.wardenEntry?.room};
+   const reservation=window.wardenFront?.map===name?window.wardenFront:window.wardenEntry;
+   window.wardenFront=null;
+   const view=reservation?.atlas===8?'Sector'+(reservation.sector||0):
+      reservation?.atlas?'Atlas'+reservation.atlas:name;
+   panel.style.setProperty('--scene','url("media/fronts/'+encodeURIComponent(view)+'.webp")');
+
    label();panel.hidden=false;document.body.classList.add('sw-loading-map');
   }
   const pct=Number.isFinite(progress)?Math.min(100,Math.round(progress*100)):0;

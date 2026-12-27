@@ -2,11 +2,10 @@
   'use strict';
   const text=(ru,en)=>document.documentElement.lang==='en'?en:ru;
   const maps={AuroraBattle:()=>text('Радар «Аврора»','Aurora Array'),GlacierBattle:()=>text('Ледовая переправа','Glacier Crossing'),StationBattle:()=>text('Северная станция','North Station'),BreakwaterBattle:()=>text('Ледовый порт','Ice Harbor'),MesaBattle:()=>text('Медный каньон','Copper Canyon'),SandboxBattle:'Sandbox',FoundryBattle:()=>text('Литейная','Foundry'),QuarryBattle:()=>text('Карьер','Quarry'),HeliosBattle:()=>text('Гелиос','Helios'),LockBattle:()=>text('Шлюз','Lock'),PripyatBattle:()=>text('Припять','Pripyat'),ChernobylBattle:()=>text('Чернобыль','Chernobyl'),NeonBattle:()=>text('Неоновый мегаполис','Neon Metropolis'),PortBattle:()=>text('Порт','Port'),VolcanoBattle:()=>text('Вулкан','Volcano'),ForestBattle:()=>text('Лесной рубеж','Forest Line'),RuinsBattle:()=>text('Мёртвый город','Dead City'),PolarBattle:()=>text('Полярная база','Polar Base')};
-  const sectors={AuroraBattle:18,GlacierBattle:19,StationBattle:15,BreakwaterBattle:16,MesaBattle:17,ChernobylBattle:14,PripyatBattle:13,LockBattle:12,HeliosBattle:11,NeonBattle:10,PortBattle:9,VolcanoBattle:8,ForestBattle:7,RuinsBattle:6,PolarBattle:5,SandboxBattle:3,FoundryBattle:1,QuarryBattle:2};
   function roomArt(id){
     const image=el('img',null,'sw-room-art');
     image.alt='';image.width=102;image.height=62;
-    image.src=sectors[id]>=5?'media/'+id+'-terrain.png':'sector-'+(sectors[id]||3)+'.jpg';
+    image.src='media/fronts/'+(Object.hasOwn(maps,id)?id:'SandboxBattle')+'.webp';
     return image;
   }
   const mapName=id=>typeof maps[id]==='function'?maps[id]():maps[id]||id;
@@ -167,6 +166,10 @@
   .sw-lobby .atlas-grid button:hover,.sw-lobby .atlas-grid button:focus-visible{border-color:var(--mark);background:#223439}
   .sw-lobby .atlas-grid strong{font-size:14px;line-height:1.2}
   .sw-lobby .atlas-grid small{color:var(--mark);letter-spacing:.08em;font-size:10px}
+  .sw-lobby .arena-view{width:100%;position:relative;height:clamp(79px,10vw,122px);overflow:hidden;border-radius:4px;background:#13242d}
+  .sw-lobby .arena-view>img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+  .sw-lobby button .arena-view canvas.atlas-map{position:absolute;bottom:3px;right:3px;width:36%;max-width:80px;height:auto;max-height:60%;border-radius:3px;background:#03111fda;padding:3px;box-shadow:0 1px 3px #0005}
+  @media(max-height:480px){.sw-lobby .arena-view{height:68px}}
   .sw-lobby canvas.atlas-map{width:100%;max-height:96px;object-fit:contain;display:block;position:static;pointer-events:none}
   `;
   const modeNames=[
@@ -190,6 +193,14 @@
   const titanName=r=>text(...sectorNames[r.sector||0])+' · '+text(...modeNames[r.sport||0]);
   const roomName=r=>(r.atlas===8?titanName(r):atlasNames[r.atlas])+' · '+timeName(r.night);
   const terrainColors=['#ffbb76','#88e9ff','#e6a248','#c6adff'];
+  function landscape(n,sector=0,sport=0){
+    const frame=el('div',null,'arena-view');
+    const img=el('img');
+    img.src='media/fronts/'+(n===8?'Sector'+sector:'Atlas'+n)+'.webp';
+    img.alt='';img.loading='lazy';img.decoding='async';
+    frame.append(img,plan26(n,sector,sport));
+    return frame;
+  }
   function plan26(n,sector=0,sport=0){
     const canvas=el('canvas',null,'atlas-map');canvas.width=320;canvas.height=240;
     canvas.setAttribute('aria-label',n===8?titanName({sector,sport}):atlasNames[n]);
@@ -219,7 +230,7 @@
   }
   for(let n=1;n<=7;n++){
     const b=el('button');b.type='button';b.dataset.atlas=n;b.style.setProperty('--mark',accents[n]);
-    b.append(el('small','0'+n+'  /  '+text('ФЛАГИ','CTF')),plan26(n),el('strong',atlasNames[n]));
+    b.append(el('small','0'+n+'  /  '+text('ФЛАГИ','CTF')),landscape(n),el('strong',atlasNames[n]));
     b.onclick=()=>call({action:'atlas',atlas:n,night:clock26.selectedIndex===1});atlasGrid.append(b);
   }
   const rigName=id=>id===2?text('Бастион','Bastion'):text('Шагоход','Walker');
@@ -270,7 +281,7 @@
       b.setAttribute('aria-pressed',String(sport===i));
     });
     [...arenas.children].forEach((b,i)=>{
-      const map=plan26(8,i,sport);map.setAttribute('aria-hidden','true');
+      const map=landscape(8,i,sport);map.setAttribute('aria-hidden','true');
       b.replaceChildren(map,el('span',text(...sectorNames[i])));
       b.setAttribute('aria-pressed',String(sector===i));
     });
@@ -432,9 +443,12 @@
     resumeGarage();
     sequence++;setBusy(true);status.textContent=text('Переход в бой…','Entering battle…');
     launchTimer=setTimeout(()=>window.tankiLobbyResult(false,text('Ангар не ответил. Повторите попытку.','The garage did not respond. Try again.')),10000);
+    // Several network arenas share one Unity host scene. Retain the chosen
+    // view only for this transition; the server still selects the layout.
+    window.wardenFront=r.atlas?{map:r.map,atlas:r.atlas,sector:r.sector}:null;
     try{window.unityInstance.SendMessage(window.tankiGarageTarget,'OnLobbyJoin',JSON.stringify(r));}catch{window.tankiLobbyResult(false,text('Не удалось открыть бой.','Could not open the battle.'));}
   }
-  window.tankiLobbyResult=(success,message)=>{clearTimeout(launchTimer);setBusy(false);if(success){dialog.close();document.getElementById('unity-canvas')?.focus();}else status.textContent=message;};
+  window.tankiLobbyResult=(success,message)=>{clearTimeout(launchTimer);setBusy(false);if(success){dialog.close();document.getElementById('unity-canvas')?.focus();}else{window.wardenFront=null;status.textContent=message;}};
   function open(){if(!ready())return;lastFocus=document.activeElement;if(!dialog.open)dialog.showModal();pauseGarage();clearInterval(ticker);ticker=setInterval(tick,500);call({action:'list'});clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(dialog.open&&!document.hidden)call({action:'list'},{silent:true});},5000);}
   window.openTankiLobby=open;tab.onclick=open;
   dialog.addEventListener('close',()=>{resumeGarage();clearInterval(refreshTimer);clearInterval(ticker);sequence++;clearTimeout(launchTimer);setBusy(false);if(lastFocus?.isConnected)lastFocus.focus();});
