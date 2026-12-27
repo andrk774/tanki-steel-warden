@@ -892,6 +892,9 @@
  },focus(enabled){
   pref.focus=enabled;apply39();
   try{localStorage.setItem('warden.pilot.3',JSON.stringify(pref));}catch{}
+ },cinemaFlags(){
+  const tier=Math.max(0,pref.cinema-pressure39);
+  return tier | (!reduced39.matches && pref.motion>0 && !pref.focus ? 4 : 0);
  },read,open,keyNames,packet,pref,preview39};
 })();
 // Opt-in recording of the game canvas only. No microphone or screen permissions.

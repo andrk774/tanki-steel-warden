@@ -86,6 +86,22 @@ namespace TankiIntegration
                 }
             }
             Part(0,12.22f,60.75f,17,.26f,.28f,window);
+            if(CompactFront)return;
+            // Snow guards, lamps and roof ribs share the depot's opaque batch.
+            var brass=FrontTint(0xae7341);
+            for(int side=-1;side<=1;side+=2){
+                Part(side*10,10.3f,60.38f,1.6f,.48f,1.2f,iron);
+                Part(side*10,9.99f,60.11f,1.22f,.18f,.64f,window);
+                for(int bay=0;bay<4;bay++){
+                    float x=side*(14.6f+7.6f*bay);
+                    Part(x,8.61f,65.25f,.24f,7.18f,.25f,brass);
+                    Part(x,10.35f,65.21f,.46f,.24f,.31f,snow);
+                    Part(x,5.51f,63.1f,5.94f,.42f,.93f,snow);
+                    Part(x,4.81f,63.2f,1.03f,.16f,.38f,window);
+                }
+                for(int rib=0;rib<7;rib++)
+                    Part(side*5.7f,16.09f,61.2f+rib*3.16f,12.86f,.09f,.13f,roof,-side*23);
+            }
         }
 
         static void Outskirts(FieldArt.Parts a,int region,Color ground,Color shell,Color trim)

@@ -31,7 +31,13 @@ namespace TankiIntegration.Editor
    fading.Tick(false,false,4);
    Check(fading.control==0 && fading.owner==-1,"decay never transfers ownership");
    Directory.CreateDirectory("Builds");File.WriteAllText("Builds/mode-validation.json","{\"status\":\"PASS\",\"checks\":16,\"scope\":\"team results and control point rules\"}");
-   Debug.Log("MODES_VALIDATED: 16 result and capture rules");BrowserBuild.Build();
+   Debug.Log("MODES_VALIDATED: 16 result and capture rules");
+   foreach(string resource in new[]{"StationAir","FrontierSurface"}){
+    var shader=Resources.Load<Shader>(resource);
+    Check(shader!=null,"missing graphics resource "+resource);
+    Check(!UnityEditor.ShaderUtil.ShaderHasError(shader),"shader import failed "+resource);
+   }
+   BrowserBuild.Build();
   }
  }
 }

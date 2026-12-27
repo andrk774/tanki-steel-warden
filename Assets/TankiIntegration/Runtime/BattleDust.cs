@@ -6,7 +6,7 @@ namespace TankiIntegration
         Color dustTint;
         Transform contact;
         Material contactMaterial;
-        bool canal;
+        bool canal,snow,station;
 
         void SetupContact(string map)
         {
@@ -42,6 +42,9 @@ namespace TankiIntegration
             string map=gameObject.scene.name;
             dustTint=map=="FoundryBattle"?new Color(.69f,.42f,.23f,.12f):
                 map=="QuarryBattle"?new Color(.72f,.59f,.4f,.22f):new Color(.56f,.52f,.43f,.17f);
+            station=map=="StationBattle";
+            snow=station||map=="PolarBattle"||map=="BreakwaterBattle"||map=="AuroraBattle"||map=="GlacierBattle";
+            if(snow)dustTint=new Color(.74f,.86f,.94f,.16f);
             tank=GetComponent<BattleTank>();
             SetupContact(map);
             var go=new GameObject("Track dust");go.transform.SetParent(transform,false);
@@ -111,16 +114,19 @@ namespace TankiIntegration
             float sign=Mathf.Sign(tank.chassis.ForwardSpeed);
             float speed=Mathf.Clamp01(Mathf.Abs(tank.chassis.ForwardSpeed)/Mathf.Max(1,tank.speed));
             float slip=1-tank.battle.GroundGrip(transform.position.x);
-            bool snow=gameObject.scene.name=="PolarBattle" || Frontiers.Index(gameObject.scene.name)>=13;
+            // Dark slush between the sleepers, pale powder on the shoulder.
+            // Use the same wheel paths as FrontierSurface, independently per tread.
             for(int side=-1;side<=1;side+=2){
                 var origin=transform.TransformPoint(new Vector3(side*1.25f,.2f,-sign*1.7f));
+                float slush=station?Mathf.Clamp01((1.85f-Mathf.Abs(Mathf.Abs(origin.x)-2.1f))/.97f):0;
+                var tint=slush>0?Color.Lerp(dustTint,new Color(.32f,.4f,.45f,.11f),slush):dustTint;
                 var velocity=Vector3.up*(.2f+.45f*speed)-transform.forward*(sign*speed)+transform.right*(side*.26f);
                 if((speed>.45f||slip>.18f) && !PilotControls.Busy && distance<30*30)
                     dust.Emit(new ParticleSystem.EmitParams{position=origin,velocity=velocity*(2.6f+slip*3.2f),
-                        startSize=.19f,startLifetime=.46f,startColor=snow?new Color(.79f,.91f,1,.86f):new Color(.21f,.135f,.075f,.96f)},2);
+                        startSize=.19f,startLifetime=.46f,startColor=snow?new Color(tint.r,tint.g,tint.b,.82f-slush*.32f):new Color(.21f,.135f,.075f,.96f)},2);
                 dust.Emit(new ParticleSystem.EmitParams{position=origin,velocity=velocity,
                     startSize=.42f+.65f*speed,startLifetime=.38f+.55f*speed,
-                    rotation=side*Time.time*87f,startColor=new Color(dustTint.r,dustTint.g,dustTint.b,dustTint.a*(.45f+speed))},1);
+                    rotation=side*Time.time*87f,startColor=new Color(tint.r,tint.g,tint.b,tint.a*(.45f+speed))},1);
             }
         }
         void OnDestroy(){if(prints!=null)foreach(var t in prints)if(t)Destroy(t.gameObject);if(contactMaterial)Destroy(contactMaterial);if(material)Destroy(material);if(texture)Destroy(texture);}

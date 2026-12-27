@@ -24,8 +24,14 @@ async function main(){
    await page.goto(url);await page.locator('[data-play]').first().click();
    await page.locator('#steel-hangar [data-action=rooms]').waitFor();pages.push(page);
   }
-  for(let cycle=0;cycle<10;cycle++){
-   const map=['SandboxBattle','FoundryBattle','QuarryBattle'][cycle%3];
+  for(let cycle=0;cycle<11;cycle++){
+   const map=cycle===10?'StationBattle':['SandboxBattle','FoundryBattle','QuarryBattle'][cycle%3];
+   if(map==='StationBattle'){
+    await pages[0].evaluate(()=>{
+     Object.assign(wardenPilot.pref,{cinema:2,shadows:1,low:false,adaptive:false,fps:60});
+     window.dispatchEvent(new Event('pilot-settings'));
+    });
+   }
    // Open both room lists before reserving. On software WebGL, loading the
    // second garage can otherwise consume the first client's reservation.
    await Promise.all(pages.map(async page=>{
@@ -92,6 +98,11 @@ async function main(){
    assert.equal(pair[1].players.size,8);
    report.push({cycle,map,...frames});console.log(report.at(-1));
    fs.writeFileSync('Builds/frames.json',JSON.stringify(report,null,2));
+   if(map==='StationBattle'){
+    await page.waitForFunction(()=>document.querySelector('#unity-canvas').dataset.grade==='StationBattle'
+      && !document.querySelector('.sw39-live').hidden);
+    assert.equal(await page.evaluate(()=>window.wardenStation39),2,'station shader and two batches in WebGL');
+   }
    await page.screenshot({path:'Builds/quality-'+map+'.png'});
    clearInterval(interval);await Promise.all(bots.splice(0).map(c=>c.close()));
    for(const p of pages){

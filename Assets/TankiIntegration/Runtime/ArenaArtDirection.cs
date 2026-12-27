@@ -47,7 +47,7 @@ namespace TankiIntegration
                 case "LockBattle":return new ArenaLight(0x9fb6c9,0x314868,0xffdfc3,0xffb847,30,125,1.17f);
                 case "PripyatBattle":return new ArenaLight(0xc4c7a0,0x44737d,0xffe7ae,0xf4bf51,25,58,1.28f);
                 case "ChernobylBattle":return new ArenaLight(0xb59b87,0x374963,0xffba86,0xff7132,18,-78,1.48f);
-                case "StationBattle":return new ArenaLight(0xeeb196,0x484882,0xffc38f,0xffae4b,14,-128,1.49f);
+                case "StationBattle":return new ArenaLight(0xa0bacb,0x333f72,0xffcd98,0xffac46,16,-128,1.42f);
                 case "BreakwaterBattle":return new ArenaLight(0xa0cfde,0x245078,0xf8f4ea,0x45ecec,27,139,1.25f);
                 case "MesaBattle":return new ArenaLight(0xf0c19c,0x296a95,0xffcc9f,0xffba67,27,-115,1.43f);
                 case "AuroraBattle":return new ArenaLight(0x43557b,0x0b163f,0xffc597,0xffa542,12,-58,1.29f);
@@ -101,6 +101,8 @@ namespace TankiIntegration
             skylineRoot.SetParent(transform,false);
             skylineRoot.position=Vector3.up*(atlas==0?0:AtlasY);
             ArenaVistas.Build(skylineRoot,scene,atlas,sector,theme.Trim);
+            if(atlas==0 && scene=="StationBattle" && BrowserGraphics.Level>0)
+                skylineRoot.gameObject.AddComponent<StationLighting>().Install(sun);
             if(atlas>0){
                 sky26=theme.Haze;
                 ambientBase=RenderSettings.ambientSkyColor;

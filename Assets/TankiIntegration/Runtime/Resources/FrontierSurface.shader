@@ -59,7 +59,11 @@ Shader "Steel Warden/Frontier" {
    c*=pattern*(1-.32*slabJoin-.15*streak-.25*scuff);
    half3 snow=half3(.75,.83,.9)*(.8+.22*grain.g);
    half drift=smoothstep(.43,.63,broad.g*.6+grain.r*.25+.15*foot);
-   c=lerp(c,snow,drift*horizontal*(_Station*.57+_IceLane*.88));
+   // Packed slush follows both rail beds. Powder breaks up the wet specular lobe.
+   half packedSnow=_Station*road*(1-smoothstep(.8,1.85,abs(abs(p.x)-2.1)));
+   half powder=drift*horizontal*(_Station*.57+_IceLane*.88)*(1-.86*packedSnow);
+   wet=saturate(wet+.31*packedSnow)*(1-.68*powder);
+   c=lerp(c,snow,powder);
    c=lerp(c,half3(.21,.49,.67)*pattern,ice*.69);
    if(_Sand>.5){
     float band=sin(uv.y*7+3*broad.g+grain.r);
@@ -69,7 +73,7 @@ Shader "Steel Warden/Frontier" {
     float track=abs(abs(p.x)-6.25);
     half marking=(1-smoothstep(.045,.115,track))*step(.23,frac(p.z/4))*fade;
     c=lerp(c,half3(.98,.57,.15),marking*.74);
-    c*=1-.27*(1-smoothstep(.8,1.85,abs(abs(p.x)-2.1)));
+    c*=1-.27*packedSnow;
    }
    half3 lights=0;
    if(asphalt>.5)
@@ -98,6 +102,7 @@ Shader "Steel Warden/Frontier" {
     // along the top of each unpainted metal panel.
     half oxide=smoothstep(.49,.91,grain.a+.22*foot)*painted;
     half reveal=(1-smoothstep(.003,.016,abs(frac(uv.y*.333)-.031)))*fade;
+    rust=max(rust,oxide*(1-dark));
     c*=1-.23*foot-.19*oxide+.24*reveal*painted;
     c=lerp(c,half3(.29,.14,.054),oxide*.32*(1-dark));
     half seamHeat=grain.b*saturate(1-p.y*.25);
@@ -106,8 +111,13 @@ Shader "Steel Warden/Frontier" {
    o.Albedo=c*cavity*(1-.33*wet);
    o.Occlusion=cavity;
    o.Emission=lights+IN.color.rgb*IN.color.a*.76+wet*half3(.028,.05,.075)*contact;
-   o.Smoothness=lerp(.14+relief.g*.16,.82,max(ice,wet)*(1-.4*pores.r));
-   o.Metallic=painted*.19;
+   // No new texture reads. Rust scatters light, wet paint and ice preserve highlights.
+   half enamel=painted*(1-rust);
+   half finish=.14+relief.g*.16+.21*enamel;
+   finish=lerp(finish,.11,max(rust,powder));
+   half film=_Wet*enamel*rain*foot;
+   o.Smoothness=lerp(finish,.86,max(max(ice,wet),film)*(1-.35*pores.r));
+   o.Metallic=enamel*(.16+.18*grain.r);
   }
   ENDCG
  }

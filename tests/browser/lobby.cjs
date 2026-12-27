@@ -142,6 +142,7 @@ const unityFixture=`window.createUnityInstance=async()=>{
     };
     const state=()=>[surface.dataset.grade||'',!air.hidden,air.dataset.wind||''];
     scene('StationBattle');draw();results.push(state());
+    if(LibraryManager.library.WardenCinema()!==6)throw Error('Expected cinema + animation');
     window.wardenMetrics={fps:39};draw();draw();results.push(state());
     window.wardenMetrics={fps:38};draw();results.push(state());
     window.wardenMetrics={fps:18};draw();results.push(state());
@@ -150,6 +151,7 @@ const unityFixture=`window.createUnityInstance=async()=>{
     prefs.thermal=true;save();results.push(state());
     prefs.thermal=false;prefs.night=true;save();results.push(state());
     prefs.night=false;prefs.motion=0;save();results.push(state());
+    if(LibraryManager.library.WardenCinema()!==2)throw Error('Expected static cinema');
     prefs.motion=100;save();scene('HeliosBattle');
     for(let i=1;i<=11;i++){
      const cup=i<8?{atlas:i}:{atlas:8,sector:i-8};

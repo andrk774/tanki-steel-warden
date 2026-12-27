@@ -1,4 +1,9 @@
 mergeInto(LibraryManager.library, {
+ WardenStationLighting: function(batches) {window.wardenStation39=batches;},
+ WardenCinema: function() {
+  var pilot=window.wardenPilot;
+  return pilot && pilot.cinemaFlags ? pilot.cinemaFlags()|0 : 1;
+ },
  WardenDeploy: function(scene,progress,room,mission,trial) {
   if(window.wardenDeploy)window.wardenDeploy(UTF8ToString(scene),progress,room?UTF8ToString(room):"",mission,trial?UTF8ToString(trial):"");
  },
@@ -23,6 +28,7 @@ mergeInto(LibraryManager.library, {
  },
  TankiSceneChanged: function(scene) {
   var name=UTF8ToString(scene);document.body.dataset.tankiScene=name;
+  if(name!=='StationBattle')window.wardenStation39=0;
   if(name!=='Garage')window.tankiGarageTarget=null;
   window.dispatchEvent(new CustomEvent('tanki-scene',{detail:name}));
  },
