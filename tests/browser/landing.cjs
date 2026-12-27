@@ -12,7 +12,7 @@ async function published39(){
   p.setDefaultTimeout(35000);
   const errors=[];
   p.on('pageerror',e=>{errors.push(e.message);console.log('Page error',e.message.slice(0,240))});
-  p.on('console',m=>{if(/Map choice|Exception|ERROR|TANKI_GARAGE_READY|FRONT_VIEW|WARDEN_V25|WebGL context lost/i.test(m.text()))console.log('Unity',m.text().slice(0,180))});
+  p.on('console',m=>{if(/SANDBOX_STARTED|Map choice|Exception|ERROR|TANKI_GARAGE_READY|FRONT_VIEW|WARDEN_V25|WebGL context lost/i.test(m.text()))console.log('Unity',m.text().slice(0,180))});
   p.on('response',r=>{if(r.status()>=400||r.url().includes('/Build/'))console.log('HTTP',r.status(),new URL(r.url()).pathname)});
   try{
     await p.goto(url,{waitUntil:'domcontentloaded'});
@@ -67,7 +67,16 @@ async function published39(){
     await p.waitForFunction(()=>document.body.dataset.tankiScene==='StationBattle',null,{polling:400,timeout:150000});
     console.log('PASS North Station loaded',await p.evaluate(()=>document.body.innerText.slice(0,250)));
     await p.locator('#unity-canvas').focus();
-    await p.keyboard.press('Space');
+    // Click НАЧАТЬ БОЙ inside Unity's 1600x900 virtual viewport after the briefing renders.
+    await p.waitForTimeout(2200);
+    const area=await p.locator('#unity-canvas').boundingBox();
+    for(let i=0;i<3;i++){
+      if(await p.evaluate(()=>!!window.wardenMetrics?.fps||!document.querySelector('.sw-instruments').hidden))break;
+      await p.mouse.move(area.x+area.width*616/1600,area.y+area.height*593/900);
+      await p.mouse.down();await p.waitForTimeout(400);await p.mouse.up();
+      await p.waitForTimeout(4700);
+    }
+    console.log('Published station after briefing',await p.evaluate(()=>[document.body.dataset.tankiScene,document.body.innerText.slice(0,160),window.wardenMetrics]));
     await p.waitForFunction(()=>window.wardenMetrics?.fps>0,null,{polling:400,timeout:95000});
     console.log('Published station diagnostic',await p.evaluate(()=>[document.body.dataset.tankiScene,window.wardenMetrics,document.querySelector('#unity-canvas').dataset.grade]));
     // Software WebGL is expected to adapt down. Exercise all three choices explicitly.
