@@ -14,6 +14,20 @@ namespace TankiIntegration
         internal int ModuleSkin(int id) => moduleSkins!=null && id>=0 && id<moduleSkins.Length ? Mathf.Clamp(moduleSkins[id],0,9) : 0;
         internal Color ModuleColor(int id) => paints[ModuleSkin(id)];
         internal Color ModuleAccent(int id) => stripes[ModuleSkin(id)];
+        // The wire format contains only workshop palette indices. Never deserialize a
+        // peer's profile, attachment names or asset paths into a local appearance.
+        internal static readonly WardenStyle Factory=new WardenStyle();
+        internal static WardenStyle FromLivery(string digits)
+        {
+            if(digits==null || digits.Length!=19)return Factory;
+            for(int i=0;i<digits.Length;i++)
+                if(digits[i]<'0'||digits[i]>'9')return Factory;
+            var style=new WardenStyle{body=digits[0]-'0',tower=digits[1]-'0',moduleSkins=new int[17]};
+            for(int i=0;i<17;i++)style.moduleSkins[i]=digits[i+2]-'0';
+            return style;
+        }
+        internal static Color Plate(int finish)=>paints[finish];
+        internal static Color Accent(int finish)=>stripes[finish];
         internal WardenStyle ForParts(string hull,string gun)
         {
             if(partSkins==null||partSkins.Length==0)return this;

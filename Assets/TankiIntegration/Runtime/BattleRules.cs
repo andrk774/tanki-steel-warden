@@ -50,9 +50,11 @@ namespace TankiIntegration
     }
     public static class BrowserGraphics
     {
-        public static int Level => Mathf.Clamp(PlayerPrefs.GetInt("Browser.Graphics",1),0,2);
+        // Read the preference once, not for every particle, vehicle and light.
+        static int levelCache=-1;
+        public static int Level => levelCache<0 ? (levelCache=Mathf.Clamp(PlayerPrefs.GetInt("Browser.Graphics",1),0,2)) : levelCache;
         public static readonly string[] Names={"НИЗКАЯ","СРЕДНЯЯ","ВЫСОКАЯ"};
-        public static void Set(int level){PlayerPrefs.SetInt("Browser.Graphics",Mathf.Clamp(level,0,2));PlayerPrefs.Save();Apply();}
+        public static void Set(int level){levelCache=Mathf.Clamp(level,0,2);PlayerPrefs.SetInt("Browser.Graphics",levelCache);PlayerPrefs.Save();Apply();}
         public static void Apply()
         {
             int q=Level;

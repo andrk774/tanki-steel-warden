@@ -5,7 +5,7 @@ namespace TankiIntegration
     public sealed partial class SandboxBattle
     {
         static Color FrontTint(int rgb,float glow=0) => new Color((rgb>>16)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f,glow);
-        static bool CompactFront => BrowserGraphics.Level==0 || PilotControls.Target<=45;
+        static bool CompactFront => BrowserGraphics.Level==0 || PilotControls.Compact;
 
         // Silhouettes and cladding are baked into the arena mesh, with no extra rigid bodies.
         static void FrontBlock(FieldArt.Parts art,Bounds bounds,int theme,Color skin,Color light)

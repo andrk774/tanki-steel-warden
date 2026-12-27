@@ -10,7 +10,7 @@ const {MAPS,advanceTeams,canWatch,participant,league}=require('./matchmaking.cjs
 function roster(room){
  return {type:'roster',players:[...room.players.values()].map(p=>({
   id:p.id,name:p.name||p.id,hull:p.hull,gun:p.gun,kills:p.kills,assists:p.assists||0,captures:p.captures||0,deaths:p.deaths,
-  team:p.team,modules:p.moduleSlots||[],league:p.league||0,away:!!p.disconnectedUntil,avatar:p.avatar
+  team:p.team,modules:p.moduleSlots||[],livery:p.livery,league:p.league||0,away:!!p.disconnectedUntil,avatar:p.avatar
  }))};
 }
 const developer=require('./developer.cjs');
@@ -72,7 +72,7 @@ function attachArena(server,options={}){
      }
      clearTimeout(timeout);observer={ws,friend};(r.observers??=new Set()).add(observer);
      ws.once('close',()=>r.observers.delete(observer));
-     send(ws,{type:'welcome',revision:3,observer:true,id:friend.id,protocol:2,room:m.room,map:r.map});
+     send(ws,{type:'welcome',revision:3,canPaint:true,observer:true,id:friend.id,protocol:2,room:m.room,map:r.map});
      send(ws,roster(r));return;
     }
     const sim=maps.get(m.map)?.sim;
@@ -84,7 +84,7 @@ function attachArena(server,options={}){
      const {r,p}=previous;
      if(r===rooms.get(m.room)&&r.map===m.map&&p.disconnectedUntil>now&&p.ws.readyState!==WebSocket.OPEN){
       room=r;player=p;player.ws=ws;player.disconnectedUntil=0;player.lastInput=now;clearTimeout(timeout);
-      send(ws,{type:'welcome',revision:3,protocol:2,id:p.id,room:m.room,map:r.map,practice:!!r.practice,resumed:true,developer:r.atlas!==8&&developer.permitted(ws.account,r)});return;
+      send(ws,{type:'welcome',revision:3,canPaint:true,protocol:2,id:p.id,room:m.room,map:r.map,practice:!!r.practice,resumed:true,developer:r.atlas!==8&&developer.permitted(ws.account,r)});return;
      }
      reject('Account already in battle');return;
     }
@@ -112,7 +112,14 @@ function attachArena(server,options={}){
     if(room.mode==='points'&&!room.points)points.install(room,maps.get(m.map).data,sim);
     if(room.solo===7)training.install(room,player);
     else if(room.solo!==undefined){try{solo.install(room,sim,maps.get(m.map).data,m.difficulty);}catch{room=null;player=null;reject('Solo map unavailable');return;}}
-    rooms.set(m.room,room);clearTimeout(timeout);send(ws,{type:'welcome',revision:3,protocol:2,id:player.id,room:m.room,map:m.map,practice:!!room.practice,developer:room.atlas!==8&&developer.permitted(ws.account,room)});return;
+    rooms.set(m.room,room);clearTimeout(timeout);send(ws,{type:'welcome',revision:3,canPaint:true,protocol:2,id:player.id,room:m.room,map:m.map,practice:!!room.practice,developer:room.atlas!==8&&developer.permitted(ws.account,room)});return;
+   }
+   if(m.type==='livery'&&player){
+    // Only this socket's pilot, never an account or an ID supplied by the client.
+    // Two paint series for the equipped parts followed by 17 module finishes.
+    if(typeof m.livery==='string'&&/^[0-9]{19}$/.test(m.livery)&&Object.keys(m).length===2)
+     player.livery=m.livery==='0000000000000000000'?undefined:m.livery;
+    return;
    }
    if(m.type==='rematch'&&player){if(room.front)return;round.vote(room,player,maps.get(room.map));return;}
    if(m.type==='signal'&&player){

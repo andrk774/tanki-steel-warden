@@ -192,8 +192,8 @@ namespace TankiIntegration
             grit28.LoadImage(Resources.Load<TextAsset>("Grit28").bytes,true);
             grit28.wrapMode=TextureWrapMode.Repeat;
             pavement28.SetTexture("_Road",grit28);
-            pavement28.EnableKeyword(mill&&PilotControls.Target<=45?"MILL_DECK":"STEEL_DECK");
-            if(mill&&PilotControls.Target<=45){
+            pavement28.EnableKeyword(mill&&PilotControls.Compact?"MILL_DECK":"STEEL_DECK");
+            if(mill&&PilotControls.Compact){
                 cameraRig.allowMSAA=false;
                 cameraRig.allowHDR=false;
             }

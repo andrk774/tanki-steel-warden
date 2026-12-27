@@ -62,9 +62,26 @@ module IDs, levels, damage and cooldowns are not accepted as authority.
 Own player state includes moduleSlots (6), moduleCooldowns and moduleActive
 (4 remaining durations in seconds). Passive slots 4/5 apply automatically.
 Invisible opponents are omitted unless the viewer's radar is active.
-devices lists id, kind, x/y/z; shots with device=true originate at that device.
+devices lists id, owner, kind, x/y/z and an optional finish. Shots with device=true originate at that device.
 Device limits: 64 per room, 8 per owner. Cooldowns survive respawns.
 New fields are additive to protocol 2; use the updated WebGL client for controls.
+
+Workshop finishes (v38)
+A welcome packet with canPaint=true advertises support. Only playing clients
+may send a cosmetic selection, after welcome or reconnect.
+{"type":"livery","livery":"7987654321098765432"}
+The 19 ASCII digits select, in order, the equipped hull, equipped gun and
+modules 0 through 16. Zero means stock. Digits 1 through 9 select a series.
+Sending 19 zeroes clears the selection. Invalid codes and extra fields are
+ignored. The selection only affects the sender's current pilot. It survives
+respawn, reconnect and rematch. It never changes the account or equipment.
+Observers remain read-only.
+
+Each visible player in state, and each pilot in roster, carries the current
+livery when non-stock. A missing livery resets previous colours. The optional
+aura is one plus the lowest active painted module ID, absent for no ring.
+A deployed device can outlive its owner's visibility. Read its numeric finish
+directly and reset it when omitted, including when reusing a pooled visual.
 
 Admin POST actions require the separate admin bearer key:
 ban/mute: id, revision, hours (0 removes; maximum 8760).

@@ -85,11 +85,19 @@ namespace TankiIntegration
         }
         public static int Target=>browser?(int)values[12]:Application.targetFrameRate;
         public static bool Adaptive=>browser&&values[13]>0;
+        // Decouple the mobile effects budget from the presentation rate.
+        public static bool Lean=>browser && values[16]>0 && Shadows==0;
+        public static bool Compact=>Lean||Target<=45;
         public static void Configure(Camera camera)
         {
             Poll();Labels();Busy=false;Pressure=0;
             if(!browser)return;
             Application.targetFrameRate=Target;
+            if(Lean){
+                camera.allowHDR=camera.allowMSAA=false;
+                QualitySettings.pixelLightCount=1;
+                QualitySettings.antiAliasing=0;
+            }
             camera.farClipPlane=Mathf.Clamp(values[15],130,440);
             QualitySettings.shadows=values[14]==0?ShadowQuality.Disable:values[14]==1?ShadowQuality.HardOnly:ShadowQuality.All;
             QualitySettings.shadowDistance=values[14]==0?0:values[14]==1?35:82;
@@ -107,8 +115,10 @@ namespace TankiIntegration
             if(!enabled||goal<=0){tier=slow=fast=0;return 0;}
             slow=fps<goal*.84f?slow+1:0;
             fast=fps>=goal*.96f?fast+1:0;
-            if(slow>=2 || slow>0&&fps<goal*.55f){if(tier<3)tier++;slow=0;}
-            if(fast>=4){if(tier>0)tier--;fast=0;}
+            if(slow>=2 || slow>0&&fps<goal*.55f){
+                tier=Mathf.Min(3,tier+(fps<goal*.55f?2:1));slow=0;
+            }
+            if(fast>=6){if(tier>0)tier--;fast=0;}
             return tier;
         }
     }
@@ -128,7 +138,7 @@ namespace TankiIntegration
             // Reach a sustainable tier sooner on a cold foundry spawn. Keep
             // the two-second window once the initial quality choice is made.
             bool foundry=cup!=null&&cup.atlas==8;
-            if(sampleSeconds<(foundry&&budget.tier<2&&PilotControls.Adaptive?1.0f:2f))return;
+            if(sampleSeconds<((foundry||PilotControls.Lean)&&budget.tier<2&&PilotControls.Adaptive?1.0f:2f))return;
             float fps=sampleFrames/sampleSeconds;
             sampleFrames=0;sampleSeconds=0;
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -140,17 +150,17 @@ namespace TankiIntegration
             PilotControls.Pressure=tier;
             int level=BrowserGraphics.Level;
             int shadows=Mathf.Max(0,PilotControls.Shadows-(tier>=2?1:0));
-            if(PilotControls.Target<=45){
+            if(PilotControls.Compact){
                 shadows=Mathf.Min(shadows,1);
                 if(tier>0||level==0)shadows=0;
             }
-            if(tier==3||(tier>=2&&PilotControls.Target<=45))shadows=0;
+            if(tier==3||(tier>=2&&PilotControls.Compact))shadows=0;
             var mode=shadows==0?ShadowQuality.Disable:shadows==1?ShadowQuality.HardOnly:ShadowQuality.All;
             if(QualitySettings.shadows!=mode)QualitySettings.shadows=mode;
             float shadowRange=shadows==0?0:shadows==1?35:82;
             QualitySettings.shadowDistance=tier==0?shadowRange:Mathf.Min(shadowRange,tier==1?30:18);
             QualitySettings.lodBias=Mathf.Max(.5f,(level==0?.6f:level==1?1:1.5f)*(1-.18f*tier));
-            QualitySettings.pixelLightCount=PilotControls.Target==30?1:Mathf.Max(1,(level==0?1:level==1?2:4)-tier);
+            QualitySettings.pixelLightCount=PilotControls.Compact?1:Mathf.Max(1,(level==0?1:level==1?2:4)-tier);
             // Keep gameplay geometry visible even in economy mode.
             cameraRig.farClipPlane=Mathf.Max(130,PilotControls.Range*(1-.15f*tier));
             if(initialWidth==0||Mathf.Abs(Screen.width-requestedWidth)>2||Mathf.Abs(Screen.height-requestedHeight)>2){
@@ -159,11 +169,12 @@ namespace TankiIntegration
                 resolutionScale=1;
             }
             // Skip one framebuffer resize on economy devices. Keep the HUD resolution floor.
-            float next=tier==0?1:PilotControls.Target<=45?(tier==1?.82f:.65f):tier==1?.9f:tier==2?.78f:.65f;
-            if(foundry&&tier>=2&&PilotControls.Target<=45){
+            float next=tier==0?1:PilotControls.Compact?(tier==1?.82f:.65f):tier==1?.9f:tier==2?.78f:.65f;
+            if((foundry||PilotControls.Lean)&&tier>=2&&PilotControls.Compact){
                 // Keep a legible floor. The instruments live in native-resolution DOM.
-                float floor=Mathf.Min(1,220f/Mathf.Max(1,initialHeight));
-                next=Mathf.Max(floor,tier==2?.71f:.615f);
+                // Lower only the scene buffer at sustained overload, never the touch UI.
+                float floor=Mathf.Min(1,(tier==3?200f:220f)/Mathf.Max(1,initialHeight));
+                next=Mathf.Max(floor,tier==2?.71f:.56f);
             }
             if(next==resolutionScale)return;
             resolutionScale=next;

@@ -17,10 +17,10 @@ namespace TankiIntegration
         static void ArenaRetry(){}
         static void ArenaClose(){}
 #endif
-        [System.Serializable] public class NetworkPlayer { public float roll,nose,barrier,pulse,combatDrone,emp;public bool flipped,jet; public int rig;public float repair,bearing;public bool engine,track,jammed;public int glance; [System.NonSerialized] public int sampleTick;public string id,name,hull,gun;public float x,y,z,yaw,aim,pitch,hp,maxHP,shield,maxShield,maxSpeed,speed,respawn,protection,charge,droneSeconds,reloadProgress;public int kills,assists,captures,deaths,warp,team;public int[] moduleSlots;public float[] moduleCooldowns,moduleActive;}
+        [System.Serializable] public class NetworkPlayer { public string livery;public int aura;public float roll,nose,barrier,pulse,combatDrone,emp;public bool flipped,jet; public int rig;public float repair,bearing;public bool engine,track,jammed;public int glance; [System.NonSerialized] public int sampleTick;public string id,name,hull,gun;public float x,y,z,yaw,aim,pitch,hp,maxHP,shield,maxShield,maxSpeed,speed,respawn,protection,charge,droneSeconds,reloadProgress;public int kills,assists,captures,deaths,warp,team;public int[] moduleSlots;public float[] moduleCooldowns,moduleActive;}
         [System.Serializable] public class NetworkShot {public string id,gun;public int side;public Vector3 a,b;public bool impact,launch,impactOnly,device;}
         [System.Serializable] public class NetworkBolt {public string id;public Vector3 position;}
-        [System.Serializable] public class NetworkDevice {public string id,owner;public int kind;public float x,y,z;}
+        [System.Serializable] public class NetworkDevice {public string id,owner;public int kind,finish;public float x,y,z;}
         [System.Serializable] public class NetworkReward {public int award,@base,bonus,activeSeconds,requiredSeconds;public float multiplier;public string reason;}
         NetworkReward serverReward;
         [System.Serializable] public class RankProgress {public string ru,en; public int level,xp,start,next,earned,awarded,captures,killXP,assistXP,pointXP;}
@@ -33,6 +33,8 @@ namespace TankiIntegration
         string disconnectedReason;
         [System.Serializable] public class NetworkPacket {public CupFrame cup;public FlankPath[] flanks;public int rubble;public string contract;public bool drill,obstructed,rematch,voted;public float incomingYaw;public int nextSide,coverStage,votes,activeSeconds,requiredSeconds,tick;public bool warming;public int countdown;public RankProgress progress;public int trainingStep;public NetworkReward reward;public SupplyPacket[] drops;public SupplyPacket lastDrop;public string type,id,room,message,map,match;public int protocol;public bool started,finished,developer,practice,solo,victory,draw,teamBattle,closed;public int mercy;public int award,wave;public float hold;public Vector3 objective;public ControlPoint[] points;public float[] scores;public float remaining;public NetworkPlayer[] players;public NetworkShot[] shots;public NetworkBolt[] projectiles;public NetworkDevice[] devices;}
         [System.Serializable] class NetworkInput {public string type="input";public float drive,turn,aim,pitch;public bool fire;}
+        internal bool SpectatingLivery=>watching;
+        readonly Dictionary<string,int> deviceFinishes=new Dictionary<string,int>();
         internal bool OwnsModules(BattleTank tank)=>!watching && tank==playerTank;
         readonly Dictionary<string,Transform> moduleDevices=new Dictionary<string,Transform>();
         // Reuse buffers across 20 Hz snapshots, including replacements of bots by live pilots.
@@ -155,6 +157,7 @@ namespace TankiIntegration
                     PlayerDamaged(lost,new Vector3(Mathf.Sin(packet.incomingYaw),0,Mathf.Cos(packet.incomingYaw)));
                 if(p.rig!=1 && p.hp<tank.health && targets.ContainsKey(p.id))tank.Scar(p.bearing);
                 bool wasDead=tank.dead;targets[p.id]=p;tank.team=p.team;tank.health=p.hp;tank.maxHealth=p.maxHP;tank.shield=p.shield;tank.maxShield=p.maxShield;tank.speed=p.maxSpeed;tank.networkCharge=p.charge/BattleRules.RailCharge;tank.dead=p.hp<=0;
+                if(!OwnsModules(tank))tank.SyncLivery(p.livery,p.aura,effects);
                 tank.spawnProtectionUntil=Time.time+Mathf.Max(0,p.protection);
                 bool warped=!networkWarps.TryGetValue(p.id,out var previousWarp)||previousWarp!=p.warp;networkWarps[p.id]=p.warp;
                 bool snap=warped || wasDead!=tank.dead || Vector3.Distance(tank.transform.position,new Vector3(p.x,p.y,p.z))>15;
@@ -205,7 +208,7 @@ namespace TankiIntegration
             foreach(string key in moduleDevices.Keys)if(!frameIds.Contains(key))vanished.Add(key);
             foreach(string id in vanished){
                 var old=moduleDevices[id];old.gameObject.SetActive(false);
-                (old.name=="Turret"?turrets:mines).Push(old);moduleDevices.Remove(id);
+                (old.name=="Turret"?turrets:mines).Push(old);moduleDevices.Remove(id);deviceFinishes.Remove(id);
             }
             foreach(var device in devices){
                 if(!moduleDevices.TryGetValue(device.id,out var visual)){
@@ -225,10 +228,15 @@ namespace TankiIntegration
                         }
                         visual=go.transform;
                     }
-                    // Pooled visuals can change owners. Clear the old trim before any reuse.
-                    bool local=!watching&&!string.IsNullOrEmpty(networkId)&&device.owner==networkId;
-                    ModuleDevice.FitTrim(visual,device.kind,local,device.kind==12?.18f:.04f);
                     moduleDevices.Add(device.id,visual);
+                }
+                // The owner's tank can be invisible or despawned. The server supplies
+                // the single finish needed for the device independently of its owner.
+                bool local=!watching&&!string.IsNullOrEmpty(networkId)&&device.owner==networkId;
+                int finish=local?playerTank.Finish.ModuleSkin(device.kind):device.finish;
+                if(!deviceFinishes.TryGetValue(device.id,out var lastFinish)||lastFinish!=finish){
+                    ModuleDevice.FitTrim(visual,device.kind,finish,device.kind==12?.18f:.04f);
+                    deviceFinishes[device.id]=finish;
                 }
                 visual.position=new Vector3(device.x,device.y+.4f,device.z);
             }

@@ -295,14 +295,23 @@ function createSimulation(data,map,rules){
   for(let a=0;a<players.length;a++)for(let b=a+1;b<players.length;b++){const p=players[a],q=players[b];if(p.hp<=0||q.hp<=0||p.jump||q.jump||p.falling||q.falling||p.flight||q.flight)continue;const delta=contact(p,q);if(!delta)continue;const step=V.mul(delta,Math.min(1,dt*6)),weight=q.mass/(p.mass+q.mass);Object.assign(p,map.move(p,step.x*weight,step.z*weight));Object.assign(q,map.move(q,-step.x*(1-weight),-step.z*(1-weight)));}
   for(let i=room.projectiles.length-1;i>=0;i--){const bolt=room.projectiles[i],distance=Math.min(bolt.remaining,rules.projectileSpeed*dt),hit=trace(room,bolt.position,bolt.direction,distance,bolt.owner,rules.projectileRadius);breakPath(room,bolt.position,hit.point,.22);if(hit.impact){if(hit.victim)damage(room,hit.victim,bolt.owner,bolt.damage??weapons.get('Twins').damage,bolt.direction);room.shots.push({id:bolt.owner.id,gun:'Twins',a:bolt.position,b:hit.point,impact:true,impactOnly:true});room.projectiles.splice(i,1);}else{bolt.position=hit.point;bolt.remaining-=distance;if(bolt.remaining<=0)room.projectiles.splice(i,1);}}
  }
+ // Mirror the local ring priority using authoritative timers, without exposing
+ // another pilot's equipment cooldowns. 0/absent means no painted active ring.
+ function aura(p,now){
+  if(!p.livery||p.hp<=0||!p.moduleEnds)return;
+  for(let i=0;i<15;i++)if(p.moduleEnds[i]>now&&p.livery[i+2]!=='0')return i+1;
+ }
  function packet(room,viewer){
   const preview=viewer&&viewer.hp>0&&!viewer.bot?muzzle(viewer):null;
   return {rubble:room.rubble||0,obstructed:!!(preview&&clearance(preview)),nextSide:preview?.side||0,
    flanks:room.training?.flanks,
-   incomingYaw:viewer?.incomingYaw||0,drill:!!room.drill,coverStage:room.training?.firingPosition?2:room.training?.cover?1:0,warming:!!room.warming,countdown:Math.max(0,Math.ceil((room.countdown||0)-1e-7)),progress:progression.packet(room,viewer),trainingStep:room.training?.step??-1,reward:room.rewardResults?.get(viewer?.id),type:'state',protocol:2,teamBattle:!!room.teamBattle,closed:!!room.closed,mercy:room.mercyAt?Math.max(0,Math.ceil(room.mercyAt-room.elapsed)):0,drops:require('./supply-drops.cjs').packet(room),lastDrop:viewer?.lastDrop,map:room.map,started:room.started,finished:room.finished,remaining:Math.max(0,(room.limit||180)-room.elapsed),solo:room.solo!==undefined,contract:room.contract,victory:!!room.victory,award:viewer?.award||room.award||0,wave:room.wave||1,hold:room.hold||0,objective:room.objective,points:room.points,scores:room.scores,draw:!!room.draw,devices:(room.devices||[]).map(d=>({id:d.id,kind:d.kind,owner:d.owner,x:d.x,y:d.y,z:d.z})),
+   incomingYaw:viewer?.incomingYaw||0,drill:!!room.drill,coverStage:room.training?.firingPosition?2:room.training?.cover?1:0,warming:!!room.warming,countdown:Math.max(0,Math.ceil((room.countdown||0)-1e-7)),progress:progression.packet(room,viewer),trainingStep:room.training?.step??-1,reward:room.rewardResults?.get(viewer?.id),type:'state',protocol:2,teamBattle:!!room.teamBattle,closed:!!room.closed,mercy:room.mercyAt?Math.max(0,Math.ceil(room.mercyAt-room.elapsed)):0,drops:require('./supply-drops.cjs').packet(room),lastDrop:viewer?.lastDrop,map:room.map,started:room.started,finished:room.finished,remaining:Math.max(0,(room.limit||180)-room.elapsed),solo:room.solo!==undefined,contract:room.contract,victory:!!room.victory,award:viewer?.award||room.award||0,wave:room.wave||1,hold:room.hold||0,objective:room.objective,points:room.points,scores:room.scores,draw:!!room.draw,
+   // A device can remain visible while its owner is cloaked.
+   devices:(room.devices||[]).map(d=>({id:d.id,kind:d.kind,owner:d.owner,x:d.x,y:d.y,z:d.z,
+    finish:Number(room.players.get(d.owner)?.livery?.[d.kind+2])||undefined})),
    // No intermediate key/value arrays in the 20 Hz replication path.
    players:[...room.players.values()].filter(p=>!viewer||p===viewer||!modules.active(p,1,room.elapsed)||modules.active(viewer,9,room.elapsed)).map(p=>({
-    id:p.id,name:p.name,hull:p.hull,gun:p.gun,team:p.team,x:p.x,y:p.y,
+    id:p.id,name:p.name,hull:p.hull,gun:p.gun,livery:p.livery,aura:aura(p,room.elapsed),team:p.team,x:p.x,y:p.y,
     z:p.z,yaw:p.yaw,aim:p.aim,pitch:p.pitch,hp:p.hp,maxHP:p.maxHP,shield:p.shield,
     maxShield:p.maxShield,maxSpeed:p.maxSpeed,speed:p.speed,kills:p.kills,assists:p.assists,captures:p.captures,deaths:p.deaths,
     respawn:p.respawn,charge:p.charge,warp:p.warp,

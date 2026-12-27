@@ -15,7 +15,7 @@ function vote(room,p,context){
   elapsed:0,scores:[0,0],started:false,finished:false,shots:[],projectiles:[]};
  for(const prev of room.players.values()){
   const tank={};
-  for(const k of ['id','accountId','ws','name','avatar','league','hull','gun','hullLevel','gunLevel','team','moduleSlots','moduleLevels','lastInput'])tank[k]=prev[k];
+  for(const k of ['id','accountId','ws','name','avatar','league','hull','gun','livery','hullLevel','gunLevel','team','moduleSlots','moduleLevels','lastInput'])tank[k]=prev[k];
   Object.assign(tank,{activeSeconds:0,matchXP:0,startXP:prev.ws.account?.xp||0,kills:0,assists:0,deaths:0,captures:0,warp:prev.warp});
   if(!context.sim.spawn(tank,next))return;
   next.players.set(tank.id,tank);

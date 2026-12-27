@@ -60,6 +60,8 @@ const root=path.resolve(__dirname,'../../Assets/WebGLTemplates/TankiGarage');
   assert.deepEqual(await p.evaluate(()=>wardenPilot.read().slice(12,17)),[90,1,2,440,0]);
   await tab('Баланс');
   assert.deepEqual(await p.evaluate(()=>wardenPilot.read().slice(12,17)),[45,1,1,220,0]);
+  await tab('Мобильный 60');
+  assert.deepEqual(await p.evaluate(()=>wardenPilot.read().slice(12,17)),[60,1,0,140,1]);
   await tab('Экономия');
   assert.deepEqual(await p.evaluate(()=>wardenPilot.read().slice(12,17)),[30,1,0,140,1]);
   await p.getByLabel('Точка в прицеле').check();

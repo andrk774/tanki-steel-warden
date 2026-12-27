@@ -107,7 +107,6 @@ namespace TankiIntegration
             seed=Mathf.Repeat(GetInstanceID()*.1783f,6.28f);
             baseFrame=new GameObject(walker?"Titan walker":"Titan siege armour").transform;
             baseFrame.SetParent(transform,false);
-            style38=tank.player?WardenStyle.Active.ForParts(tank.hullName,tank.weaponName):null;
             body=Part(baseFrame,walker?Piece.Walker:Piece.Heavy,true);
             plate=body.GetComponent<MeshFilter>();
             rideHeight=walker?Mathf.Clamp(transform.InverseTransformPoint(tank.turret.position).y/1.51f,.9f,1.15f):1;
@@ -132,7 +131,8 @@ namespace TankiIntegration
         void Wear()
         {
             int step=tank.dead?9:Mathf.RoundToInt(8*Mathf.Clamp01(1-tank.health/Mathf.Max(1,tank.maxHealth)));
-            if(condition==step)return;
+            if(condition==step && style38==tank.Finish)return;
+            style38=tank.Finish;
             condition=step;
             paint.Clear();paint.SetFloat("_Series",1);
             paint.SetColor("_FinishColor",walker?new Color(.32f,.445f,.525f):new Color(.29f,.35f,.27f));
@@ -155,7 +155,7 @@ namespace TankiIntegration
         void LateUpdate()
         {
             if(!baseFrame || !tank || !tank.battle || !visual)return;
-            float limit=(PilotControls.Busy?12:PilotControls.Target<=45||BrowserGraphics.Level==0?18:42)+(far?-2:2);
+            float limit=(PilotControls.Busy?12:PilotControls.Compact||BrowserGraphics.Level==0?18:42)+(far?-2:2);
             bool distant=!tank.player && tank.battle.ViewDistanceSquared(transform.position)>limit*limit;
             if(far!=distant){
                 far=distant;

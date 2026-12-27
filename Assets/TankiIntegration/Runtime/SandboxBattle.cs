@@ -102,6 +102,9 @@ namespace TankiIntegration
 
         void Start()
         {
+            // This HUD uses only absolute rectangles. Skip the automatic layout pass.
+            useGUILayout=false;
+            PilotControls.Poll();
             Time.timeScale=1;state=State.Briefing;AudioListener.volume=BattleSoundSettings.Master;
             Difficulty=Mathf.Clamp(PlayerPrefs.GetInt("Sandbox.Difficulty",1),0,2);
             Mission=Mathf.Clamp(PlayerPrefs.GetInt("Sandbox.Mission",0),0,9);
@@ -152,7 +155,7 @@ namespace TankiIntegration
             viewYaw=playerTank.transform.eulerAngles.y;UpdateCamera(true);
             effects=gameObject.AddComponent<BattleEffects>();projectiles=gameObject.AddComponent<BattleProjectiles>();BrowserGraphics.Apply();
             PilotControls.Configure(cameraRig);SetupAtmosphere(sun);
-            if(BrowserGraphics.Level>0 && (PilotControls.Target<=0||PilotControls.Target>30))
+            if(!PilotControls.Lean && BrowserGraphics.Level>0 && (PilotControls.Target<=0||PilotControls.Target>30))
                 replay=cameraRig.gameObject.AddComponent<ReplayStrip>();
             Debug.Log("WARDEN_V25: replay="+(replay!=null)+" target="+PilotControls.Target);focusHud=PilotControls.Focus;
             TrainingCheckpoint(0);
@@ -502,6 +505,7 @@ namespace TankiIntegration
         void OnDestroy()
         {
             HideDials();
+            if(radarGrid38)Destroy(radarGrid38);if(radarAim38)Destroy(radarAim38);
             if(pavement28)Destroy(pavement28);if(grit28)Destroy(grit28);
             ResetPilotGraphics();ReleaseClimate();ReleaseAtmosphere();exhibits.Dispose();if(tacticalPlate)Destroy(tacticalPlate);
             DestroySupplies();ReleaseGunParts();
@@ -582,8 +586,8 @@ namespace TankiIntegration
             int series=System.Array.IndexOf(ConceptSeries.Guns,id);
             for(int i=0;i<=series;i++)Bar(31+i*4,28,2,3,Mint);
         }
-        void Paint(Rect r,Color color){GUI.color=color;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;}
-        void Text(string s,float x,float y,float w=700,float h=35,GUIStyle style=null){GUI.Label(new Rect(x,y,w,h),GameLanguage.Tr(s),style??textStyle);}
+        void Paint(Rect r,Color color){if(Event.current.type!=EventType.Repaint)return;GUI.color=color;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;}
+        void Text(string s,float x,float y,float w=700,float h=35,GUIStyle style=null){if(Event.current.type!=EventType.Repaint)return;GUI.Label(new Rect(x,y,w,h),GameLanguage.Tr(s),style??textStyle);}
         static readonly Color Mint=new Color(.23f,.78f,.98f), Amber=new Color(1,.54f,.12f), Coral=new Color(1,.46f,.38f);
         bool Button(string s,float x,float y,float w=270,bool primary=false)=>Command(new Rect(x,y,w,54),s,primary);
         bool Command(Rect rect,string caption,bool primary=false)
@@ -608,6 +612,11 @@ namespace TankiIntegration
         }
         void HudPanel(Rect rect,Color accent)
         {
+            if(PilotControls.Compact && Running){
+                Paint(rect,new Color(.005f,.011f,.019f,.93f));
+                Paint(new Rect(rect.x,rect.y,4,rect.height),accent);
+                return;
+            }
             Paint(new Rect(rect.x+2,rect.y+4,rect.width,rect.height),new Color(0,0,0,.24f));
             Paint(rect,new Color(.005f,.011f,.019f,.93f));
             Paint(new Rect(rect.x+4,rect.y+1,rect.width-4,rect.height*.44f),new Color(.07f,.15f,.18f,.075f));
@@ -620,6 +629,7 @@ namespace TankiIntegration
             Paint(rect,new Color(.14f,.21f,.26f));
             float filled=rect.width*Mathf.Clamp01(fraction);
             Paint(new Rect(rect.x,rect.y,filled,rect.height),tint);
+            if(PilotControls.Compact && Running)return;
             Paint(new Rect(rect.x,rect.y,filled,2),new Color(1,1,1,.44f));
             for(int i=1;i<10;i++)
                 Paint(new Rect(rect.x+rect.width*i*.1f,rect.y,2,rect.height),new Color(.02f,.06f,.08f,.72f));
@@ -681,9 +691,44 @@ namespace TankiIntegration
         bool DrawDials(float amount,string status)=>false;
         void HideDials(){}
 #endif
+        // Two cached layers replace 36 tiny texture draws. The rotating aiming
+        // cone is independent of the stationary grid and dynamic contacts.
+        Texture2D radarGrid38,radarAim38;
+        void RadarGuides38(Color cyan,Color gold)
+        {
+            if(!radarGrid38){
+                const int size=180;
+                radarGrid38=new Texture2D(size,size,TextureFormat.RGBA32,true);
+                radarAim38=new Texture2D(size,size,TextureFormat.RGBA32,true);
+                var screen=new Color32[size*size];
+                var guide=new Color32[size*size];
+                Color32 grid=new Color(.42f,.83f,.88f,.14f);
+                for(int i=-2;i<=2;i++){
+                    for(int y=22;y<176;y++)screen[(size-1-y)*size+90+36*i]=grid;
+                    for(int x=6;x<174;x++)screen[(size-1-(95+36*i))*size+x]=grid;
+                }
+                for(int sign=-1;sign<=1;sign+=2)for(int i=9;i<=65;i+=5){
+                    int x=Mathf.RoundToInt(89+sign*Mathf.Sin(.21f)*i);
+                    int y=Mathf.RoundToInt(89-Mathf.Cos(.21f)*i);
+                    for(int a=0;a<3;a++)for(int b=0;b<3;b++)guide[(size-1-y-a)*size+x+b]=gold;
+                }
+                radarGrid38.SetPixels32(screen);radarAim38.SetPixels32(guide);
+                radarGrid38.Apply(true,true);radarAim38.Apply(true,true);
+            }
+            var area=new Rect(1384,106,180,180);
+            GUI.DrawTexture(area,radarGrid38);
+            Paint(new Rect(1471,194,6,6),cyan);
+            Paint(new Rect(1473,179,2,15),cyan);
+            var saved=GUI.matrix;
+            float bearing=Mathf.DeltaAngle(playerTank.transform.eulerAngles.y,playerTank.turret.eulerAngles.y);
+            GUIUtility.RotateAroundPivot(bearing,new Vector2(1474,196));
+            GUI.DrawTexture(area,radarAim38);
+            GUI.matrix=saved;
+        }
         void OnGUI()
         {
-            if(!playerTank || !cameraRig)return;Styles();
+            if(!playerTank || !cameraRig || Event.current.type==EventType.Layout)return;
+            Styles();
             GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(Screen.width/1600f,Screen.height/900f,1));
             var ink=new Color(.025f,.045f,.06f,.88f);var cyan=new Color(.25f,.8f,1);var gold=new Color(1,.75f,.27f);
             if(damageFlash>0 && Running && PilotControls.Flash>0)
@@ -733,20 +778,9 @@ namespace TankiIntegration
             if(showKeys)Text(PilotControls.Key(0)+"/"+PilotControls.Key(1)+WardenText(" ход   "," drive   ")+PilotControls.Key(2)+"/"+PilotControls.Key(3)+WardenText(" поворот   "," turn   ")+PilotControls.Key(4)+WardenText(" огонь    "," fire    ")+PilotControls.Key(9)+WardenText(" меню"," menu"),447,851,785,30,smallStyle);
             // Small tactical radar: relative enemy positions, no hidden labels behind walls.
             HudPanel(new Rect(1374,99,200,200),Mint);Text("РАДАР",1385,105,170,25,smallStyle);
-            if(Event.current.type==EventType.Repaint)DrawTacticalPlate();
-            for(int i=-2;i<=2;i++){
-                var grid=new Color(.42f,.83f,.88f,.14f);
-                Paint(new Rect(1474+36*i,128,1,154),grid);
-                Paint(new Rect(1390,201+36*i,168,1),grid);
-            }
-            Paint(new Rect(1471,194,6,6),cyan);
-            Paint(new Rect(1473,179,2,15),cyan);
-            float bearing=Mathf.DeltaAngle(playerTank.transform.eulerAngles.y,playerTank.turret.eulerAngles.y)*Mathf.Deg2Rad;
-            for(int sign=-1;sign<=1;sign+=2)for(int i=9;i<=65;i+=5){
-                float angle=bearing+sign*.21f;
-                Paint(new Rect(1473+Mathf.Sin(angle)*i,196-Mathf.Cos(angle)*i,2,2),gold);
-            }
             if(Event.current.type==EventType.Repaint){
+                DrawTacticalPlate();
+                RadarGuides38(cyan,gold);
                 var heading23=Quaternion.Euler(0,-playerTank.transform.eulerAngles.y,0);
                 bool scan23=playerTank.module&&playerTank.module.ActiveFor(9)>0;
                 foreach(var bot in bots){

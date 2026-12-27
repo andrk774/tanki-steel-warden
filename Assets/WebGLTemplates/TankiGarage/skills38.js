@@ -102,7 +102,8 @@
   const {cup,players}=frame;
   const mods=!!p.moduleSlots?.slice(0,4).some(n=>Number.isInteger(n)&&n>=0&&n<15);
   const touch=!!window.wardenPilot?.pref.touch;
-  hud.hidden=false;hud.toggleAttribute('data-touch',touch);hud.toggleAttribute('data-modules',mods);
+  if(hud.hidden)hud.hidden=false;
+  hud.toggleAttribute('data-touch',touch);hud.toggleAttribute('data-modules',mods);
   const message=p.hp<=0||!frame.started?'':p.flipped?
    t('Переворот · удерживайте газ','Flipped · hold drive'):
    p.emp>0?t('ЭМИ · блокировка ','EMP · disabled ')+Math.ceil(p.emp)+t(' с','s'):'';
@@ -114,26 +115,31 @@
    const timer=on&&i>0?Math.ceil(active[i]):cooldown;
    const name=i===0&&p.flipped?t('Подъём','Recover'):t(item.ru,item.en);
    write(item.label,name);
-   button.disabled=!frame.started||p.hp<=0||p.skillLocked||p.emp>0||i>0&&p.flipped||on||cooldown>0;
+   const locked=!frame.started||p.hp<=0||!!p.skillLocked||p.emp>0||i>0&&!!p.flipped||on||cooldown>0;
+   if(button.disabled!==locked)button.disabled=locked;
    button.toggleAttribute('data-active',on);
-   count.hidden=!timer;write(count,timer?String(timer):'');
+   if(count.hidden!==!timer)count.hidden=!timer;
+   write(count,timer?String(timer):'');
    const title=name+' · '+item.kbd.textContent+(timer?' · '+timer+t(' с','s'):'');
    if(button.title!==title){button.title=title;button.setAttribute('aria-label',title);}
    const fill=100-Math.ceil(100*(p.skillCooldowns[i]||0)/cooldowns[i]);
    if(item.fill!==fill){item.fill=fill;button.style.setProperty('--fill',fill+'%');}
   }
   const carrier=cup.ball?.bearer===id||cup.flags?.some(f=>f.bearer===id);
-  pass.button.hidden=!carrier||!!message||p.hp<=0||!frame.started;
-  pass.button.disabled=pass.button.hidden||!cup.passTo;
+  const hidePass=!carrier||!!message||p.hp<=0||!frame.started;
+  if(pass.button.hidden!==hidePass)pass.button.hidden=hidePass;
+  const locked=hidePass||!cup.passTo;
+  if(pass.button.disabled!==locked)pass.button.disabled=locked;
   if(!pass.button.hidden){
    const target=players.find(q=>q.id===cup.passTo);
    const text=cup.passTo?t('Пас','Pass')+' · '+(target?.name||t('Союзник','Ally')):t('Наведите на союзника','Aim at an ally');
-   write(pass.label,text);pass.button.title=text;
+   write(pass.label,text);if(pass.button.title!==text)pass.button.title=text;
   }
   const layout=!mods?'empty':message||!pass.button.hidden?'expanded':'regular';
   if(document.body.dataset.skills38!==layout)document.body.dataset.skills38=layout;
  }
  function packet(frame){
+  window.wardenLivery38?.packet(frame);
   if(frame.type==='welcome'){
    reset();
    if(!frame.observer){id=frame.id;socket=window.tankiArena;bind();}

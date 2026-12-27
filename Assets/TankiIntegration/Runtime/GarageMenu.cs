@@ -50,8 +50,16 @@ namespace TankiIntegration
             SceneManager.sceneLoaded-=LegacyReturn;
             SceneManager.sceneLoaded+=LegacyReturn;
             if(!AdminProfileSync.Online)WardenStyle.Load("local");
+            PilotControls.Poll();
             BuildHangar();
             BrowserGraphics.Apply();
+            if(PilotControls.Lean){
+                QualitySettings.shadows=ShadowQuality.Disable;
+                QualitySettings.pixelLightCount=1;
+                QualitySettings.antiAliasing=0;
+                cam.allowMSAA=cam.allowHDR=false;
+                Application.targetFrameRate=Mathf.Min(60,PilotControls.Target);
+            }
             BuildInterface();
             RefreshTank();
             Debug.Log("TANKI_GARAGE_READY");
@@ -207,7 +215,7 @@ namespace TankiIntegration
             var glow=new GameObject("Reactor glow").AddComponent<Light>();glow.type=LightType.Point;glow.color=cyan;glow.intensity=2;glow.range=23;glow.transform.position=new Vector3(0,6,-9);
             cam=new GameObject("Garage Camera").AddComponent<Camera>();cam.tag="MainCamera";cam.fieldOfView=40;cam.nearClipPlane=.1f;cam.farClipPlane=90;
             cam.backgroundColor=new Color(.025f,.045f,.08f);cam.clearFlags=CameraClearFlags.SolidColor;cam.gameObject.AddComponent<AudioListener>();
-            cam.gameObject.AddComponent<GarageGlow>();
+            if(!PilotControls.Lean)cam.gameObject.AddComponent<GarageGlow>();
             inspectionLight=new GameObject("Inspection softbox").AddComponent<Light>();
             inspectionLight.transform.SetParent(cam.transform,false);
             inspectionLight.transform.localPosition=new Vector3(-2.4f,1.5f,1.2f);

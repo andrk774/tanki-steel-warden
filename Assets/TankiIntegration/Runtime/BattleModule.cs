@@ -59,18 +59,17 @@ namespace TankiIntegration
         void UpdateAura()
         {
             int id=-1;
-            var style=WardenStyle.Active;
-            bool local=tank.battle&&tank.battle.OwnsModules(tank);
+            var style=tank.Finish;
             if(!tank.dead)for(int i=0;i<15;i++)
             {
                 if(ActiveFor(i)<=0)continue;
                 if(id<0)id=i;
-                if(local&&style.ModuleSkin(i)>0){id=i;break;}
+                if(style.ModuleSkin(i)>0){id=i;break;}
             }
             ring.enabled=id>=0;
             if(id<0)return;
             Color standard=Invisible?new Color(.2f,.8f,1,.6f):new Color(1,.8f,.2f,.9f);
-            bool styled=local&&style.ModuleSkin(id)>0;
+            bool styled=style.ModuleSkin(id)>0;
             ring.startColor=styled?style.ModuleAccent(id):standard;
             ring.endColor=styled?style.ModuleColor(id):standard;
             ring.startWidth=styled?.14f:.08f;
@@ -119,7 +118,7 @@ namespace TankiIntegration
                 material.color=style.ModuleColor(0);
                 material.SetColor("_EmissionColor",style.ModuleAccent(0)*.5f);
             }
-            ModuleDevice.FitTrim(transform,0,local,.56f);
+            ModuleDevice.FitTrim(transform,0,local?style.ModuleSkin(0):0,.56f);
             FieldArt.Mine(transform,true);legs=new Transform[6];
             for(int i=0;i<6;i++){float a=i*Mathf.PI/3;legs[i]=Part(PrimitiveType.Cube,new Vector3(Mathf.Cos(a)*.75f,.25f,Mathf.Sin(a)*.75f),new Vector3(.85f,.13f,.16f));legs[i].localRotation=Quaternion.Euler(0,-i*60,20);}
             agent=gameObject.AddComponent<NavMeshAgent>();agent.radius=.65f;agent.height=1;agent.speed=11;agent.acceleration=20;agent.angularSpeed=240;agent.stoppingDistance=1.7f;agent.Warp(transform.position);

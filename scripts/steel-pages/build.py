@@ -14,9 +14,9 @@ for p in w.rglob('*'):
 for f in ['LICENSE','THIRD_PARTY_NOTICES.md']:shutil.copyfile(root/f,s/f)
 (s/'.nojekyll').touch()
 def edit(f,fun):(s/f).write_text(fun((w/f).read_text()))
-edit('index.html',lambda t:t.replace('interface.css"','interface.css?v=38"').replace('pilot.css"','pilot.css?v=38"').replace('<script src="pilot.js">','<script src="guest.js?v=38"></script><script src="pilot.js?v=38">').replace('briefing.js"','briefing.js?v=38"').replace('productVersion:"0.3.0"','productVersion:"38"').replace('landing.js"','landing.js?v=38"').replace('loading.css"','loading.css?v=38"').replace('productName:"Tanki Unity"','productName:"Steel Warden"'))
-edit('landing.js',lambda t:re.sub("    const script = document.createElement.*?script.src = 'auth.js';","""    const script = document.createElement('script'); script.src = 'auth.js?v=38';""",t).replace('ТАНКОВЫЕ БОИ · БРАУЗЕРНЫЙ ПРОТОТИП','STEEL WARDEN · V38 · WEBGL').replace('Собери свой танк. Освой полигон. Выходи на арену вместе с другом.','В комнатах выбери арену в разделе «Семь рубежей» или сразись с боссом в операции «Железный гигант».').replace('Для игры нужен аккаунт.','Гостевой режим без регистрации.').replace('0.3 ·','v38 ·').replace('Online battles for 2–8 players. Browse rooms, find a quick match or send a friend an invitation.','Open Rooms to choose an arena and time of day.').replace('You need an account to play.','Guest mode.'))
-auth=(w/'auth.js').read_text().replace("hangar.css'","hangar.css?v=38'").replace("lobby.css'","lobby.css?v=38'").replace("hangar.src='hangar.js'","hangar.src='hangar.js?v=38'").replace("lobby.src='lobby.js'","lobby.src='lobby.js?v=38'").splitlines()
+edit('index.html',lambda t:t.replace('interface.css"','interface.css?v=38.1"').replace('pilot.css"','pilot.css?v=38.1"').replace('<script src="pilot.js">','<script src="guest.js?v=38.1"></script><script src="pilot.js?v=38.1">').replace('briefing.js"','briefing.js?v=38.1"').replace('productVersion:"0.3.0"','productVersion:"38.1"').replace('landing.js"','landing.js?v=38.1"').replace('loading.css"','loading.css?v=38.1"').replace('productName:"Tanki Unity"','productName:"Steel Warden"'))
+edit('landing.js',lambda t:re.sub("    const script = document.createElement.*?script.src = 'auth.js';","""    const script = document.createElement('script'); script.src = 'auth.js?v=38.1';""",t).replace('ТАНКОВЫЕ БОИ · БРАУЗЕРНЫЙ ПРОТОТИП','STEEL WARDEN · V38.1 · WEBGL').replace('Собери свой танк. Освой полигон. Выходи на арену вместе с другом.','В комнатах выбери арену в разделе «Семь рубежей» или сразись с боссом в операции «Железный гигант».').replace('Для игры нужен аккаунт.','Гостевой режим без регистрации.').replace('0.3 ·','v38.1 ·').replace('Online battles for 2–8 players. Browse rooms, find a quick match or send a friend an invitation.','Open Rooms to choose an arena and time of day.').replace('You need an account to play.','Guest mode.'))
+auth=(w/'auth.js').read_text().replace("hangar.css'","hangar.css?v=38.1'").replace("lobby.css'","lobby.css?v=38.1'").replace("hangar.src='hangar.js'","hangar.src='hangar.js?v=38.1'").replace("lobby.src='lobby.js'","lobby.src='lobby.js?v=38.1'").splitlines()
 (s/'auth.js').write_text('\n'.join(l for l in auth[:17] if 'src=' not in l or 'hangar.js' in l or 'lobby.js' in l)+"""
 document.body.classList.add('in-game');
 window.wardenProfile=guestPilot;
@@ -43,9 +43,9 @@ shutil.copyfile(b/'arena-SandboxBattle.json',s/'sandbox.json')
 edit('briefing.js',lambda t:t.replace("if(map!==name){","if(map!==name){if(name==='SandboxBattle')window.dispatchEvent(new Event('warden-sandbox'));"))
 p=s/'landing.js'
 t=p.read_text()
-t=t.replace("landing.css'","landing.css?v=38'")
-t=t.replace("script.src = 'auth.js'","script.src = 'auth.js?v=38'")
-t=t.replace("update:'v38 · Возрождение'", "catalog:'3D-каталог · 63',update:'v38 · Возрождение'").replace("update:'v38 · Rebirth'", "catalog:'3D gallery · 63',update:'v38 · Rebirth'")
+t=t.replace("landing.css'","landing.css?v=38.1'")
+t=t.replace("script.src = 'auth.js'","script.src = 'auth.js?v=38.1'")
+t=t.replace("update:'v38.1 · Возрождение'", "catalog:'3D-каталог · 63',update:'v38.1 · Возрождение'").replace("update:'v38.1 · Rebirth'", "catalog:'3D gallery · 63',update:'v38.1 · Rebirth'")
 t=t.replace('<a class="sw-text-button" href="#sw-footage">','<a class="sw-text-button" href="catalog/" data-copy="catalog"></a></div><div><a class="sw-text-button" href="#sw-footage">')
 for key,values in [('balance',['Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.','Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.']),('networkText',['В «Комнатах» открой «Титаны». Выбери захват флага, регби, осаду или охоту на джаггернаута. В мастерской есть девять серий для пушек, корпусов и модулей.','Open Rooms, then Titans. Pick Capture the Flag, Rugby, Siege or Juggernaut. Find nine finishes for guns, hulls and modules in the workshop.'])]:
  for v in values:

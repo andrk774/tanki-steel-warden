@@ -167,7 +167,7 @@ namespace TankiIntegration
             if(trackRenderer&&trackRenderer.gameObject.activeInHierarchy){block.SetFloat("_LeftOffset",LeftTravel);block.SetFloat("_RightOffset",RightTravel);trackRenderer.SetPropertyBlock(block,1);}
             lastPosition=transform.position;lastYaw=transform.eulerAngles.y;
             suspensionTime+=dt;
-            float threshold=PilotControls.Busy?18:PilotControls.Target<=45?28:55;
+            float threshold=PilotControls.Busy?18:PilotControls.Compact?28:55;
             bool distant=!tank.player && tank.battle.ViewDistanceSquared(transform.position)>threshold*threshold;
             if(serverAttitude && !visual.gameObject.activeInHierarchy){
                 Pose38(dt,0,0,0);suspensionTime=0;

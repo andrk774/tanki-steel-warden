@@ -1,0 +1,381 @@
+{
+  "version": "38.1",
+  "benchmark": "tools/vanguard/qa/bench37.cjs",
+  "environment": "Desktop Chromium emulating mobile touch and navigator values in Xvfb, CPU rendering, no physical phone",
+  "warmupSeconds": 5,
+  "previous": "v38-benchmark.json",
+  "runs15s": [
+    {
+      "screen": "844x390",
+      "version": "156.0.8078.79",
+      "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+      "initialSize": [
+        433,
+        200
+      ],
+      "size": [
+        433,
+        200
+      ],
+      "elapsedMs": 15003.5,
+      "input": [
+        0.7073171078727497,
+        0,
+        1
+      ],
+      "states": 214,
+      "shots": 16,
+      "maxSpeed": 5.941463756561279,
+      "scene": "HeliosBattle",
+      "atlas": 8,
+      "rig": 1,
+      "teams": [
+        6,
+        6
+      ],
+      "active": true,
+      "target": 60,
+      "adaptive": 1,
+      "shadows": 0,
+      "range": 140,
+      "low": 1,
+      "cores": 4,
+      "unityFPS": {
+        "samples": 8,
+        "mean": 29.989391803741455,
+        "median": 26.207733154296875,
+        "p10": 20.422393798828125
+      },
+      "game": {
+        "frames": 424,
+        "meanHz": 28.236707720036044,
+        "low1Hz": 7.46714456390214,
+        "worstMs": 167.19999999925494,
+        "intervalFPS": 28.260072649715067,
+        "medianMs": 30.300000000745058,
+        "p95Ms": 71.79999999888241,
+        "over100Ms": 4
+      },
+      "raf": {
+        "frames": 424,
+        "meanHz": 28.201128045121802,
+        "low1Hz": 8.105041335710792,
+        "worstMs": 150
+      }
+    },
+    {
+      "screen": "844x390",
+      "version": "156.0.8078.79",
+      "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+      "initialSize": [
+        433,
+        200
+      ],
+      "size": [
+        433,
+        200
+      ],
+      "elapsedMs": 15002.300000000745,
+      "input": [
+        0.7073171078727497,
+        0,
+        1
+      ],
+      "states": 211,
+      "shots": 16,
+      "maxSpeed": 5.941463756561279,
+      "scene": "HeliosBattle",
+      "atlas": 8,
+      "rig": 1,
+      "teams": [
+        6,
+        6
+      ],
+      "active": true,
+      "target": 60,
+      "adaptive": 1,
+      "shadows": 0,
+      "range": 140,
+      "low": 1,
+      "cores": 4,
+      "unityFPS": {
+        "samples": 7,
+        "mean": 28.505525861467635,
+        "median": 26.789703369140625,
+        "p10": 20.8747501373291
+      },
+      "game": {
+        "frames": 435,
+        "meanHz": 28.99305903494604,
+        "low1Hz": 5.480052608513991,
+        "worstMs": 258.59999999962747,
+        "intervalFPS": 28.995554015049585,
+        "medianMs": 29.0,
+        "p95Ms": 60.0,
+        "over100Ms": 9
+      },
+      "raf": {
+        "frames": 435,
+        "meanHz": 28.96654830872735,
+        "low1Hz": 5.553704320781988,
+        "worstMs": 250
+      }
+    }
+  ],
+  "pooled15sFPS": 28.62779862559834,
+  "run45s": {
+    "screen": "844x390",
+    "version": "156.0.8078.79",
+    "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+    "initialSize": [
+      433,
+      200
+    ],
+    "size": [
+      433,
+      200
+    ],
+    "elapsedMs": 45002.40000000037,
+    "input": [
+      0.7073171078727497,
+      0,
+      1
+    ],
+    "states": 668,
+    "shots": 45,
+    "maxSpeed": 5.941463756561279,
+    "scene": "HeliosBattle",
+    "atlas": 8,
+    "rig": 1,
+    "teams": [
+      6,
+      6
+    ],
+    "active": true,
+    "target": 60,
+    "adaptive": 1,
+    "shadows": 0,
+    "range": 140,
+    "low": 1,
+    "cores": 4,
+    "unityFPS": {
+      "samples": 23,
+      "mean": 34.29194699163022,
+      "median": 35.714290618896484,
+      "p10": 27.17256736755371
+    },
+    "game": {
+      "frames": 1537,
+      "meanHz": 34.14183085567907,
+      "low1Hz": 7.266451700808768,
+      "worstMs": 264.19999999925494,
+      "intervalFPS": 34.153734023074044,
+      "medianMs": 26.0,
+      "p95Ms": 46.20000000111759,
+      "over100Ms": 12
+    },
+    "raf": {
+      "frames": 1537,
+      "meanHz": 34.122110950176385,
+      "low1Hz": 7.679017085812995,
+      "worstMs": 266.6999999999971
+    }
+  },
+  "separateWebGLCounters": {
+    "v38": {
+      "screen": "844x390",
+      "version": "156.0.8078.79",
+      "size": [
+        476,
+        220
+      ],
+      "shots": 16,
+      "target": 30,
+      "callsPerFrame": 236.82089552238807,
+      "trianglesPerFrame": 39671.87064676617
+    },
+    "v38.1": {
+      "screen": "844x390",
+      "version": "156.0.8078.79",
+      "size": [
+        433,
+        200
+      ],
+      "shots": 16,
+      "target": 60,
+      "callsPerFrame": 165.0331491712707,
+      "trianglesPerFrame": 39047.63535911602
+    }
+  },
+  "beforeSampleCache": {
+    "description": "Intermediate 38.1, same Unity binary before the WebGL samples cache in pack-webgl.cjs. WebGL counters measured on this build.",
+    "runs15s": [
+      {
+        "screen": "844x390",
+        "version": "156.0.8078.79",
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "initialSize": [
+          433,
+          200
+        ],
+        "size": [
+          433,
+          200
+        ],
+        "elapsedMs": 15031.299999998882,
+        "input": [
+          0.7073171078727497,
+          0,
+          1
+        ],
+        "states": 195,
+        "shots": 16,
+        "maxSpeed": 5.941463756561279,
+        "scene": "HeliosBattle",
+        "atlas": 8,
+        "rig": 1,
+        "teams": [
+          6,
+          6
+        ],
+        "active": true,
+        "target": 60,
+        "adaptive": 1,
+        "shadows": 0,
+        "range": 140,
+        "low": 1,
+        "cores": 4,
+        "unityFPS": {
+          "samples": 7,
+          "mean": 27.026093210492814,
+          "median": 33.95415496826172,
+          "p10": 8.477110862731934
+        },
+        "game": {
+          "frames": 435,
+          "meanHz": 28.946069603958357,
+          "low1Hz": 2.878360485867867,
+          "worstMs": 864.5999999996275,
+          "intervalFPS": 28.939612674887226
+        },
+        "raf": {
+          "frames": 435,
+          "meanHz": 28.934683618568872,
+          "low1Hz": 2.8571428571428337,
+          "worstMs": 833.4000000000015
+        }
+      },
+      {
+        "screen": "844x390",
+        "version": "156.0.8078.79",
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "initialSize": [
+          433,
+          200
+        ],
+        "size": [
+          433,
+          200
+        ],
+        "elapsedMs": 15008.599999999627,
+        "input": [
+          0.7073171078727497,
+          0,
+          1
+        ],
+        "states": 209,
+        "shots": 16,
+        "maxSpeed": 5.941463756561279,
+        "scene": "HeliosBattle",
+        "atlas": 8,
+        "rig": 1,
+        "teams": [
+          6,
+          6
+        ],
+        "active": true,
+        "target": 60,
+        "adaptive": 1,
+        "shadows": 0,
+        "range": 140,
+        "low": 1,
+        "cores": 4,
+        "unityFPS": {
+          "samples": 7,
+          "mean": 32.12514550345285,
+          "median": 35.19032287597656,
+          "p10": 19.194805145263672
+        },
+        "game": {
+          "frames": 467,
+          "meanHz": 31.146817811166628,
+          "low1Hz": 3.9717213440293277,
+          "worstMs": 309.40000000037253,
+          "intervalFPS": 31.11549378356486
+        },
+        "raf": {
+          "frames": 467,
+          "meanHz": 31.13724442068689,
+          "low1Hz": 4.166666666666667,
+          "worstMs": 300
+        }
+      }
+    ],
+    "run45s": {
+      "screen": "844x390",
+      "version": "156.0.8078.79",
+      "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+      "initialSize": [
+        433,
+        200
+      ],
+      "size": [
+        433,
+        200
+      ],
+      "elapsedMs": 45039.699999999255,
+      "input": [
+        0.7073171078727497,
+        0,
+        1
+      ],
+      "states": 619,
+      "shots": 48,
+      "maxSpeed": 5.941463756561279,
+      "scene": "HeliosBattle",
+      "atlas": 8,
+      "rig": 1,
+      "teams": [
+        6,
+        6
+      ],
+      "active": true,
+      "target": 60,
+      "adaptive": 1,
+      "shadows": 0,
+      "range": 140,
+      "low": 1,
+      "cores": 4,
+      "unityFPS": {
+        "samples": 22,
+        "mean": 28.002151662653144,
+        "median": 29.14017677307129,
+        "p10": 22.067642211914062
+      },
+      "game": {
+        "frames": 1281,
+        "meanHz": 28.439198992186594,
+        "low1Hz": 4.20711974110286,
+        "worstMs": 486.90000000037253,
+        "intervalFPS": 28.441574877275407
+      },
+      "raf": {
+        "frames": 1281,
+        "meanHz": 28.424547261361493,
+        "low1Hz": 4.239222591795476,
+        "worstMs": 466.6999999999971
+      }
+    }
+  },
+  "release": "release-f7ab39f85dd91f56"
+}

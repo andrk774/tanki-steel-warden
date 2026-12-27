@@ -49,6 +49,48 @@ namespace TankiIntegration
         public BattleModule module;
         readonly Collider[] contacts=new Collider[16];
         Renderer[] armor;
+        internal WardenStyle Finish {get;private set;}
+        string replicaLivery;
+        LineRenderer replicaAura;
+        int replicaAuraSkin;
+
+        internal void SyncLivery(string digits,int aura,BattleEffects effects)
+        {
+            if(replicaLivery!=digits){
+                replicaLivery=digits;
+                var next=WardenStyle.FromLivery(digits);
+                // An update may arrive after spawn or while the distant LOD is active.
+                // Preserve damage, shield and recoil properties on every renderer.
+                bool bodyChanged=next.body!=Finish.body,gunChanged=next.tower!=Finish.tower;
+                Finish=next;
+                if(bodyChanged||gunChanged){
+                    var topPart=TitanTop;
+                    foreach(var r in armor){
+                        if(!r)continue;
+                        bool top=r.transform.IsChildOf(topPart);
+                        if(!(top?gunChanged:bodyChanged))continue;
+                        r.GetPropertyBlock(properties);
+                        next.Apply(r,top,properties);
+                        r.SetPropertyBlock(properties);
+                    }
+                }
+            }
+            // The spectated pilot already has a BattleModule with authoritative timers.
+            if(module)return;
+            int skin=!dead&&aura>0&&aura<=15?Finish.ModuleSkin(aura-1):0;
+            if(skin==replicaAuraSkin)return;
+            replicaAuraSkin=skin;
+            if(skin==0){if(replicaAura)replicaAura.enabled=false;return;}
+            if(!replicaAura){
+                replicaAura=effects.CreateGuard(transform);
+                replicaAura.name="Remote module aura";
+                replicaAura.transform.localPosition=Vector3.up*1.2f;
+                replicaAura.startWidth=.14f;replicaAura.endWidth=.045f;
+            }
+            replicaAura.startColor=WardenStyle.Accent(skin);
+            replicaAura.endColor=WardenStyle.Plate(skin);
+            replicaAura.enabled=true;
+        }
         MaterialPropertyBlock properties;
         public Vector3 Muzzle => turret.TransformPoint(muzzleLocal);
         Transform displayTurret, displayTip;
@@ -93,7 +135,8 @@ namespace TankiIntegration
             muzzleLocal=new Vector3(0,gunBounds.center.y,gunBounds.max.z+.12f);
             var muzzlePoint=turret.GetComponentsInChildren<Transform>().FirstOrDefault(t=>t.name=="muzzle_point");
             if(muzzlePoint)muzzleLocal=turret.InverseTransformPoint(muzzlePoint.position);
-            var style=isPlayer ? WardenStyle.Active.ForParts(hullName,gunName) : new WardenStyle();
+            var style=isPlayer&&!owner.SpectatingLivery ? WardenStyle.Active.ForParts(hullName,gunName) : WardenStyle.Factory;
+            Finish=style;
             var bodyModel=owner.IsTrial?null:WorkshopModels.Load(style.bodyModel,"Hull");
             var gunModel=owner.IsTrial?null:WorkshopModels.Load(style.towerModel,"Turret");
             if(bodyModel || gunModel)
@@ -141,7 +184,7 @@ namespace TankiIntegration
             if(!gunModel && !fittedGun)BorealTrim.Fit(topPart, gunName, true);
             armor=visual.GetComponentsInChildren<Renderer>();
             chargeParts=armor.Where(r=>r.name=="Warden turret"||r.name=="Cannon barrel").ToArray();
-            fittings=armor.Where(r=>r is MeshRenderer && r.bounds.size.sqrMagnitude<(PilotControls.Target==30?.72f:.32f)).ToArray();properties=new MaterialPropertyBlock();
+            fittings=armor.Where(r=>r is MeshRenderer && r.bounds.size.sqrMagnitude<(PilotControls.Compact?.72f:.32f)).ToArray();properties=new MaterialPropertyBlock();
             foreach(var r in armor)
             {
                 bool top=r.transform.IsChildOf(topPart);
@@ -298,12 +341,12 @@ namespace TankiIntegration
             if(player){
                 nextDetail=Time.time+.36f;
                 if(forgeSlots==null)forgeSlots=GetComponentsInChildren<Forge27>();
-                bool economy=PilotControls.Target<=45 && PilotControls.Busy;
+                bool economy=PilotControls.Compact && PilotControls.Busy;
                 foreach(var part in forgeSlots)if(part)part.Detail(economy);
                 return;
             }
             nextDetail=Time.time+(PilotControls.Busy?.36f:.27f);
-            bool compact=PilotControls.Target<=45||BrowserGraphics.Level==0;
+            bool compact=PilotControls.Compact||BrowserGraphics.Level==0;
             float range=PilotControls.Busy?6.5f:compact?10:44;
             float d2=battle.ViewDistanceSquared(transform.position);
             float edge=range+(simplified?-2:2);

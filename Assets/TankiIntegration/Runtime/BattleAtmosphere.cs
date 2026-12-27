@@ -444,7 +444,7 @@ namespace TankiIntegration
             for(int i=0;i<2;i++)
             {
                 var t=treadPrints[i]=new GameObject("Imprint").AddComponent<TrailRenderer>();
-                t.emitting=false;t.sharedMaterial=rubber;t.time=BrowserGraphics.Level==0?6:18;
+                t.emitting=false;t.sharedMaterial=rubber;t.time=PilotControls.Lean||BrowserGraphics.Level==0?6:18;
                 t.startWidth=t.endWidth=.53f;t.textureMode=LineTextureMode.Tile;
                 t.alignment=LineAlignment.TransformZ;t.minVertexDistance=.21f;
                 t.startColor=PrintColor;t.endColor=Color.clear;
@@ -775,7 +775,7 @@ namespace TankiIntegration
                 weatherSky.SetColor("_Horizon",RenderSettings.fogColor);
                 weatherSky.SetVector("_SunDir",-daylightSource.transform.forward);
                 weatherSky.SetFloat("_Cloud",cloud);
-                bool simple=PilotControls.Busy||PilotControls.Target==30||BrowserGraphics.Level==0;
+                bool simple=PilotControls.Busy||PilotControls.Compact||BrowserGraphics.Level==0;
                 if(simple!=skySimple){
                     skySimple=simple;
                     if(simple)weatherSky.EnableKeyword("LOW_SKY");else weatherSky.DisableKeyword("LOW_SKY");
@@ -785,7 +785,7 @@ namespace TankiIntegration
                 var wind=showers.velocityOverLifetime;
                 wind.enabled=true;wind.space=ParticleSystemSimulationSpace.World;
                 wind.x=Drift.x*2+cloud*2;wind.z=Drift.z*2;
-                var e=showers.emission;e.rateOverTime=(frontier>=13||cup!=null&&frontier==6?0:PilotControls.Busy?65:320)*Mathf.InverseLerp(.43f,1,cloud);
+                var e=showers.emission;e.rateOverTime=(frontier>=13||cup!=null&&frontier==6?0:PilotControls.Busy?48:PilotControls.Lean?96:320)*Mathf.InverseLerp(.43f,1,cloud);
                 if(cup!=null&&cup.atlas>0)showers.transform.position=playerTank.transform.position+Vector3.up*16;
                 if(cup!=null&&frontier<0){var sand=showers.main;sand.startColor=new Color(.9f,.56f,.21f,.5f);sand.startSpeed=3;wind.x=12;}}
             if(snowfall){var e=snowfall.emission;e.rateOverTime=(55+cloud*82)*(PilotControls.Busy?.3f:1);}

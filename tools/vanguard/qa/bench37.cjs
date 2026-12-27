@@ -1,12 +1,15 @@
 'use strict';
 // Usage: node tools/vanguard/qa/bench37.cjs http://127.0.0.1:8370/ OUTPUT [844x390]
 // Optional COUNTERS=1 records draw calls and triangle submissions in a separate run.
+// MEASURE_SECONDS=45 extends the 15-second default for a sustained run.
 // CDP touch input drives the actual Unity player. No simulated clock or game state edits.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const [address,out,screen='844x390']=process.argv.slice(2);
 assert(address&&out&&/^\d+x\d+$/.test(screen),'Expected URL, output directory and optional WIDTHxHEIGHT');
 const [width,height]=screen.split('x').map(Number);
+const seconds=Number(process.env.MEASURE_SECONDS||15);
+assert(Number.isInteger(seconds)&&seconds>=10&&seconds<=90,"Expected 10–90 seconds");
 const url=new URL(address);url.searchParams.delete('perf');
 fs.mkdirSync(out,{recursive:true});
 const save=(file,data)=>fs.writeFileSync(path.join(out,file),JSON.stringify(data,null,2)+'\n');
@@ -111,15 +114,15 @@ function cadence(times){
     points.push({id:i+1,x:box.x+box.width*.5,y:box.y+box.height*(i?.5:.12)});
     await touch('touchStart',points);
    }
-   console.error('Measuring movement and fire 15s');
-   const data=await page.evaluate(async()=>{
+   console.error('Measuring movement and fire '+seconds+'s');
+   const data=await page.evaluate(async duration=>{
     const b=window.probe,w=window,canvas=document.querySelector('#unity-canvas');
     const size=()=>[canvas.width,canvas.height],initialSize=size(),input=w.wardenPilot.read();
     const gl=canvas.getContext('webgl2'),ext=gl.getExtension('WEBGL_debug_renderer_info');
     const renderer=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'unknown';
     b.previous=w.wardenMetrics;b.start=performance.now();b.active=true;
     requestAnimationFrame(function tick(t){if(b.active){b.raf.push(t);requestAnimationFrame(tick)}});
-    await new Promise(done=>setTimeout(done,15000));
+    await new Promise(done=>setTimeout(done,duration));
     b.active=false;
     const elapsedMs=performance.now()-b.start,p=b.state;
     return {renderer,initialSize,size:size(),elapsedMs,input:input.slice(0,3),states:b.states,shots:b.fired,maxSpeed:b.speed,
@@ -127,7 +130,7 @@ function cadence(times){
      teams:[0,1].map(t=>p.players.filter(q=>q.team===t).length),active:!p.finished&&w.tankiArena?.readyState===1&&!document.hidden,
      target:input[12],adaptive:input[13],shadows:input[14],range:input[15],low:input[16],cores:navigator.hardwareConcurrency,
      calls:b.calls,triangles:b.triangles,frames:b.frames,raf:b.raf,unity:b.unity};
-   });
+   },seconds*1000);
    await shot('battle.png');await touch('touchEnd',[]);
    save('samples.json',data);
    assert(data.active&&data.scene==='HeliosBattle'&&data.atlas===8&&data.rig===1);

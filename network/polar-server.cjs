@@ -124,6 +124,6 @@ if(require.main===module){
  if(!host)throw Error('Подключитесь к локальной сети Wi-Fi.');
  const port=Number(process.env.PORT||8090),origin='http://'+host+':'+port;
  const game=createPolar(path.join(__dirname,'site'),origin);
- game.listen(port,host,()=>console.log('Steel Warden v38 · Возрождение / Rebirth   '+origin+'/    Ctrl+C'));
+ game.listen(port,host,()=>console.log('Steel Warden v38.1 · Возрождение / Rebirth   '+origin+'/    Ctrl+C'));
 }
 module.exports={createPolar};
