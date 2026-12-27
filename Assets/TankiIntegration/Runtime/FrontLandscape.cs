@@ -8,12 +8,6 @@ namespace TankiIntegration
         Material weatherSky;
         void FrontLandscape(bool mill,bool pit)
         {
-            // Camera-only sky keeps reflections independent of the moving cloud deck.
-            weatherSky=new Material(Resources.Load<Shader>("FrontSky"));
-            atmosphereAssets.Add(weatherSky);
-            weatherSky.SetColor("_Horizon",RenderSettings.fogColor);
-            cameraRig.gameObject.AddComponent<Skybox>().material=weatherSky;
-            cameraRig.clearFlags=CameraClearFlags.Skybox;
             if(frontier>=0)return;
             var nav=NavMesh.CalculateTriangulation().vertices;
             if(nav.Length==0)return;

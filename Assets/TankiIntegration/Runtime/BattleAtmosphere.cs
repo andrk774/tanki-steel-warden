@@ -288,7 +288,6 @@ namespace TankiIntegration
             daylightSource.intensity*=1-.78f*dark;
             daylightSource.transform.rotation=Quaternion.AngleAxis(-95*dark,Vector3.right)*daylightSource.transform.rotation;
             RenderSettings.fogColor=cameraRig.backgroundColor=Color.Lerp(RenderSettings.fogColor,new Color(.065f,.094f,.17f),dark*.84f);
-            if(weatherSky)weatherSky.SetColor("_Zenith",Color.Lerp(clearSky,new Color(.025f,.042f,.1f),dark));
             float dist=999;
             foreach(var l in beacons)if(l){
                 dist=Mathf.Min(dist,Vector3.Distance(playerTank.transform.position,l.transform.position));

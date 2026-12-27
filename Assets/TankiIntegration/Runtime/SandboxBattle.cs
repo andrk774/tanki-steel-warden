@@ -154,7 +154,9 @@ namespace TankiIntegration
             Vector3 facing=spawnPoints[1]-spawnPoints[0];facing.y=0;playerTank.transform.rotation=Quaternion.LookRotation(facing);
             viewYaw=playerTank.transform.eulerAngles.y;UpdateCamera(true);
             effects=gameObject.AddComponent<BattleEffects>();projectiles=gameObject.AddComponent<BattleProjectiles>();BrowserGraphics.Apply();
-            PilotControls.Configure(cameraRig);SetupAtmosphere(sun);
+            PilotControls.Configure(cameraRig);
+            SetArenaView(sun,entry?.climate);
+            SetupAtmosphere(sun);
             if(!PilotControls.Lean && BrowserGraphics.Level>0 && (PilotControls.Target<=0||PilotControls.Target>30))
                 replay=cameraRig.gameObject.AddComponent<ReplayStrip>();
             Debug.Log("WARDEN_V25: replay="+(replay!=null)+" target="+PilotControls.Target);focusHud=PilotControls.Focus;

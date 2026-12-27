@@ -69,6 +69,7 @@ namespace TankiIntegration
 
         static void LegacyReturn(Scene scene, LoadSceneMode mode)
         {
+            if(scene.name=="Level 1"||scene.name=="Level 2"){ArenaLight.Legacy(scene);return;}
             if(scene.name!="Mwnu")return;
             var root=new GameObject("Return to garage",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
             var overlay=root.GetComponent<Canvas>();overlay.renderMode=RenderMode.ScreenSpaceOverlay;overlay.sortingOrder=100;

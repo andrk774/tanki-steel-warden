@@ -41,7 +41,43 @@ namespace TankiIntegration
             mat.SetTexture("_Weather",weather);
             mat.SetTexture("_Contact",contact);
             if(frontier==8||frontier==9)mat.SetFloat("_Plant",station?1:0);
+            SetDistrictMaterials(mat,Frontiers.Names[frontier]);
             return mat;
+        }
+
+        // Set once per district. Packed linear RGB values go directly to the same
+        // colour space as the vertex paint. The road plan is purely visual.
+        static void SetDistrictMaterials(Material mat,string scene)
+        {
+            Vector4 Tint(int rgb,float strength)=>new Vector4(
+                ((rgb>>16)&255)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f,strength);
+            void Profile(int pavement,int paint,float width,float axis,float wear,float natural,
+                         float neon=0,float magma=0)
+            {
+                mat.SetVector("_Pavement",Tint(pavement,neon));
+                mat.SetVector("_RoadPaint",Tint(paint,magma));
+                mat.SetVector("_Route",new Vector4(width,axis,wear,natural));
+            }
+            // On canal maps the north-south service lanes sit on the banks.
+            switch(scene)
+            {
+                case "PolarBattle":      Profile(0x4e7289,0xfa852b,4.4f, 0,.70f,.16f); break;
+                case "RuinsBattle":      Profile(0x282723,0xd8b276,4.0f, 0,.34f,.32f); break;
+                case "ForestBattle":     Profile(0x533322,0xc1a164,3.6f,11,0,1); break;
+                case "VolcanoBattle":    Profile(0x231b1b,0xff7826,3.4f,11,0,1,0,1); break;
+                case "PortBattle":       Profile(0x242c31,0xffac25,4.1f, 0,.94f,0); break;
+                case "NeonBattle":       Profile(0x0d1020,0x09dcff,4.1f, 0,.92f,0,.76f); break;
+                case "HeliosBattle":     Profile(0x795033,0xc3f6f9,4.0f, 0,.38f,.58f); break;
+                case "LockBattle":       Profile(0x243038,0xf38322,4.0f,11,.81f,.08f); break;
+                case "PripyatBattle":    Profile(0x272922,0xc4ab75,3.7f, 0,.32f,.49f); break;
+                case "ChernobylBattle":  Profile(0x232528,0xe89216,4.2f,12,.63f,.15f); break;
+                case "StationBattle":    Profile(0x212527,0xe38d25,4.5f, 0,.57f,.2f); break;
+                case "BreakwaterBattle": Profile(0x324f5d,0x4dcee8,4.0f,12,.61f,.26f); break;
+                case "MesaBattle":       Profile(0x8c4423,0xffc263,4.2f, 0,0,1); break;
+                case "AuroraBattle":     Profile(0x344558,0xff7822,3.9f, 0,.75f,.15f); break;
+                case "GlacierBattle":    Profile(0x53859e,0xddfafd,4.4f,12,.25f,.69f); break;
+                default: Profile(0x303638,0xecc374,4,0,.5f,.2f); break;
+            }
         }
 
         // Cosmetic meshes stay within the vehicle clearance around cover.

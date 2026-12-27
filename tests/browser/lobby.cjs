@@ -161,6 +161,18 @@ const unityFixture=`window.createUnityInstance=async()=>{
   await host.getByText('Управление в бою',{exact:true}).click();
   for(const page of [host,guest]){
    const dialog=page.locator('.sw-lobby');
+   const views=await dialog.locator('button .arena-view').evaluateAll(cards=>Promise.all(cards.map(async card=>{
+    const img=card.querySelector('img');
+    img.loading='eager';
+    await img.decode();
+    const {atlas,sector}=card.closest('button').dataset;
+    return [atlas?'Atlas'+atlas:'Sector'+sector,img.getAttribute('src'),!!card.querySelector('canvas.atlas-map')];
+   })));
+   assert.equal(new Set(views.map(v=>v[0])).size,11);
+   for(const [id,src,hasPlan] of views){
+    assert.equal(src,'media/fronts/'+id+'.webp');
+    assert.ok(hasPlan,id);
+   }
    await dialog.locator('details').last().locator('summary').click();
    for(const map of require('../../network/matchmaking.cjs').MAPS){
     await dialog.locator('.sw-lobby-controls select').selectOption(map);
@@ -191,7 +203,7 @@ const unityFixture=`window.createUnityInstance=async()=>{
    assert.equal(await p.locator('.sw-match-card').count(),1);
    const card=p.locator('.sw-match-card').first();
    await card.locator('img').evaluate(image=>image.decode());
-   assert.equal(await card.locator('img').getAttribute('src'),'sector-2.jpg');
+   assert.equal(await card.locator('img').getAttribute('src'),'media/fronts/QuarryBattle.webp');
    assert.equal(await card.locator('meter').evaluate(m=>m.max),8);
    if(process.env.SW_SCREENSHOT_DIR)await card.screenshot({path:path.join(process.env.SW_SCREENSHOT_DIR,'match-'+width+'.png')});
    assert.match(await p.locator('.sw-countdown').textContent(),/\d:\d{2}/);

@@ -70,7 +70,7 @@ namespace TankiIntegration.Editor
                 }
                 if (scene.name.EndsWith("Battle", StringComparison.Ordinal))
                 {
-                    // Arena cameras use a solid sky and runtime trilight. Avoid importing
+                    // Arena cameras use a camera-local sky and runtime trilight. Avoid importing
                     // an unrelated skybox reflection into the WebGL lighting probe.
                     RenderSettings.skybox = null;
                     RenderSettings.reflectionIntensity = 0f;

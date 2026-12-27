@@ -114,7 +114,13 @@ namespace TankiIntegration
             }
             // Batch the skyline in six independently culled sectors.
             var skyline=new FieldArt.Parts();
-            for(int j=0;j<36;j++){
+            string ridge=n==0?"solar":n==3?"ice":n==6?"volcano":
+                !mill||f.sector==0?null:f.sector==1?"ice":f.sector==2?"mesa":"orbit";
+            if(ridge!=null){
+                ArenaRidges.Build(skyline,origin,ridge,CompactFront);
+                skyline.Build(transform,"District ridges");
+            }
+            for(int j=0;ridge==null&&j<36;j++){
                 var p=origin+Quaternion.Euler(0,j*10,0)*Vector3.forward*(87+7*Mathf.Sin(j*3));
                 float h=10+(j*17+j*j*3)%27;
                 if(n==4||n==5){
@@ -142,10 +148,6 @@ namespace TankiIntegration
                 }else if(n==2){
                     skyline.Lathe(p,7,6,h*.5f,10,deck,FieldArt.Steel);
                     skyline.Lathe(p+Vector3.up*h*.5f,7,0,8,10,dark,deck);
-                }else if(mill && f.sector>0){
-                    float tip=f.sector==1?1.2f:f.sector==2?7:2.6f;
-                    skyline.Lathe(p-Vector3.up*7,12,tip,h+5,6,deck,Color.Lerp(deck,dark,.4f));
-                    skyline.Lathe(p+Vector3.up*(h-2),tip,tip*.55f,f.sector==1?4:.64f,6,f.sector==1?sky26:trim,deck);
                 }else if(mill){
                     skyline.Lathe(p,4.9f,4.4f,h*.56f,7,FieldArt.Steel,dark);
                     skyline.Lathe(p+Vector3.up*h*.56f,2.1f,1.2f,h*.44f,7,deck,dark);
@@ -154,9 +156,6 @@ namespace TankiIntegration
                     skyline.Lathe(p,4,4,h*.6f,10,FieldArt.Steel,dark);
                     skyline.Lathe(p+Vector3.up*h*.6f,4,4,.7f,10,trim,trim);
                     skyline.Lathe(p,1.4f,1,h,8,deck,dark);
-                }else{
-                    skyline.Lathe(p-Vector3.up*12,19,n==6?5:2,h,7,deck,Color.Lerp(deck,dark,.36f));
-                    if(n==6)skyline.Lathe(p+Vector3.up*(h-12),5,4,1,8,trim,trim);
                 }
                 if(j%6==5){
                     skyline.Build(transform,"District "+j/6);
@@ -198,6 +197,8 @@ namespace TankiIntegration
                 cameraRig.allowHDR=false;
             }
             surface.sharedMaterial=pavement28;
+            SetArenaView(daylightSource,f.night?"night":"day",f.atlas,f.sector);
+            PaintAtlas(f,trim);
             Debug.Log("ATLAS26 "+f.atlas+" "+f.title+" solids "+f.tiles.Length/8);
         }
         void AtlasTick(){

@@ -83,16 +83,34 @@ namespace TankiIntegration
             void B(float x,float y,float z,float w,float h,float d,Color c,float yaw=0,float roll=0)
                 =>art.Box(new Vector3(x,y,z),new Vector3(w,h,d),c,yaw,roll);
             void Pine(float x,float y,float z,float h){
-                if((BrowserGraphics.Level==0||PilotControls.Target==30)&&x*x+z*z>55*55){
-                    // Closed, opaque low-poly crowns avoid alpha overdraw on mobile.
-                    art.Lathe(new Vector3(x,y,z),.28f,.16f,h*.37f,4,C(0x402a18),C(0x352318));
-                    for(int j=0;j<2;j++)art.Lathe(new Vector3(x,y+h*(.22f+j*.27f),z),h*(.25f-j*.076f),.01f,h*.52f,5,C(0x103e29+j*0x071504),C(0x0a321c+j*0x061204));
-                    return;
+                // A staggered profile and leaning tips keep treelines legible
+                // at distance. Use opaque triangular fans instead of alpha cards.
+                bool far=x*x+z*z>65*65;
+                int rings=far?2:CompactFront?3:5;
+                int count=far?(CompactFront?5:7):CompactFront?9:14;
+                float phase=.37f*x+.79f*z;
+                var at=new Vector3(x,y,z);
+                art.Lathe(at,.22f,.16f,h*.36f,4,C(0x432d1f),C(0x302019));
+                for(int j=0;j<rings;j++){
+                    float t=j/(float)rings;
+                    float radius=h*(.232f-.145f*t);
+                    var pivot=at+Vector3.up*(h*(.15f+.64f*t));
+                    var tip=at+new Vector3(.45f*Mathf.Sin(phase),h*(.42f+.57f*(j+1)/rings),.24f*Mathf.Cos(phase));
+                    Color needles=Color.Lerp(C(0x092a20),C(0x538144),t*.79f+.13f*Mathf.Sin(phase));
+                    Vector3 Branch(int k){
+                        float angle=phase+2.4f*j+2*Mathf.PI*k/count;
+                        float r=radius*((k&1)==0?1f:.71f);
+                        return pivot+new Vector3(Mathf.Sin(angle)*r,
+                            radius*(.13f*Mathf.Cos(angle*3)+((k&1)==0?-.07f:.22f)),Mathf.Cos(angle)*r);
+                    }
+                    var first=Branch(0);var start=first;
+                    for(int k=1;k<=count;k++){
+                        var end=k==count?first:Branch(k);
+                        art.Face(start,end,tip,tip,needles*((k&1)==0?1:.72f));
+                        if(!far&&!CompactFront)art.Face(end,start,pivot,pivot,needles*.42f);
+                        start=end;
+                    }
                 }
-                B(x,y+h*.23f,z,.42f,h*.45f,.42f,C(0x402a18));
-                for(int j=0;j<3;j++)
-                    art.Lathe(new Vector3(x,y+h*(.2f+j*.18f),z),h*(.25f-j*.047f),.035f,h*.47f,8,
-                        C(0x0a391f+j*0x041103),C(0x112a1a+j*0x050d03));
             }
             void Tower(float x,float z,float w,float d,float h,bool distant){
                 var neon=rng.Next(2)==0?light:C(0xff168e,.88f);
@@ -121,6 +139,7 @@ namespace TankiIntegration
             }
             var terrain=GameObject.Find(Frontiers.Names[i]+" terrain").transform;
             BuildTacticalPlate(terrain);
+            Outskirts(art,i,ground,skin,light);
             foreach(Transform child in terrain){
                 var b=child.GetComponent<BoxCollider>().bounds;
                 float x=b.center.x,z=b.center.z,w=b.size.x,h=b.size.y,d=b.size.z;
@@ -136,6 +155,7 @@ namespace TankiIntegration
                     continue;
                 }
                 if(child.name=="Blast screen"){
+                    ShieldFace(art,b,light,i);
                     art.Box(b.center,b.size,skin);
                     for(int a=-8;a<=8;a+=4)B(x+a,h/2,z,.45f,h+.15f,d+.22f,ink);
                     B(x,h,z,w,.18f,d+.16f,i==0?ground:ink);
@@ -230,15 +250,13 @@ namespace TankiIntegration
                 if(i!=9)for(int j=0;j<170;j++)B(rng.Next(-5,6),-.43f,rng.Next(-55,56),rng.Next(1,3),.02f,.12f,
                     i!=3?C(0x66adc2):C(0xff9804,1),rng.Next(-24,25));
             }
+            if(i==0||i==3||i==6||i==2||i==8)
+                ArenaRidges.Build(art,Vector3.zero,i==0?"ice":i==3?"volcano":i==6?"solar":"forest",CompactFront);
             // Staggered skyline outside the solid perimeter.
-            for(int j=0;j<(i>=10?0:68);j++){
+            for(int j=0;j<(i==0||i==3||i==6||i>=10?0:68);j++){
                 float angle=j*2.4f,r=rng.Next(92,139),x=r*Mathf.Cos(angle),z=r*Mathf.Sin(angle);
                 if(i==2||i==8){
                     for(int k=0;k<5;k++)Pine(x+rng.Next(-6,7),0,z+rng.Next(-6,7),rng.Next(10,25));
-                }else if(i==0||i==3||i==6){
-                    float h=rng.Next(13,54);
-                    art.Lathe(new Vector3(x,-2,z),25,4,h,8,skin,skin*.72f);
-                    art.Lathe(new Vector3(x,h-2,z),4.1f,3,2,8,i==3?light:ground,i==3?light:ground);
                 }else if(i!=4&&i!=7&&i!=9&&j%2==0)Tower(x,z,14,15,rng.Next(16,62),true);
             }
             if(i==8){

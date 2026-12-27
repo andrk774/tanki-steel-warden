@@ -31,8 +31,14 @@
             o.Albedo = lerp(lerp(a, b, mask.r), c, mask.g) * _Color.rgb;
             half grit=tex2D(_MainTex2,IN.worldPos.xz*.37).g;
             half fleck=tex2D(_MainTex1,IN.worldPos.zx*.052).r;
-            o.Albedo*=lerp(half3(.66,.74,.72),half3(1.18,1.06,.84),saturate(grit*1.4+fleck));
-            o.Smoothness = _Glossiness; o.Metallic = 0; o.Alpha = 1;
+            // The original mask controls meadow boundaries. Temper the uniform
+            // colour with cool wet swales and straw-coloured dry grass.
+            half dry=saturate(grit*1.46+fleck*1.21);
+            half wet=(1-smoothstep(.07,.35,grit+.46*fleck))*max(mask.r,mask.g);
+            half3 grass=lerp(half3(.59,.78,.83),half3(1.46,1.13,.75),dry);
+            o.Albedo*=grass*(1-.27*wet);
+            o.Smoothness=lerp(_Glossiness,.46,wet);
+            o.Metallic=0; o.Alpha=1;
         }
         ENDCG
     }

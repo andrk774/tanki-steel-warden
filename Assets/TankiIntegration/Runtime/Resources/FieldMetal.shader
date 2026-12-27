@@ -1,17 +1,24 @@
 Shader "Steel Warden/Field metal" {
- Properties { _Road("Aggregate",2D)="white"{} }
+ Properties {
+  _Road("Aggregate",2D)="white"{}
+  _Apron("Building contact",2D)="white"{}
+  _Enamel("Service paint",Vector)=(1,.72,.1,0)
+  _Bay("Deck parameters",Vector)=(28,0,0,0)
+ }
  SubShader {
   Tags { "RenderType"="Opaque" }
   CGPROGRAM
   #pragma surface surf Lambert noforwardadd
   #pragma multi_compile_local __ STEEL_DECK MILL_DECK
   sampler2D _Road,_SWAlloy,_SWSlab;
+  sampler2D _Apron;
+  half4 _Enamel,_Bay;
   struct Input { float4 color : COLOR; float3 worldPos; };
 
   void surf(Input i,inout SurfaceOutput o) {
    #if defined(MILL_DECK)
    // The coarse aggregate already carries dirt and wear. Retain slab joints
-   // and sheen in a single fetch on the mobile foundry floor.
+   // and sheen in one grain fetch plus the shared occlusion mask.
    float2 tile=i.worldPos.xz;
    half3 grain=tex2D(_Road,tile*.11).rgb;
    float2 seamWidth=abs(frac(tile*.25)-.5);
@@ -43,6 +50,30 @@ Shader "Steel Warden/Field metal" {
    #endif
    o.Emission=i.color.rgb*i.color.a*1.45;
    o.Alpha=1;
+   #endif
+   #if defined(STEEL_DECK) || defined(MILL_DECK)
+    // Preserve gates, boost pads and airborne platforms. Only the top of
+    // the driveable floor receives road paint and occlusion.
+    if(abs(i.worldPos.y-240)<.004 && i.color.a<.02){
+     float2 p=abs(i.worldPos.xz);
+     half2 ao=tex2D(_Apron,i.worldPos.xz/float2(128,96)+.5).rg;
+     half edge=ao.x*lerp(1,ao.y,_Bay.w);
+     float2 dist=float2(abs(p.x-46),min(p.y,abs(p.y-_Bay.x)));
+     float across=min(dist.x,dist.y);
+     float along=dist.x<dist.y?p.y:p.x;
+     half fade=saturate(1-length(fwidth(p))*.95);
+     half tread=1-smoothstep(.26,.64,abs(across-1.58+.13*(grain.g-.46)));
+     half lane=1-smoothstep(3.32,3.97,across+.24*grain.b);
+     half paint=1-smoothstep(.055,.14,abs(across-3.4));
+     half crosswalk=step(3.58,across)*step(across,4.38)*step(.52,frac(along*.62+across*.51))
+               *step(.70,frac(along*.064));
+     half coat=saturate(paint+crosswalk)*smoothstep(.19,.56,grain.g)*fade;
+     half powder=saturate((_Bay.y+_Bay.z)*(.48+.57*grain.r-.51*lane));
+     half3 base=lerp(o.Albedo,lerp(half3(.64,.39,.15),half3(.84,.93,.99),_Bay.y),powder);
+     base*=1-.19*lane-.23*tread;
+     o.Albedo=lerp(base,_Enamel.rgb,coat*.86)*edge;
+     o.Emission=o.Emission*edge+_Enamel.rgb*coat*_Enamel.a;
+    }
    #endif
   }
   ENDCG

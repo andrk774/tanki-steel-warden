@@ -118,7 +118,7 @@ namespace TankiIntegration
                 }
             }
             if(theme==10){
-                NorthStation(art);
+                RailDepot(art);
                 // Pairs of rail heads, sleepers and catenary portals.
                 foreach(int s in new[]{-1,1}){
                     for(int j=-35;j<=35;j+=CompactFront?2:1)
@@ -147,16 +147,14 @@ namespace TankiIntegration
                     }
                 }
             }
+            if(theme!=10){
+                ArenaRidges.Build(art,Vector3.zero,theme==12?"mesa":"ice",CompactFront);
+                return;
+            }
             for(int j=0;j<(CompactFront?29:58);j++){
                 float a=j*2.4f,d=rng.Next(104,145);
                 float x=d*Mathf.Sin(a),z=d*Mathf.Cos(a),h=rng.Next(16,45);
-                if(theme==12){
-                    art.Lathe(new Vector3(x,-4,z),21,11,h,7,FrontTint(0x703a2b),skin);
-                    art.Lathe(new Vector3(x,h-4,z),12,11,2,7,FrontTint(0xe5a16d),skin);
-                }else if(theme==11||theme>=13){
-                    art.Lathe(new Vector3(x,-3,z),24,7,h*.68f,6,skin,FrontTint(0xb6cfd8));
-                    art.Lathe(new Vector3(x,h*.68f-3,z),7,.5f,h*.32f,6,FrontTint(0xe4f3fa),FrontTint(0xbacedf));
-                }else if(j%3==0){
+                if(j%3==0){
                     B(x,h*.38f,z,14,h*.76f,12,skin);
                     B(x,h*.77f,z,15,.76f,13,dark);
                 }

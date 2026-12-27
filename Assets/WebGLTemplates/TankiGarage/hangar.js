@@ -1,6 +1,12 @@
 (()=>{
  'use strict';
  const $=s=>document.querySelector(s), t=(ru,en)=>document.documentElement.lang==='en'?en:ru;
+ const frontViews=new Set([
+  'FoundryBattle','QuarryBattle','SandboxBattle','Level 1','Level 2',
+  'PolarBattle','RuinsBattle','ForestBattle','VolcanoBattle','PortBattle',
+  'NeonBattle','HeliosBattle','LockBattle','PripyatBattle','ChernobylBattle',
+  'StationBattle','BreakwaterBattle','MesaBattle','AuroraBattle','GlacierBattle'
+ ]);
  const paths={
   hull:'M4 10l3-4h10l3 4M6 18h12a4 4 0 0 0 0-8H6a4 4 0 0 0 0 8Zm1-4h.1m4.9 0h.1m4.9 0h.1',
   gun:'M4 17v-4l3-4h7l3 4v4H4zm11-7 6-4M7 20h7',
@@ -99,8 +105,9 @@
    const btn=get('[data-action='+id+']');btn.title=title;btn.setAttribute('aria-label',title);
    if(id==='play'||id==='help')btn.querySelector('span').textContent=title;
   }
-  const sector=({PolarBattle:5,RuinsBattle:6,ForestBattle:7,VolcanoBattle:8,PortBattle:9,NeonBattle:10,StationBattle:15,BreakwaterBattle:16,MesaBattle:17,ChernobylBattle:14,PripyatBattle:13,LockBattle:12,HeliosBattle:11,SandboxBattle:3,QuarryBattle:2,FoundryBattle:1}[v.map]||4);
-  get('.map').style.backgroundImage=sector>=5?'url("media/'+v.map+'-terrain.png")':'url("sector-'+sector+'.jpg")';
+  // Each card is a Unity camera view of the same scene selected for deployment.
+  const view=frontViews.has(v.map)?v.map.replace(' ',''):'SandboxBattle';
+  get('.map').style.backgroundImage='url("media/fronts/'+view+'.webp")';
   get('.zone').textContent=String(v.index+1).padStart(2,'0')+' / '+String(v.total).padStart(2,'0');
   get('.select-map small').textContent=t('Карта','Map');get('.select-map strong').textContent=v.title;
   for(const [id,title] of [['armor',t('Броня','Armor')],['shield',t('Щит','Shield')],['speed',t('Скорость','Speed')]]){

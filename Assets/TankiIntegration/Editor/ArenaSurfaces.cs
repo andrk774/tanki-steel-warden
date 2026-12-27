@@ -128,6 +128,25 @@ namespace TankiIntegration.Editor
                     EditorUtility.SetDirty(mat);
                 }
             }
+            else
+            {
+                // A single shared shader fits the existing materials. Keep Sandbox
+                // UVs intact. Give the cubes, ramps and oversize open ground in
+                // Foundry and Quarry the same density in metres, regardless of size.
+                var shader = AssetDatabase.LoadAssetAtPath<Shader>(Root + "Shaders/DistrictSurface.shader");
+                if (!shader || ShaderUtil.ShaderHasError(shader))
+                    throw new InvalidOperationException("Invalid district shader");
+                float yard = path == Arenas + "FoundryBattle ground" ? 1 :
+                             path == Arenas + "Quarry gravel" ? 2 : path == Sandbox + "29" ? 3 : 0;
+                float tile = path.StartsWith(Sandbox, StringComparison.Ordinal) ? 0 : yard > 0 ? 7 : 4;
+                if (mat.shader != shader || mat.GetFloat("_TileMetres") != tile || mat.GetFloat("_Yard") != yard)
+                {
+                    mat.shader = shader;
+                    mat.SetFloat("_TileMetres",tile);
+                    mat.SetFloat("_Yard",yard);
+                    EditorUtility.SetDirty(mat);
+                }
+            }
             var tiling = new Vector2(surface.u, surface.v);
             if (mat.mainTexture != texture || mat.mainTextureScale != tiling || mat.color != Color.white)
             {
