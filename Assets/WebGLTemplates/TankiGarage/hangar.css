@@ -299,3 +299,11 @@ body.in-game #livery38::backdrop{background:#030b14c2;backdrop-filter:none}
  #livery38 h2{font-size:15px}
  #livery38 header{gap:5px}
 }
+
+.wd-library{margin:8px 0;border-block:1px solid #416073;color:#c5e9f4}
+.wd-library summary{cursor:pointer;padding:12px 0;font-weight:700;color:#8bf2dd;line-height:1.35}
+.wd-library-row{display:grid;grid-template-columns:1fr 1.26fr 1.4fr;align-items:end;gap:6px}
+#steel-hangar .wd-library-row button{min-height:42px;padding:6px 3px;font-size:clamp(11px,1.4vw,14px);border:1px solid #508482;background:#12353e;color:#cffff7;border-radius:6px}
+#steel-hangar .wd-library-row button:disabled{opacity:.45}
+.wd-library .wd-note{padding:10px 0;overflow-wrap:anywhere}
+@media(max-width:420px){.wd-library-row{grid-template-columns:1fr 1fr}.wd-library-row label{grid-column:1/-1}}

@@ -510,6 +510,58 @@
    button('inspect-design',t('Осмотр','Inspect'),()=>{clearTimeout(editTimer);send('preview:'+JSON.stringify(draft));inspect();}));
   const actions=element('div','wd-bay actions');
   actions.append(button('discard',t('Отмена','Cancel'),()=>closeDrawer()),button('save-style',t('Применить','Apply'),()=>closeDrawer(true)));
+  // Device-only appearance slots. Sanitize stale presets against the current
+  // garage before previewing. Equipment and account entitlements never change.
+  const library=element('details','wd-library');
+  library.append(element('summary','',t('Мои стили · 3 слота','My styles · 3 slots')));
+  const actionsRow=element('div','wd-library-row'),hint=element('div','wd-note');
+  hint.setAttribute('role','status');
+  const index=select(t('Слот','Slot'),'wd-preset',[1,2,3].map(i=>[i,'0'+i]),1,refreshSlot);
+  const key=()=> 'warden.styles.1.'+(profile?.id||'local')+'.'+index.querySelector('select').value;
+  function safeStyle(s){
+   if(!s||!Array.isArray(s.moduleSkins)||!Array.isArray(s.partSkins))return null;
+   const limit=(value,max)=>Number.isInteger(value)&&value>=0&&value<=max?value:0;
+   const finish=v=>limit(v,series.length-1);
+   const paint=v=>typeof v==='string'&&data.paints?.includes(v)?v:'';
+   const model=(id,prefix)=>typeof id==='string'&&id.startsWith(prefix)&&models.includes(id)?id:'';
+   const parts=new Map();
+   for(const item of s.partSkins){
+    if(hulls38.includes(item?.part)||guns38.includes(item?.part))parts.set(item.part,finish(item.finish));
+   }
+   return {body:finish(s.body),tower:finish(s.tower),bodyPaint:paint(s.bodyPaint),towerPaint:paint(s.towerPaint),
+    bodyModel:model(s.bodyModel,'Hull_'),towerModel:model(s.towerModel,'Turret_'),
+    sticker:limit(s.sticker,3),crest:limit(s.crest,3),number:limit(s.number,1000),
+    bay:bays.some(([id])=>id===s.bay)?s.bay:0,
+    partSkins:Array.from(parts,([part,finish])=>({part,finish})),
+    moduleSkins:Array.from({length:17},(_,i)=>finish(s.moduleSkins[i]))};
+  }
+  function readSlot(){
+   try{return safeStyle(JSON.parse(localStorage.getItem(key())));}catch{return null;}
+  }
+  function refreshSlot(){
+   const style=readSlot();
+   recall.disabled=!style;
+   hint.textContent=style?[series[style.body]||style.bodyPaint||t('Корпус','Hull'),series[style.tower]||style.towerPaint||t('Пушка','Gun')].join(' / '):t('Пустой слот на этом устройстве','Empty slot on this device');
+  }
+  const storeStyle=button('wd-store',t('Записать','Store'),()=>{
+   try{
+    localStorage.setItem(key(),JSON.stringify(safeStyle(draft)));
+    refreshSlot();hint.textContent=t('Сохранено на устройстве','Stored on this device');
+   }catch{hint.textContent=t('Память браузера недоступна','Browser storage unavailable');}
+  });
+  const recall=button('wd-recall',t('Примерить','Preview'),()=>{
+   const style=readSlot();if(!style){refreshSlot();return;}
+   Object.assign(draft,style);part='';moduleId=-1;
+   for(const field of ['bodyModel','towerModel','sticker','crest','bay']){
+    const control=drawer.querySelector('select#wd-'+field);
+    if(control)control.value=String(draft[field]);
+   }
+   digits.value=draft.number?String(draft.number-1).padStart(3,'0'):'';
+   doors.disabled=draft.bay>=3;refresh();previewStyle();
+   hint.textContent=t('Нажмите «Применить» или «Отмена»','Choose Apply or Cancel');
+  });
+  actionsRow.append(index,storeStyle,recall);library.append(actionsRow,hint);refreshSlot();
+  drawer.append(library);
   if(geometry.childElementCount)drawer.append(geometry);
   drawer.append(tabs,scope,grid,options,marks,bay,element('div','wd-note',t('В сетевом бою другие пилоты видят применённые серии корпуса, пушки и модулей. Они не меняют характеристики. Выход из осмотра — Esc или двойное касание.','Other pilots see the applied hull, gun and module finishes in multiplayer. Stats stay the same. Press Esc or double tap to exit inspection.')),actions);
  }

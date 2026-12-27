@@ -88,6 +88,19 @@ const unityFixture=`window.createUnityInstance=async()=>{
    assert(await profile.locator('.close-design').evaluate(n=>n===document.activeElement));
    await p.keyboard.press('Escape');
    assert(await p.locator('#steel-hangar .identity').evaluate(n=>n===document.activeElement));
+   await p.locator('#steel-hangar .atelier').click();
+   await p.locator('.wd-library summary').click();
+   assert.equal(await p.locator('#wd-preset option').count(),3);
+   await p.locator('#wd-number').fill('017');
+   await p.locator('.wd-store').click();
+   await p.locator('#wd-number').fill('019');
+   await p.locator('#wd-preset').selectOption('2');
+   assert(await p.locator('.wd-recall').isDisabled());
+   await p.locator('#wd-preset').selectOption('1');await p.locator('.wd-recall').click();
+   assert.equal(await p.locator('#wd-number').inputValue(),'017');
+   assert(await p.locator('.wd-library').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   await p.locator('.design-drawer .discard').click();
+   await p.evaluate(()=>window.cameraCommands.splice(0));
    await p.locator('#steel-hangar .studio').click();
    const bar=p.locator('.sw-camera');
    await bar.waitFor();
@@ -116,6 +129,51 @@ const unityFixture=`window.createUnityInstance=async()=>{
     LibraryManager.library.TankiSceneChanged('QuarryBattle');
    });
    assert(await p.locator('#sw-deploy').isHidden());
+   // The transport is simulated here. Exercise real DOM, capture and storage.
+   const compass=await p.evaluate(()=>{
+    const me={id:'mine',x:0,z:0,aim:0,hp:100,team:0,kills:0,deaths:0,assists:0,captures:0};
+    const own={home:{x:0,z:-12},pos:{x:10,z:0},bearer:'enemy',reset:0};
+    const rival={home:{x:0,z:12},pos:{x:-7,z:0},bearer:'mine',reset:0};
+    const state={type:'state',match:'ctf-test',players:[me],scores:[1,1],started:true,cup:{atlas:1,sport:0,flags:[own,rival]}};
+    const packet=wardenPilot.packet;
+    packet({type:'welcome',id:'mine',map:'QuarryBattle'});
+    const draw=()=>{
+     packet(state);wardenDials(1,100,100,0,50,.5,'Gun','OK','Map','Task','2:00',[-1,-1,-1,-1]);
+     const arrow=document.querySelector('.target38');
+     return [document.querySelector('.sw-task b').textContent,document.querySelector('.sw-task span').textContent,
+      getComputedStyle(arrow).display,arrow.style.transform];
+    };
+    const result=[draw()];own.bearer='';own.reset=3.4;result.push(draw());
+    own.reset=0;rival.bearer='friend';me.kills=3;me.assists=2;result.push(draw());
+    state.cup=null;result.push(draw());
+    state.finished=true;draw();draw();
+    const journal=Object.keys(localStorage).find(k=>k.startsWith('warden.debrief.1.'));
+    const rows=JSON.parse(localStorage.getItem(journal));
+    localStorage.removeItem(journal);
+    result.push([rows.length,rows[0].k,rows[0].a,rows[0].best]);
+    return result;
+   });
+   assert.match(compass[0][0],/Сдача закрыта|Base locked/);
+   assert.equal(compass[0][3],'rotate(90deg)');
+   assert.match(compass[1][1],/4[сs]/);assert.match(compass[2][1],/Прикройте|Escort/);
+   assert.equal(compass[3][2],'none');assert.deepEqual(compass[4],[1,3,2,3]);
+   await p.evaluate(()=>{
+    const c=document.querySelector('#unity-canvas');
+    c.width=180;c.height=100;const g=c.getContext('2d');
+    window.drawForCapture=()=>{g.fillStyle='#e97530';g.fillRect(0,0,180,100);window.drawTest=requestAnimationFrame(drawForCapture);};
+    window.drawForCapture();
+    document.querySelector('.pilot-camera').click();
+   });
+   await p.locator('#warden-clip a[download$=".png"]').waitFor({timeout:7000});
+   assert.deepEqual(await p.evaluate(async()=>{
+    cancelAnimationFrame(window.drawTest);
+    const blob=await (await fetch(document.querySelector('#warden-clip a').href)).blob();
+    const img=await createImageBitmap(blob),canvas=document.createElement('canvas');
+    const g=canvas.getContext('2d');g.drawImage(img,0,0);
+    return [img.width,img.height,...g.getImageData(20,20,1,1).data];
+   }),[180,100,233,117,48,255]);
+   await p.locator('#warden-clip button').click();
+   console.log('PASS flag priority, module HUD, debrief deduplication and PNG capture '+p.viewportSize().width);
    await p.evaluate(()=>{LibraryManager.library.TankiSceneChanged('Garage');LibraryManager.library.TankiGarageReady(window.fixtureGarage);});
    await p.evaluate(()=>window.wardenHangar(''));
    await p.locator('.sw-lobby-launcher').click();await p.locator('.sw-lobby').waitFor();

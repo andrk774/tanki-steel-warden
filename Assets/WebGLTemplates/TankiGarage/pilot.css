@@ -237,3 +237,14 @@ body .pilot-touch .mod[data-finish],body .sw-slots>div[data-finish]{background:l
 body .pilot-touch .mod[data-finish]:not(.boosted,.recharging)::before,body .sw-slots>div[data-finish]::before{color:var(--band38)}
 .sw-task .target38:not([hidden]){position:absolute;right:.6em;top:calc(50% - .75em);width:1.5em;height:1.5em;clip-path:polygon(50% 0,95% 94%,50% 70%,5% 94%);background:#ffc161}
 .sw-task:has(.target38:not([hidden])) :is(b,span){padding-right:2em}
+
+.sw-instruments .target38[hidden]{display:none}
+.sw-task .target38:not([hidden]){margin:0}
+.pilot-optics .pilot-camera{display:grid;place-items:center;min-width:38px;min-height:36px}
+.pilot-debrief{color:#cde7ef;border:1px solid #406171;background:#10222c;border-radius:10px;padding:0 12px;margin:4px 0 12px}
+.pilot-debrief summary{cursor:pointer;font-weight:700;min-height:44px;line-height:1.45;padding:12px 0;box-sizing:border-box;color:#97eadb}
+.pilot-debrief article{padding:10px 0;display:grid;gap:3px;border-top:1px solid #35515c;font-size:14px;font-variant-numeric:tabular-nums}
+.pilot-debrief article b{color:#fbe2a6}
+.pilot-debrief p{line-height:1.5;font-size:13px}
+.pilot-debrief button{margin-bottom:12px}
+@media(max-width:540px){.sw-instruments .sw-task{width:36%}.pilot-optics{gap:3px}}

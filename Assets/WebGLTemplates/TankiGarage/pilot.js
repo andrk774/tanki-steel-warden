@@ -11,7 +11,7 @@
  const light=handheld||economical;
  const defaults={keys:['KeyW','KeyS','KeyA','KeyD','Space','Digit1','Digit2','Digit3','Digit4','KeyP'],
   sensitivity:100,dead:18,scale:100,touch:handheld,left:false,invert:false,
-  reverseTurn:false,precision:45,diagnostics:true,centerDot:false,flash:100,motion:100,text:100,fps:handheld?60:economical?30:60,focus:false,thermal:false,night:false,adaptive:true,shadows:light?0:1,range:light?140:180,low:light};
+  signals:true,reverseTurn:false,precision:45,diagnostics:true,centerDot:false,flash:100,motion:100,text:100,fps:handheld?60:economical?30:60,focus:false,thermal:false,night:false,adaptive:true,shadows:light?0:1,range:light?140:180,low:light};
  const labels=()=>[tr('Вперёд','Forward'),tr('Назад','Reverse'),tr('Влево','Left'),tr('Вправо','Right'),tr('Выстрел','Fire'),'1','2','3','4',tr('Меню','Menu')];
  const load=()=>{try{return JSON.parse(localStorage.getItem('warden.pilot.3'))||{};}catch{return {};}};
  const pref={...defaults,...load()};
@@ -141,39 +141,60 @@
  let captureTask='',sector38='',pilot38='';
  const pointer38=el('i');pointer38.hidden=true;pointer38.className='target38';
  pointer38.setAttribute('aria-hidden','true');objective.append(pointer38);
- function task38(p){
+ // Read existing match snapshots. The server remains authoritative for
+ // scoring, carrier location, reset deadlines and the visibility of tanks.
+ const sectorsRu=['Литейный цех','Северный док','Янтарный карьер','Нулевая орбита'];
+ const sectorsEn=['Foundry','North Dock','Amber Quarry','Zero Orbit'];
+ function navigateTo(me,pos,label){
+  if(!Number.isFinite(pos?.x)||!Number.isFinite(pos?.z)||!Number.isFinite(me.aim)||
+     !Number.isFinite(me.x)||!Number.isFinite(me.z)){
+   if(!pointer38.hidden)pointer38.hidden=true;
+   return label;
+  }
+  const x=pos.x-me.x,z=pos.z-me.z;
+  const distance=Math.round(Math.hypot(x,z));
+  if(distance){
+   const angle=Math.round((Math.atan2(x,z)-me.aim)*18/Math.PI)*10;
+   if(angle!==pointer38.angle){pointer38.angle=angle;pointer38.style.transform='rotate('+angle+'deg)';}
+   if(pointer38.hidden)pointer38.hidden=false;
+  }else if(!pointer38.hidden)pointer38.hidden=true;
+  return label+' · '+distance+tr(' м',' m');
+ }
+ function task38(p,me){
   const c=p.cup;
   sector38='';
-  if(!c||c.operation||p.scores?.length!==2)return '';
+  if(!c||c.operation||p.scores?.length!==2||observer||!me||me.hp<=0||p.finished||
+     p.warming||p.started===false||!(me.team===0||me.team===1)){
+   if(!pointer38.hidden)pointer38.hidden=true;
+   return '';
+  }
   const score=p.scores[0]+' – '+p.scores[1];
-  if(c.atlas!==8)return tr('Захват флага','Capture the flag')+'   '+score+tr('   /   до 3','   /   first to 3');
-  const me=p.players?.find(t=>t.id===pilot38);
-  sector38=tr(['Литейный цех','Северный док','Янтарный карьер','Нулевая орбита'],['Foundry','North Dock','Amber Quarry','Zero Orbit'])[c.sector||0]+'    '+score;
-  if(!me){pointer38.hidden=true;return c.title||'';}
-  const arrow=pos=>{
-   if(!pos){pointer38.hidden=true;return '';}
-   const x=pos.x-me.x,z=pos.z-me.z;
-   const a=Math.atan2(x,z)-me.aim;
-   if(pointer38.hidden)pointer38.hidden=false;
-   const angle=Math.round(a*18/Math.PI)*10;
-   if(angle!==pointer38.angle){pointer38.angle=angle;pointer38.style.transform='rotate('+angle+'deg)';}
-   return ' · '+Math.round(Math.hypot(x,z))+tr(' м',' m');
-  };
-  if(c.sport===1){
+  sector38=(c.atlas===8?tr(sectorsRu,sectorsEn)[c.sector||0]:tr('Флаги','CTF'))+'   '+score;
+  const team=me.team,home=c.flags?.[team],foe=c.flags?.[1-team];
+  if(c.sport===1&&c.ball){
    const mine=c.ball.bearer===me.id;
    const ally=p.players.find(a=>a.id===c.ball.bearer);
-   return (mine?tr('Мяч на базу врага','Score at enemy base'):ally?.team===me.team?tr('Прикройте мяч','Escort carrier'):tr('Заберите мяч','Get the ball'))+arrow(mine?c.flags[1-me.team].home:ally||c.ball.pos);
+   return navigateTo(me,mine?foe?.home:c.ball.pos,mine?tr('К воротам','Score'):ally?.team===team?tr('Прикройте','Escort'):tr('Мяч','Ball'));
   }
-  if(c.sport===2){
-   const pct=Math.round(Math.abs(c.progress)*100);
-   return (c.contested?tr('Спор за точку','Contested'):c.owner===me.team?tr('Удерживайте','Hold'):tr('Захватите','Capture'))+' '+pct+'%'+arrow(c.zone);
+  if(c.sport===2&&c.zone){
+   const pct=Math.round(Math.abs(c.progress||0)*100);
+   return navigateTo(me,c.zone,(c.contested?tr('Спор','Contested'):c.owner===team?tr('Держите','Hold'):tr('Захват','Capture'))+' '+pct+'%');
   }
-  if(c.sport===3){
-   const rival=p.players.find(a=>a.id===c.champions[1-me.team]);
-   return (c.champions[me.team]===me.id?tr('Вы джаггернаут','You are champion'):tr('Уничтожьте лидера','Hunt champion'))+arrow(rival);
+  if(c.sport===3&&c.champions){
+   const rival=p.players.find(a=>a.id===c.champions[1-team]);
+   if(!rival)pointer38.hidden=true;
+   return navigateTo(me,rival,c.champions[team]===me.id?tr('Вы лидер','Lead'):tr('К лидеру','Hunt'));
   }
-  const goal=c.flags[1-me.team],held=goal.bearer===me.id;
-  return (held?tr('На свою базу','Return home'):tr('Захват флага','Capture the flag'))+arrow(held?c.flags[me.team].home:goal.pos);
+  if(c.sport||!home||!foe){pointer38.hidden=true;return c.title||'';}
+  const carrying=foe.bearer===me.id;
+  if(home.bearer||home.reset>0){
+   if(carrying)sector38=tr('Сдача закрыта','Base locked')+'   '+score;
+   return navigateTo(me,home.pos,home.bearer?tr('Перехват','Intercept'):
+    tr('Верните ','Return ')+Math.ceil(home.reset)+tr('с','s'));
+  }
+  if(carrying)return navigateTo(me,home.home,tr('На базу','Home'));
+  if(foe.bearer)return navigateTo(me,foe.pos,tr('Прикройте','Escort'));
+  return navigateTo(me,foe.pos,foe.reset>0?tr('Подберите','Recover'):tr('За флагом','Get flag'));
  }
  function hideDials(){
   if(cockpit.hidden)return;
@@ -200,6 +221,13 @@
    const [pad,tile]=moduleDials[i],id=value>>9,seconds=value&255,active=value>=0&&!!(value&256);
    const key=pref.keys[5+i],locale=document.documentElement.lang;
    if(tile.lastValue===value&&tile.lastKey===key&&tile.lastLocale===locale)return;
+   const old=tile.lastValue;
+   if(pref.signals&&old>=0&&value>=0&&(old>>9)===id&&(old&511)&&!(value&511)&&
+      pref.flash>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const target=pref.touch?pad:tile;
+    target.animate?.([{boxShadow:'inset 0 0 0 3px rgba(100,242,208,'+(pref.flash/100)+')'},
+     {boxShadow:'inset 0 0 0 0 transparent'}],{duration:460,easing:'ease-out'});
+   }
    tile.lastValue=value;tile.lastKey=key;tile.lastLocale=locale;
    const name=tr(...(slotNames[id]||['—','—']));
    const status=seconds?seconds+tr('с','s'):'';
@@ -304,6 +332,8 @@
    const b=btn(label,()=>{tab=i;render();nav.children[i].focus();});b.setAttribute('aria-pressed',String(tab===i));nav.append(b);
   });
   if(tab===0){
+   body.append(debrief());
+   body.append(el('p',tr('Shift + K — снимок PNG  ·  K — запись до 30 с','Shift + K for a PNG  ·  K for a clip up to 30 s')));
    labels().forEach((name,i)=>{
     const b=btn(keyNames()[i],()=>{focusKey=i;notice.textContent=tr('Нажмите клавишу или Esc для отмены','Press a key or Esc to cancel');});
     b.className='bind';row(i>=5&&i<=8?tr('Модуль ','Module ')+name:name,b);
@@ -341,6 +371,7 @@
    setting('thermal',tr('Тепловизор · V','Thermal vision · V'));
    setting('night',tr('Ночной режим · N','Night mode · N'));
    setting('centerDot',tr('Точка в прицеле','Reticle dot'));
+   setting('signals',tr('Серии и готовность модулей','Streaks and module cues'));
    setting('diagnostics',tr('Частота кадров и задержка','Frame rate and latency'));
    setting('flash',tr('Вспышки, %','Flashes, %'),0,100,5);
    setting('motion',tr('Отдача, %','Recoil, %'),0,100,5);
@@ -541,6 +572,60 @@
  window.addEventListener('tanki-scene',()=>{radial.hidden=true;menuKey='';alert.hidden=true;net.hidden=true;window.wardenMetrics=null;});
 
 
+ // Personal debrief. Only final counters are kept on this device. Never
+ // write back to the match, inventory, league or account services.
+ let run=null;
+ const numberOf=n=>Number.isSafeInteger(n)&&n>=0?n:0;
+ const journalKey=()=> 'warden.debrief.1.'+(window.wardenProfile?.id||'local');
+ function pastGames(){
+  try{
+   const list=JSON.parse(localStorage.getItem(journalKey())||'[]');
+   if(Array.isArray(list))return list.filter(g=>typeof g?.match==='string'&&
+    [g.at,g.k,g.d,g.a,g.c,g.best].every(n=>Number.isSafeInteger(n)&&n>=0)&&g.at<=8640000000000000).slice(0,8);
+  }catch{}
+  return [];
+ }
+ function ratio(g){return ((g.k+g.a)/Math.max(1,g.d)).toFixed(2);}
+ function roundStats(p,me){
+  if(!me||observer||!p.match||p.warming||(!p.started&&!p.finished))return;
+  const k=numberOf(me.kills),d=numberOf(me.deaths),a=numberOf(me.assists),c=numberOf(me.captures);
+  if(!run||run.match!==p.match||run.me!==me.id||run.k>k||run.d>d){
+   run={match:p.match,me:me.id,k,d,chain:0,best:0,saved:false};
+  }
+  if(run.saved)return;
+  if(d!==run.d||me.hp<=0)run.chain=0;
+  else if(k>run.k){
+   run.chain+=k-run.k;
+   run.best=Math.max(run.best,run.chain);
+   if(pref.signals&&!p.finished&&run.chain>=2&&alert.hidden)
+    announce(tr('Серия · ','Streak · ')+run.chain);
+  }
+  run.k=k;run.d=d;
+  if(!p.finished)return;
+  run.saved=true;
+  const row={match:p.match,at:Date.now(),k,d,a,c,best:run.best};
+  const list=pastGames();
+  if(list.some(g=>g.match===p.match))return;
+  try{localStorage.setItem(journalKey(),JSON.stringify([row,...list].slice(0,8)));}catch{}
+ }
+ function debrief(){
+  const details=el('details',null,'pilot-debrief'),games=pastGames();
+  const head=el('summary',tr('Боевой журнал','Battle log')+(games.length?'   ·   KDA '+ratio(games[0]):''));
+  details.append(head);
+  details.append(el('p',tr('8 последних боёв на этом устройстве. KDA — сумма уничтожений и помощи, делённая на число потерь (минимум 1).','Last 8 battles on this device. KDA is kills plus assists divided by deaths, with a minimum divisor of 1.')));
+  if(!games.length)details.append(el('p',tr('Завершите первый бой.','Finish a battle to start your log.')));
+  for(const g of games){
+   const card=el('article');
+   card.append(el('b',new Date(g.at).toLocaleString(tr('ru-RU','en-GB'),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · KDA '+ratio(g)),
+    el('span',tr('Уничтожения / потери / помощь','Kills / deaths / assists')+'   '+g.k+' / '+g.d+' / '+g.a),
+    el('span',tr('Захваты ','Captures ')+g.c+tr('   ·   Лучшая серия ','   ·   Best streak ')+g.best));
+   details.append(card);
+  }
+  if(games.length)details.append(btn(tr('Очистить журнал','Clear log'),()=>{
+   try{localStorage.removeItem(journalKey());details.replaceWith(debrief());}catch{}
+  }));
+  return details;
+ }
  function packet(p){
   window.wardenSkills38?.packet(p);
   const now=performance.now();
@@ -549,7 +634,9 @@
   if(p.type==='welcome'){pilot38=p.id;observer=!!p.observer;previous=jitter=rtt=last=0;window.wardenLastMap=p.map;}
   if(p.type==='pong')rtt=Math.round(now-p.sent);
   if(p.type!=='state')return;
-  captureTask=task38(p);
+  const me=observer?null:p.players?.find(t=>t.id===pilot38);
+  captureTask=task38(p,me);
+  roundStats(p,me);
   commands(p);
   if(previous&&now-previous<1000)jitter=.9*jitter+.1*Math.abs(now-previous-50);
   previous=now;
@@ -582,6 +669,67 @@
  'use strict';
  let session=null,clipUrl='',timer;
  const bar=document.createElement('div');
+ // Canvas-only capture. Wait for a newly presented frame so that a
+ // WebGL buffer cleared after compositing cannot turn into a black PNG.
+ const ru=()=>document.documentElement.lang!=='en';
+ const barText=(a,b)=>ru()?a:b;
+ const optics=document.querySelector('.pilot-optics');
+ let snapshot=null;
+ const camera=document.createElement('button');
+ camera.type='button';camera.className='pilot-camera';
+ camera.setAttribute('aria-label',barText('Снимок боя','Take screenshot'));
+ camera.innerHTML='<svg width="22" height="20" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 5h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="11" r="4"/></svg>';
+ camera.onclick=()=>{photo();document.getElementById('unity-canvas')?.focus();};
+ optics?.append(camera);
+ function photo(){
+  if(session||clipUrl||snapshot||!/Battle$/.test(document.body.dataset.tankiScene||''))return;
+  const video=document.createElement('video');
+  const ticket={video};snapshot=ticket;camera.disabled=true;
+  function release(){
+   clearTimeout(ticket.timeout);
+   video.onloadeddata=video.onerror=null;
+   video.srcObject?.getTracks().forEach(track=>track.stop());
+   video.srcObject=null;
+   camera.disabled=false;snapshot=null;
+  }
+  function failed(){
+   if(snapshot!==ticket)return;
+   release();show(barText('Снимок недоступен в этом браузере','Screenshot unavailable in this browser'));
+   timer=setTimeout(clear,2800);
+  }
+  ticket.cancel=release;
+  try{
+   video.muted=true;video.playsInline=true;
+   video.srcObject=document.getElementById('unity-canvas').captureStream(12);
+   video.onerror=failed;
+   ticket.timeout=setTimeout(failed,4000);
+   video.onloadeddata=()=>{
+    if(snapshot!==ticket)return;
+    try{
+     const frame=document.createElement('canvas');
+     frame.width=video.videoWidth;frame.height=video.videoHeight;
+     if(!frame.width||!frame.height)return failed();
+     frame.getContext('2d').drawImage(video,0,0);
+     video.srcObject.getTracks().forEach(track=>track.stop());
+     frame.toBlob(blob=>{
+      if(snapshot!==ticket)return;
+      if(!blob)return failed();
+      release();
+      const link=document.createElement('a');
+      clipUrl=URL.createObjectURL(blob);
+      link.href=clipUrl;link.download='Steel-Warden-'+Date.now()+'.png';
+      link.textContent=barText('Сохранить снимок PNG','Save PNG');link.style.color='#83ffe7';
+      const dismiss=document.createElement('button');dismiss.type='button';
+      dismiss.textContent='×';dismiss.setAttribute('aria-label',barText('Закрыть','Close'));
+      dismiss.onclick=clear;dismiss.style.cssText='margin-left:12px;min-width:40px;min-height:38px';
+      show('');bar.append(link,dismiss);
+     },'image/png');
+    }catch{failed();}
+   };
+   video.play().catch(failed);
+  }catch{failed();}
+ }
+
  bar.id='warden-clip';
  bar.style.cssText='position:fixed;left:50%;bottom:14%;transform:translateX(-50%);background:#10232df5;border:1px solid #68dacf;border-radius:6px;padding:9px 15px;color:white;z-index:2147483600;font:600 14px system-ui';
  bar.hidden=true;document.body.appendChild(bar);
@@ -627,9 +775,14 @@
   if(e.code!=='KeyK'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||
     e.target.closest?.('input,textarea,[contenteditable=true]')||document.querySelector('dialog[open]'))return;
   if(!/Battle$/.test(document.body.dataset.tankiScene||''))return;
-  if(session)stop();else if(!clipUrl)start();
+  if(e.shiftKey){photo();return;}
+  if(session)stop();else if(!clipUrl&&!snapshot)start();
  });
- window.addEventListener('tanki-scene',()=>{if(!/Battle$/.test(document.body.dataset.tankiScene||''))stop();});
+ window.addEventListener('tanki-scene',()=>{
+  snapshot?.cancel();
+  if(!/Battle$/.test(document.body.dataset.tankiScene||''))stop();
+ });
+ window.addEventListener('pagehide',()=>{snapshot?.cancel();stop();clear();});
 })();
 
 // Local, opt-in diagnostic. Unity reports actual game FPS. RAF deltas
