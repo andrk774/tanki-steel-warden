@@ -5,9 +5,13 @@
  const btn=(label,action)=>{const b=el('button',label);b.type='button';b.onclick=action;return b;};
  const canvas=()=>document.getElementById('unity-canvas');
  const economical=(navigator.deviceMemory>0&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency>0&&navigator.hardwareConcurrency<=4);
+ // Keep the user's saved frame cap. New touch profiles use the fast
+ // preset, including phones that expose an unknown deviceMemory.
+ const handheld=matchMedia('(pointer:coarse)').matches;
+ const light=handheld||economical;
  const defaults={keys:['KeyW','KeyS','KeyA','KeyD','Space','Digit1','Digit2','Digit3','Digit4','KeyP'],
-  sensitivity:100,dead:18,scale:100,touch:matchMedia('(pointer:coarse)').matches,left:false,invert:false,
-  reverseTurn:false,precision:45,diagnostics:true,centerDot:false,flash:100,motion:100,text:100,fps:economical?30:60,focus:false,thermal:false,night:false,adaptive:true,shadows:economical?0:1,range:economical?140:180,low:economical};
+  sensitivity:100,dead:18,scale:100,touch:handheld,left:false,invert:false,
+  reverseTurn:false,precision:45,diagnostics:true,centerDot:false,flash:100,motion:100,text:100,fps:handheld?60:economical?30:60,focus:false,thermal:false,night:false,adaptive:true,shadows:light?0:1,range:light?140:180,low:light};
  const labels=()=>[tr('Вперёд','Forward'),tr('Назад','Reverse'),tr('Влево','Left'),tr('Вправо','Right'),tr('Выстрел','Fire'),'1','2','3','4',tr('Меню','Menu')];
  const load=()=>{try{return JSON.parse(localStorage.getItem('warden.pilot.3'))||{};}catch{return {};}};
  const pref={...defaults,...load()};
@@ -150,7 +154,7 @@
    if(!pos){pointer38.hidden=true;return '';}
    const x=pos.x-me.x,z=pos.z-me.z;
    const a=Math.atan2(x,z)-me.aim;
-   pointer38.hidden=false;
+   if(pointer38.hidden)pointer38.hidden=false;
    const angle=Math.round(a*18/Math.PI)*10;
    if(angle!==pointer38.angle){pointer38.angle=angle;pointer38.style.transform='rotate('+angle+'deg)';}
    return ' · '+Math.round(Math.hypot(x,z))+tr(' м',' m');
@@ -315,6 +319,7 @@
    const presets=el('div',null,'pilot-presets');
    for(const [label,shadows,range,fps,adaptive,low] of [
     [tr('Экономия','Power saving'),0,140,30,true,true],
+    [tr('Мобильный 60','Mobile 60'),0,140,60,true,true],
     [tr('Баланс','Balanced'),1,220,45,true,false],
     [tr('Детализация','Detail'),2,360,60,true,false],
     [tr('Ультра','Ultra'),2,440,90,true,false]
@@ -625,16 +630,34 @@
 // measure browser stalls independently of Unity's 30/60 frame limiter.
 if(new URLSearchParams(location.search).get('perf')==='1'){
  const panel=document.createElement('output');
- panel.style.cssText='position:fixed;bottom:max(17%,60px);left:50%;transform:translateX(-50%);background:#071b27ed;color:#94f9db;font:clamp(8px,1.3vw,11px) monospace;z-index:9999;padding:3px 6px;white-space:nowrap;pointer-events:none';
+ panel.style.cssText='position:fixed;top:23%;left:50%;transform:translateX(-50%);background:#071b27ed;color:#94f9db;font:clamp(8px,1.3vw,11px) monospace;z-index:9999;padding:3px 6px;text-align:center;max-width:90vw;width:max-content;pointer-events:none';
  document.body.append(panel);
- let last=0,updated=0;
+ // Count actual Unity polls, independent of the display refresh rate. Do not
+ // include background tabs or menus. No telemetry is sent off this device.
+ const pilot=window.wardenPilot,read=pilot.read,dials=document.querySelector('.sw-instruments');
+ let last=0,updated=0,start=0,frames=0,mean=0;
  const samples=[];
- function reset(){last=0;samples.length=0;panel.hidden=true}
+ function reset(){start=frames=mean=last=updated=0;samples.length=0;panel.hidden=true}
+ pilot.read=function(){
+  const axes=read.call(this),now=performance.now();
+  if(!window.wardenMetrics?.fps||document.hidden||dials?.hidden||!document.body.dataset.tankiScene?.endsWith('Battle')){
+   if(start)reset();
+   return axes;
+  }
+  if(!start)start=now;
+  else frames++;
+  if(now-start>=15000){
+   mean=1000*frames/(now-start);
+   start=now;frames=0;
+  }
+  return axes;
+ };
  document.addEventListener('visibilitychange',reset);
+ window.addEventListener('blur',reset);
  window.addEventListener('tanki-scene',reset);
  function collect(time){
   const stats=window.wardenMetrics;
-  if(!document.hidden&&stats?.fps>0){
+  if(!document.hidden&&!dials?.hidden&&stats?.fps>0){
    if(last&&time>last){samples.push(time-last);if(samples.length>180)samples.shift()}
    if(time-updated>=1200&&samples.length){
     updated=time;
@@ -642,7 +665,8 @@ if(new URLSearchParams(location.search).get('perf')==='1'){
     const p95=sorted[Math.ceil(.95*sorted.length)-1];
     const c=document.getElementById('unity-canvas');
     panel.hidden=false;
-    panel.textContent=stats.fps.toFixed(1)+' FPS · RAF p95 '+Math.round(p95)+' ms · '+c.width+'×'+c.height+' · Unity '+Math.round(stats.allocatedMiB)+' MiB';
+    const avg=mean?' · 15 s '+mean.toFixed(1)+' FPS':'';
+    panel.textContent=stats.fps.toFixed(1)+' FPS'+avg+' · RAF p95 '+Math.round(p95)+' ms · '+c.width+'×'+c.height+' · Unity '+Math.round(stats.allocatedMiB)+' MiB';
    }
    last=time;
   }

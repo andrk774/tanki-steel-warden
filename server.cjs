@@ -1741,6 +1741,10 @@ var require_simulation = __commonJS({
           }
         }
       }
+      function aura(p, now) {
+        if (!p.livery || p.hp <= 0 || !p.moduleEnds) return;
+        for (let i = 0; i < 15; i++) if (p.moduleEnds[i] > now && p.livery[i + 2] !== "0") return i + 1;
+      }
       function packet(room, viewer) {
         const preview = viewer && viewer.hp > 0 && !viewer.bot ? muzzle(viewer) : null;
         return {
@@ -1777,13 +1781,24 @@ var require_simulation = __commonJS({
           points: room.points,
           scores: room.scores,
           draw: !!room.draw,
-          devices: (room.devices || []).map((d) => ({ id: d.id, kind: d.kind, owner: d.owner, x: d.x, y: d.y, z: d.z })),
+          // A device can remain visible while its owner is cloaked.
+          devices: (room.devices || []).map((d) => ({
+            id: d.id,
+            kind: d.kind,
+            owner: d.owner,
+            x: d.x,
+            y: d.y,
+            z: d.z,
+            finish: Number(room.players.get(d.owner)?.livery?.[d.kind + 2]) || void 0
+          })),
           // No intermediate key/value arrays in the 20 Hz replication path.
           players: [...room.players.values()].filter((p) => !viewer || p === viewer || !modules.active(p, 1, room.elapsed) || modules.active(viewer, 9, room.elapsed)).map((p) => ({
             id: p.id,
             name: p.name,
             hull: p.hull,
             gun: p.gun,
+            livery: p.livery,
+            aura: aura(p, room.elapsed),
             team: p.team,
             x: p.x,
             y: p.y,
@@ -2811,7 +2826,7 @@ var require_round = __commonJS({
       };
       for (const prev of room.players.values()) {
         const tank = {};
-        for (const k of ["id", "accountId", "ws", "name", "avatar", "league", "hull", "gun", "hullLevel", "gunLevel", "team", "moduleSlots", "moduleLevels", "lastInput"]) tank[k] = prev[k];
+        for (const k of ["id", "accountId", "ws", "name", "avatar", "league", "hull", "gun", "livery", "hullLevel", "gunLevel", "team", "moduleSlots", "moduleLevels", "lastInput"]) tank[k] = prev[k];
         Object.assign(tank, { activeSeconds: 0, matchXP: 0, startXP: prev.ws.account?.xp || 0, kills: 0, assists: 0, deaths: 0, captures: 0, warp: prev.warp });
         if (!context.sim.spawn(tank, next)) return;
         next.players.set(tank.id, tank);
@@ -7136,6 +7151,7 @@ var require_arena = __commonJS({
         deaths: p.deaths,
         team: p.team,
         modules: p.moduleSlots || [],
+        livery: p.livery,
         league: p.league || 0,
         away: !!p.disconnectedUntil,
         avatar: p.avatar
@@ -7263,7 +7279,7 @@ var require_arena = __commonJS({
               observer = { ws, friend };
               (r.observers ??= /* @__PURE__ */ new Set()).add(observer);
               ws.once("close", () => r.observers.delete(observer));
-              send(ws, { type: "welcome", revision: 3, observer: true, id: friend.id, protocol: 2, room: m.room, map: r.map });
+              send(ws, { type: "welcome", revision: 3, canPaint: true, observer: true, id: friend.id, protocol: 2, room: m.room, map: r.map });
               send(ws, roster(r));
               return;
             }
@@ -7290,7 +7306,7 @@ var require_arena = __commonJS({
                 player.disconnectedUntil = 0;
                 player.lastInput = now;
                 clearTimeout(timeout);
-                send(ws, { type: "welcome", revision: 3, protocol: 2, id: p.id, room: m.room, map: r.map, practice: !!r.practice, resumed: true, developer: r.atlas !== 8 && developer.permitted(ws.account, r) });
+                send(ws, { type: "welcome", revision: 3, canPaint: true, protocol: 2, id: p.id, room: m.room, map: r.map, practice: !!r.practice, resumed: true, developer: r.atlas !== 8 && developer.permitted(ws.account, r) });
                 return;
               }
               reject("Account already in battle");
@@ -7359,7 +7375,12 @@ var require_arena = __commonJS({
             }
             rooms.set(m.room, room);
             clearTimeout(timeout);
-            send(ws, { type: "welcome", revision: 3, protocol: 2, id: player.id, room: m.room, map: m.map, practice: !!room.practice, developer: room.atlas !== 8 && developer.permitted(ws.account, room) });
+            send(ws, { type: "welcome", revision: 3, canPaint: true, protocol: 2, id: player.id, room: m.room, map: m.map, practice: !!room.practice, developer: room.atlas !== 8 && developer.permitted(ws.account, room) });
+            return;
+          }
+          if (m.type === "livery" && player) {
+            if (typeof m.livery === "string" && /^[0-9]{19}$/.test(m.livery) && Object.keys(m).length === 2)
+              player.livery = m.livery === "0000000000000000000" ? void 0 : m.livery;
             return;
           }
           if (m.type === "rematch" && player) {
@@ -8059,6 +8080,6 @@ if (require.main === module) {
   if (!host) throw Error("\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u0435\u0441\u044C \u043A \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E\u0439 \u0441\u0435\u0442\u0438 Wi-Fi.");
   const port = Number(process.env.PORT || 8090), origin = "http://" + host + ":" + port;
   const game = createPolar(path.join(__dirname, "site"), origin);
-  game.listen(port, host, () => console.log("Steel Warden v38 \xB7 \u0412\u043E\u0437\u0440\u043E\u0436\u0434\u0435\u043D\u0438\u0435 / Rebirth   " + origin + "/    Ctrl+C"));
+  game.listen(port, host, () => console.log("Steel Warden v38.1 \xB7 \u0412\u043E\u0437\u0440\u043E\u0436\u0434\u0435\u043D\u0438\u0435 / Rebirth   " + origin + "/    Ctrl+C"));
 }
 module.exports = { createPolar };
