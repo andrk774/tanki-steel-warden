@@ -15,6 +15,7 @@ Shader "Steel Warden/District surface"
         CGPROGRAM
         #pragma surface surf Standard noforwardadd addshadow
         #pragma target 3.0
+        #include "Verge.cginc"
         sampler2D _MainTex, _SWSlab, _SWCladding;
         half4 _Color;
         half _Glossiness, _Metallic, _TileMetres, _Yard;
@@ -47,6 +48,7 @@ Shader "Steel Warden/District surface"
                     half bars=step(.49,frac((a.x+a.y)*.74));
                     half paint=gate*bars*fade*wear;
                     half seam=smoothstep(.486,.5,abs(frac(p.z/6)-.5))*fade;
+                    c=WardenVerge(c,bed,pores.g,fade);
                     c*=1-.36*seam-.48*bed;
                     c=lerp(c,half3(.29,.32,.34),iron*fade);
                     c=lerp(c,half3(.94,.48,.042),paint);
@@ -57,6 +59,7 @@ Shader "Steel Warden/District surface"
                     half tire=1-smoothstep(.36,.79,abs(haul-1.56+.33*stain.g));
                     half loose=smoothstep(1.9,4.9,haul+2*stain.g);
                     c*=lerp(half3(.81,.69,.60),half3(1.23,1.1,.89),loose)*(1-.28*tire);
+                    c=WardenVerge(c,1-loose,pores.g,fade);
                     damp*=.18;
                 }else{
                     // Sandbox roads already have authored UVs and markings.
@@ -69,6 +72,9 @@ Shader "Steel Warden/District surface"
                 half rust=saturate((stain.r-stain.b)*3.8)*_Metallic;
                 c=lerp(c,half3(.224,.065,.018),rust);
                 c*=1-.26*foot-.16*damp;
+                // Exposed crowns catch light above the darker, damp wall feet.
+                half crown=saturate(IN.worldNormal.y)*(1-foot)*fade;
+                c*=1+crown*(.08+.12*pores.g);
                 gloss*=1-.6*rust;
             }
             o.Albedo=c;

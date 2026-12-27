@@ -170,11 +170,12 @@ namespace TankiIntegration
             }
             // Skip one framebuffer resize on economy devices. Keep the HUD resolution floor.
             float next=tier==0?1:PilotControls.Compact?(tier==1?.82f:.65f):tier==1?.9f:tier==2?.78f:.65f;
-            if((foundry||PilotControls.Lean)&&tier>=2&&PilotControls.Compact){
+            if((foundry||PilotControls.Lean)&&tier>=1&&PilotControls.Compact){
                 // Keep a legible floor. The instruments live in native-resolution DOM.
                 // Lower only the scene buffer at sustained overload, never the touch UI.
                 float floor=Mathf.Min(1,(tier==3?200f:220f)/Mathf.Max(1,initialHeight));
-                next=Mathf.Max(floor,tier==2?.71f:.56f);
+                // The first reduction must respect the same floor as the second.
+                next=Mathf.Max(floor,tier==1?.82f:tier==2?.71f:.56f);
             }
             if(next==resolutionScale)return;
             resolutionScale=next;

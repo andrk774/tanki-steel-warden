@@ -8,6 +8,7 @@ Shader "Steel Warden/Field metal" {
  SubShader {
   Tags { "RenderType"="Opaque" }
   CGPROGRAM
+  #include "../../Shaders/Verge.cginc"
   #pragma surface surf Lambert noforwardadd
   #pragma multi_compile_local __ STEEL_DECK MILL_DECK
   sampler2D _Road,_SWAlloy,_SWSlab;
@@ -70,6 +71,7 @@ Shader "Steel Warden/Field metal" {
      half coat=saturate(paint+crosswalk)*smoothstep(.19,.56,grain.g)*fade;
      half powder=saturate((_Bay.y+_Bay.z)*(.48+.57*grain.r-.51*lane));
      half3 base=lerp(o.Albedo,lerp(half3(.64,.39,.15),half3(.84,.93,.99),_Bay.y),powder);
+     base=WardenVerge(base,lane,grain.g,fade*(1-.72*powder));
      base*=1-.19*lane-.23*tread;
      o.Albedo=lerp(base,_Enamel.rgb,coat*.86)*edge;
      o.Emission=o.Emission*edge+_Enamel.rgb*coat*_Enamel.a;

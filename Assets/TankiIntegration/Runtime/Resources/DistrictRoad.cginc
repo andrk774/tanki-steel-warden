@@ -1,5 +1,6 @@
 #ifndef STEEL_DISTRICT_ROAD
 #define STEEL_DISTRICT_ROAD
+#include "../../Shaders/Verge.cginc"
 // Linear colour plus emission strength, molten rock and lane geometry.
 half4 _Pavement, _RoadPaint, _Route;
 
@@ -24,6 +25,7 @@ half3 DistrictRoad(half3 substrate,float2 xz,half4 grain,half4 broad,
     half3 pavement=_Pavement.rgb*(.50+.62*grain.g+.51*broad.r);
     pavement*=1-.19*rut-.56*crack;
     half3 col=lerp(substrate,pavement,bed*(.88-.18*_Route.w));
+    col=WardenVerge(col,bed,grain.g,detail);
     // Sparse diagonal hatch beside loading areas; don't draw through junctions.
     half border=1-smoothstep(.055,.15,abs(edge));
     half hatch=step(.60,frac(run*.67+edge*.72))*step(.21,edge)*step(edge,1.04)

@@ -9,6 +9,7 @@ Shader "Steel Warden/Practice ground" {
  SubShader {
   Tags { "RenderType"="Opaque" "Queue"="Geometry-100" "TerrainCompatible"="True" }
   CGPROGRAM
+  #include "../../Shaders/Verge.cginc"
   #pragma surface surf Standard noforwardadd addshadow
   #pragma target 3.0
   sampler2D _TerrainHolesTexture,_Verge,_Track,_SWSlab;
@@ -38,9 +39,11 @@ Shader "Steel Warden/Practice ground" {
    half3 aggregate=rock*lerp(half3(.94,1,1.12),half3(1.13,1,.86),_Ridge);
    half3 c=lerp(meadow,aggregate,max(lane,slope));
    c*=clamp(.96+1.65*(dust.g-.53),.57,1.35)*(1-.23*tires);
+   half clarity=saturate(1-length(fwidth(p)));
+   c=WardenVerge(c,lane,dust.g,clarity*(1-slope));
    // Worn runway edges on the paved course. Only smooth ruts on the ridge.
    half edge=1-smoothstep(.046,.15,abs(dist-3.42));
-   half paint=edge*smoothstep(.36,.63,dust.g)*saturate(1-length(fwidth(p)));
+   half paint=edge*smoothstep(.36,.63,dust.g)*clarity;
    c=lerp(c,half3(.89,.55,.12),paint*(1-_Ridge)*(1-slope));
    o.Albedo=c;
    o.Smoothness=.11+.28*lane*(1-_Ridge)*tone;

@@ -45,8 +45,11 @@ Shader "TankiIntegration/QuarrySurface"
                 half foot=1-smoothstep(.1,1.55,IN.worldPos.y);
                 tint=lerp(half3(.89,.97,1.06),half3(.86,.57,.36),foot)*(1-.32*edge);
             }
+            // Loose pale aggregate rests on upward-facing shelves, never on ceilings.
+            half ledge=smoothstep(.62,.96,IN.worldNormal.y)*smoothstep(.25,.74,cuts);
+            tint=lerp(tint,half3(1.24,1.09,.89),ledge*.42);
             o.Albedo=stone*_Color.rgb*tint*clamp(.95+(cuts-.53)*1.86,.54,1.38);
-            o.Smoothness = _Glossiness;
+            o.Smoothness = _Glossiness*(1-.52*ledge);
             o.Alpha = 1;
         }
         ENDCG

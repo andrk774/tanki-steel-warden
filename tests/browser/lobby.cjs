@@ -161,6 +161,28 @@ const unityFixture=`window.createUnityInstance=async()=>{
   await host.getByText('Управление в бою',{exact:true}).click();
   for(const page of [host,guest]){
    const dialog=page.locator('.sw-lobby');
+   const recon=page.locator('.sw-scout');
+   await dialog.locator('.sw-scout-bar button').first().click();
+   await recon.waitFor();
+   assert.equal(await recon.locator('option').count(),31);
+   assert.equal(await recon.locator('canvas').evaluate(c=>c.width),640);
+   assert(await recon.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+   await recon.locator('.swap').click();
+   await recon.locator('img').evaluate(img=>img.decode());
+   await recon.locator('select').selectOption({index:30});
+   assert.equal(await recon.locator('img').getAttribute('src'),'media/fronts/Level2.webp');
+   await recon.locator('img').evaluate(img=>img.decode());
+   await recon.locator('nav button').last().click();
+   await recon.locator('.swap').click();
+   await page.keyboard.press('Escape');
+   await recon.waitFor({state:'detached'});
+   assert(await dialog.isVisible());
+   await dialog.locator('.sw-scout-bar button').last().click();
+   await recon.locator('select').selectOption({index:2});
+   await recon.locator('.use-sector').click();
+   await recon.waitFor({state:'detached'});
+   assert.equal(await dialog.locator('button[data-sector="2"]').getAttribute('aria-pressed'),'true');
+   assert.equal(await dialog.locator('.sw-lobby-selected h3').count(),0);
    const views=await dialog.locator('button .arena-view').evaluateAll(cards=>Promise.all(cards.map(async card=>{
     const img=card.querySelector('img');
     img.loading='eager';

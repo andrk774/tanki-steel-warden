@@ -180,6 +180,7 @@ namespace TankiIntegration
   static readonly int[] sides29={4,5,6,7, 0,3,2,1, 0,1,5,4, 3,7,6,2, 0,4,7,3, 1,2,6,5};
   static readonly Vector3[] axes29={Vector3.up,Vector3.down,Vector3.left,Vector3.right,Vector3.back,Vector3.forward};
   Vector3[] corners29;
+  readonly Vector3[] posed29=new Vector3[8];
   public void Pack29(){
    if(ribbon||shoes==null||shoes.Length<8||shoes.Length>128)return;
    if(!shoeSteel){
@@ -215,11 +216,13 @@ namespace TankiIntegration
    Pose();
   }
   void WriteLink(int i,Vector3 p,Quaternion q){
+   // Three faces share each corner. Keep separate UVs and flat normals.
+   for(int c=0;c<8;c++)posed29[c]=p+q*corners29[c];
    for(int side=0;side<6;side++){
     Vector3 normal=q*axes29[side];
     for(int k=0;k<4;k++){
      int f=4*side+k,j=i*24+f;
-     points29[j]=p+q*corners29[sides29[f]];normals29[j]=normal;
+     points29[j]=posed29[sides29[f]];normals29[j]=normal;
     }
    }
   }

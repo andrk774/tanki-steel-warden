@@ -17,6 +17,7 @@
         CGPROGRAM
         #pragma surface surf Standard fullforwardshadows
         #pragma target 3.0
+        #include "Verge.cginc"
         sampler2D _MainTex1, _MainTex2, _MainTex3, _Masks;
         float4 _MainTex1_ST, _MainTex2_ST, _MainTex3_ST;
         fixed4 _Color;
@@ -28,15 +29,18 @@
             fixed3 a = tex2D(_MainTex1, IN.uv_Masks * _MainTex1_ST.xy + _MainTex1_ST.zw).rgb;
             fixed3 b = tex2D(_MainTex2, IN.uv_Masks * _MainTex2_ST.xy + _MainTex2_ST.zw).rgb;
             fixed3 c = tex2D(_MainTex3, IN.uv_Masks * _MainTex3_ST.xy + _MainTex3_ST.zw).rgb;
-            o.Albedo = lerp(lerp(a, b, mask.r), c, mask.g) * _Color.rgb;
             half grit=tex2D(_MainTex2,IN.worldPos.xz*.37).g;
             half fleck=tex2D(_MainTex1,IN.worldPos.zx*.052).r;
-            // The original mask controls meadow boundaries. Temper the uniform
-            // colour with cool wet swales and straw-coloured dry grass.
+            // Distinct fine edges on both layers, with the same broad drainage.
+            half inner=WardenEdge(mask.r,grit,fleck);
+            half top=WardenEdge(mask.g,fleck,grit);
+            half meadow=lerp(inner,1.0,top);
+            half3 turf=lerp(lerp(a,b,inner),c,top)*_Color.rgb;
             half dry=saturate(grit*1.46+fleck*1.21);
-            half wet=(1-smoothstep(.07,.35,grit+.46*fleck))*max(mask.r,mask.g);
+            half wet=(1-smoothstep(.07,.35,grit+.46*fleck))*meadow;
             half3 grass=lerp(half3(.59,.78,.83),half3(1.46,1.13,.75),dry);
-            o.Albedo*=grass*(1-.27*wet);
+            turf*=lerp(half3(1,1,1),grass,meadow)*(1-.27*wet);
+            o.Albedo=WardenVerge(turf,1-meadow,grit,1-wet);
             o.Smoothness=lerp(_Glossiness,.46,wet);
             o.Metallic=0; o.Alpha=1;
         }

@@ -254,19 +254,25 @@
  function gamepad(){
   try{return navigator.getGamepads?.()?.[0];}catch{return null;}
  }
+ // Avoid transient arrays and closures in the Unity input poll. The public
+ // read() result remains an independent 18-number snapshot for callers.
+ const padActions=[0,1,2,3,9],idleAxes=[];
+ const down=(n,key)=>Number(held.has(pref.keys[n])||held.has(key));
  function read(){
-  const pad=active()?gamepad():null,a=pad?.axes||[],pressed=i=>!!pad?.buttons[i]?.pressed;
-  let bits=0;[0,1,2,3,9].forEach((b,i)=>{if(pressed(b))bits|=1<<i;});
+  const pad=active()?gamepad():null,a=pad?.axes||idleAxes,buttons=pad?.buttons;
+  let bits=0;
+  if(buttons)for(let i=0;i<padActions.length;i++){
+   if(buttons[padActions[i]]?.pressed)bits|=1<<i;
+  }
   const clicks=(bits&~gamepadButtons)|tapped;gamepadButtons=bits;tapped=0;
-  const down=(n,key)=>Number(held.has(pref.keys[n])||held.has(key));
   const x=axis(a[2]||0),y=axis(-(a[3]||0));
-  if(x||y)Object.assign(touch,{aim:true,x,y});
-  const precision=held.has('ShiftLeft')||held.has('ShiftRight')||pressed(6);
+  if(x||y){touch.aim=true;touch.x=x;touch.y=y;}
+  const precision=held.has('ShiftLeft')||held.has('ShiftRight')||buttons?.[6]?.pressed;
   const speed=precision?Math.min(80,Math.max(20,Number(pref.precision)||45))/100:1;
   const drive=speed*(down(0,'ArrowUp')-down(1,'ArrowDown')||touch.drive||axis(-(a[1]||0)));
   const turn=speed*(down(3,'ArrowRight')-down(2,'ArrowLeft')||touch.turn||axis(a[0]||0));
   return [drive,pref.reverseTurn&&drive<0&&turn?-turn:turn,
-   Number(held.has(pref.keys[4])||touch.fire||pressed(7)),clicks|(pref.focus?64:0)|(pref.centerDot?128:0)|(pref.thermal?256:0)|(pref.night?512:0),Number(touch.aim),touch.x,touch.y,
+   Number(held.has(pref.keys[4])||touch.fire||!!buttons?.[7]?.pressed),clicks|(pref.focus?64:0)|(pref.centerDot?128:0)|(pref.thermal?256:0)|(pref.night?512:0),Number(touch.aim),touch.x,touch.y,
    pref.sensitivity/100,pref.invert?-1:1,pref.flash/100,pref.motion/100,pref.text/100,pref.fps,
    Number(pref.adaptive),pref.shadows,pref.range,Number(pref.low),jitter];
  }
