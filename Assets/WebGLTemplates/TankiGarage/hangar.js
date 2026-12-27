@@ -377,7 +377,7 @@
  window.addEventListener('keydown',e=>{
   if(hu.hidden||(!view&&drawer.hidden))return;
   if(!drawer.hidden&&e.key==='Tab'){
-   const controls=[...drawer.querySelectorAll('button,select,input,a[href]')].filter(n=>!n.disabled&&n.tabIndex>=0&&n.getClientRects().length);
+   const controls=[...drawer.querySelectorAll('button,select,input,a[href],summary')].filter(n=>!n.disabled&&n.tabIndex>=0&&n.getClientRects().length);
    const index=controls.indexOf(document.activeElement);
    if(controls.length&&(index<0||index===(e.shiftKey?0:controls.length-1))){
     e.preventDefault();controls[e.shiftKey?controls.length-1:0].focus();
@@ -615,7 +615,7 @@
    progress.setAttribute('aria-label',title);label.append(progress);
    row.append(label,element('b','',value>=needed?t('Получено','Earned'):value+' / '+needed));list.append(row);
   }
-  drawer.classList.add('dossier');drawer.append(person,stats,...(record?[element('div','wd-note',t('Зачётные бои после обновления.','Eligible battles since the update.'))]:[]),element('h4','',t('Достижения','Achievements')),list,
+  drawer.classList.add('dossier');drawer.append(person,stats,...(window.wardenPilot?.debrief?[window.wardenPilot.debrief()]:[]),...(record?[element('div','wd-note',t('Зачётные бои после обновления.','Eligible battles since the update.'))]:[]),element('h4','',t('Достижения','Achievements')),list,
    button('open-squad',t('Перейти к отряду','Open squad'),()=>{closeDrawer();$('.sw-launch')?.click();}));
  }
  get('.identity').onclick=openProfile;

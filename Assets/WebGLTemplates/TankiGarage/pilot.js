@@ -525,16 +525,18 @@
  let previous=0,jitter=0,rtt=0,last=0;
  const radial=el('details',null,'pilot-comms'),caption=el('summary'),tools=el('div');
  radial.hidden=true;radial.append(caption,tools);document.body.append(radial);
- let menuKey='',observer=false;
+ let menuKind,menuMatch,menuStep,menuDrill,menuLanguage,observer=false;
+ const isLocalTank=t=>t.id===pilot38;
  const send=data=>{
   if(window.tankiArena?.readyState===1)window.tankiArena.send(JSON.stringify(data));
   radial.open=false;canvas()?.focus();
  };
  function commands(p){
   const kind=p.finished&&p.captureLog?.length?'log':p.finished||observer?'':p.trainingStep>=0?'training':p.teamBattle&&p.points?.length?'team':'';
-  const key=[kind,p.match,p.trainingStep,p.drill,document.documentElement.lang].join('/');
-  if(key===menuKey)return;
-  menuKey=key;radial.hidden=!kind;tools.replaceChildren();radial.open=false;
+  const language=document.documentElement.lang;
+  if(kind===menuKind&&p.match===menuMatch&&p.trainingStep===menuStep&&p.drill===menuDrill&&language===menuLanguage)return;
+  menuKind=kind;menuMatch=p.match;menuStep=p.trainingStep;menuDrill=p.drill;menuLanguage=language;
+  radial.hidden=!kind;tools.replaceChildren();radial.open=false;
   if(kind==='log'){
    caption.textContent=tr('Ход захвата','Capture replay');
    const replay=el('output'),slider=el('input');
@@ -569,7 +571,7 @@
    });
   }
  }
- window.addEventListener('tanki-scene',()=>{radial.hidden=true;menuKey='';alert.hidden=true;net.hidden=true;window.wardenMetrics=null;});
+ window.addEventListener('tanki-scene',()=>{radial.hidden=true;menuKind=undefined;alert.hidden=true;net.hidden=true;window.wardenMetrics=null;});
 
 
  // Personal debrief. Only final counters are kept on this device. Never
@@ -606,12 +608,49 @@
   const row={match:p.match,at:Date.now(),k,d,a,c,best:run.best};
   const list=pastGames();
   if(list.some(g=>g.match===p.match))return;
+  advanceGoals(row);
   try{localStorage.setItem(journalKey(),JSON.stringify([row,...list].slice(0,8)));}catch{}
+ }
+ // Take the best single-round value for each objective. Retransmission
+ // and reconnect cannot award duplicate credit. No ranked rewards.
+ const dailyKey=()=>journalKey()+'.goals';
+ const dayAt=time=>new Date(time).toISOString().slice(0,10);
+ function today(time){
+  const day=dayAt(time);
+  try{
+   const item=JSON.parse(localStorage.getItem(dailyKey()));
+   if(item?.day===day)return {day,k:numberOf(item.k),a:numberOf(item.a),c:numberOf(item.c)};
+  }catch{}
+  return {day,k:0,a:0,c:0};
+ }
+ function advanceGoals(game){
+  const best=today(game.at);
+  for(const field of ['k','a','c'])best[field]=Math.max(best[field],game[field]);
+  try{localStorage.setItem(dailyKey(),JSON.stringify(best));}catch{}
+ }
+ function missionCard(){
+  const scores=today(Date.now()),card=el('section',null,'pilot-goals');
+  const tasks=[
+   ['k',3,tr('Уничтожить три машины','Destroy three vehicles')],
+   ['a',2,tr('Дважды помочь союзникам','Assist twice')],
+   ['c',1,tr('Выполнить захват','Score a capture')]
+  ];
+  const count=tasks.filter(([key,limit])=>scores[key]>=limit).length;
+  card.append(el('b',tr('Задачи дня','Daily goals')+'   ·   '+count+' / 3'),
+   el('small',tr('Каждая цель за один бой. Обновление в 00:00 UTC. Личный зачёт без наград.',
+   'Each goal in a single match. Resets at 00:00 UTC. Personal goals without rewards.')));
+  for(const [key,limit,label] of tasks){
+   const value=Math.min(scores[key],limit),line=el('div'),meter=el('progress');
+   meter.max=limit;meter.value=value;meter.setAttribute('aria-label',label);
+   line.append(el('span',label),el('strong',value===limit?'✓':value+' / '+limit),meter);
+   card.append(line);
+  }
+  return card;
  }
  function debrief(){
   const details=el('details',null,'pilot-debrief'),games=pastGames();
-  const head=el('summary',tr('Боевой журнал','Battle log')+(games.length?'   ·   KDA '+ratio(games[0]):''));
-  details.append(head);
+  const head=el('summary',tr('Журнал и задачи дня','Battle log & goals')+(games.length?'   ·   KDA '+ratio(games[0]):''));
+  details.append(head,missionCard());
   details.append(el('p',tr('8 последних боёв на этом устройстве. KDA — сумма уничтожений и помощи, делённая на число потерь (минимум 1).','Last 8 battles on this device. KDA is kills plus assists divided by deaths, with a minimum divisor of 1.')));
   if(!games.length)details.append(el('p',tr('Завершите первый бой.','Finish a battle to start your log.')));
   for(const g of games){
@@ -621,8 +660,8 @@
     el('span',tr('Захваты ','Captures ')+g.c+tr('   ·   Лучшая серия ','   ·   Best streak ')+g.best));
    details.append(card);
   }
-  if(games.length)details.append(btn(tr('Очистить журнал','Clear log'),()=>{
-   try{localStorage.removeItem(journalKey());details.replaceWith(debrief());}catch{}
+  if(games.length)details.append(btn(tr('Очистить журнал и прогресс дня','Clear log and daily progress'),()=>{
+   try{localStorage.removeItem(journalKey());localStorage.removeItem(dailyKey());details.replaceWith(debrief());}catch{}
   }));
   return details;
  }
@@ -634,7 +673,7 @@
   if(p.type==='welcome'){pilot38=p.id;observer=!!p.observer;previous=jitter=rtt=last=0;window.wardenLastMap=p.map;}
   if(p.type==='pong')rtt=Math.round(now-p.sent);
   if(p.type!=='state')return;
-  const me=observer?null:p.players?.find(t=>t.id===pilot38);
+  const me=observer?null:p.players?.find(isLocalTank);
   captureTask=task38(p,me);
   roundStats(p,me);
   commands(p);
@@ -656,7 +695,7 @@
    net.title=tr('Кадры в секунду, задержка и разброс интервалов','Frame rate, round trip and jitter');
   }
  }
- window.wardenPilot={moduleNames:slotNames,skins(pairs){
+ window.wardenPilot={debrief,moduleNames:slotNames,skins(pairs){
   skins38=pairs;
   for(const [,tile] of moduleDials)tile.lastValue=undefined;
  },focus(enabled){

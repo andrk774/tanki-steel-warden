@@ -81,6 +81,7 @@ const unityFixture=`window.createUnityInstance=async()=>{
    await profile.waitFor();
    assert(await profile.locator('.wd-badges progress').count()>=4);
    assert(await profile.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+   assert.equal(await profile.locator('.pilot-goals progress').count(),3);
    await save('profile',profile);
    await p.keyboard.press('Shift+Tab');
    assert(await profile.locator('.open-squad').evaluate(n=>n===document.activeElement));
@@ -147,16 +148,19 @@ const unityFixture=`window.createUnityInstance=async()=>{
     own.reset=0;rival.bearer='friend';me.kills=3;me.assists=2;result.push(draw());
     state.cup=null;result.push(draw());
     state.finished=true;draw();draw();
-    const journal=Object.keys(localStorage).find(k=>k.startsWith('warden.debrief.1.'));
+    const journal=Object.keys(localStorage).find(k=>k.startsWith('warden.debrief.1.')&&!k.endsWith('.goals'));
     const rows=JSON.parse(localStorage.getItem(journal));
+    const journalPanel=wardenPilot.debrief();
+    const goals=Array.from(journalPanel.querySelectorAll('progress'),n=>n.value);
+    result.push([rows.length,rows[0].k,rows[0].a,rows[0].best,...goals]);
     localStorage.removeItem(journal);
-    result.push([rows.length,rows[0].k,rows[0].a,rows[0].best]);
+    localStorage.removeItem(journal+'.goals');
     return result;
    });
    assert.match(compass[0][0],/Сдача закрыта|Base locked/);
    assert.equal(compass[0][3],'rotate(90deg)');
    assert.match(compass[1][1],/4[сs]/);assert.match(compass[2][1],/Прикройте|Escort/);
-   assert.equal(compass[3][2],'none');assert.deepEqual(compass[4],[1,3,2,3]);
+   assert.equal(compass[3][2],'none');assert.deepEqual(compass[4],[1,3,2,3,3,2,0]);
    await p.evaluate(()=>{
     const c=document.querySelector('#unity-canvas');
     c.width=180;c.height=100;const g=c.getContext('2d');

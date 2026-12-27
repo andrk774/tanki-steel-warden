@@ -659,6 +659,18 @@ namespace TankiIntegration
             string weapon,string status,string map,string task,string clock,int a,int b,int c,int d);
         float nextDial;
         bool webDial;
+        int dialSeconds=int.MinValue;
+        string dialClock;
+        string ReadDialClock()
+        {
+            if(Mission==4)return "∞";
+            int seconds=(int)remaining;
+            if(seconds!=dialSeconds || dialClock==null){
+                dialSeconds=seconds;
+                dialClock=(seconds/60).ToString("00")+":"+(seconds%60).ToString("00");
+            }
+            return dialClock;
+        }
         int PackModule(int index)
         {
             var mod=playerTank.module;
@@ -680,7 +692,7 @@ namespace TankiIntegration
             webDial=WardenDials(focusHud?2:1,Mathf.CeilToInt(playerTank.health),(int)playerTank.maxHealth,
                 Mathf.CeilToInt(playerTank.shield),(int)playerTank.maxShield,Mathf.RoundToInt(amount*100),
                 playerTank.weaponName,playerTank.dead?"":status,GameLanguage.Tr(MapName),GameLanguage.Tr(goal),
-                Mission==4?"∞":((int)remaining/60).ToString("00")+":"+((int)remaining%60).ToString("00"),
+                ReadDialClock(),
                 PackModule(0),PackModule(1),PackModule(2),PackModule(3))!=0;
             return webDial;
         }

@@ -248,3 +248,9 @@ body .pilot-touch .mod[data-finish]:not(.boosted,.recharging)::before,body .sw-s
 .pilot-debrief p{line-height:1.5;font-size:13px}
 .pilot-debrief button{margin-bottom:12px}
 @media(max-width:540px){.sw-instruments .sw-task{width:36%}.pilot-optics{gap:3px}}
+
+.pilot-goals{padding:12px;border-radius:8px;color:#effffe;background:#152d35}
+.pilot-goals small{display:block;margin-top:5px;font-size:12px;line-height:1.4;color:#cbdce0}
+.pilot-goals div{display:grid;grid-template-columns:1fr auto;gap:4px;font-size:14px;margin-top:10px}
+.pilot-goals strong{color:#8af0c7}
+.pilot-goals progress{grid-column:1/-1;width:100%;height:6px;accent-color:#76deca}
