@@ -115,7 +115,7 @@
   const b=e.target.closest('[data-action]');if(!b||!window.unityInstance)return;
   $('#unity-canvas').focus();window.unityInstance.SendMessage('Game language','HangarAction',b.dataset.action);
  });
- // Styling is local to this player on this device. The server still owns the inventory.
+ // The workshop profile is local. The server still owns the inventory.
  const hulls38=['Wasp','Hornet','Hunter','Viking','Dictator','Titan','Mammoth','H01','H02','H03','H04','H05','H06'];
  const guns38=['Smoky','Twins','Railgun','Firebird','M65 Vulcan','T01','T02','T03','T04','T05','T06'];
  const series=['','Phantom','Boreal','Obsidian','Valkyrie','Industrial','Cyber','Glacier','Caldera','Pulsar'];
@@ -125,6 +125,99 @@
   if(content!==undefined)node.textContent=content;return node;
  };
  const button=(cls,content,handler)=>{const b=element('button',cls,content);b.type='button';b.onclick=handler;return b;};
+ // Share only the final swatch numbers. Unselected vehicle overrides, profile,
+ // filenames, owned paints and pending workshop edits stay on this device.
+ function equippedLivery(){
+  const style=data?.style;
+  const digit=n=>Number.isInteger(n)&&n>=0&&n<=9?String(n):'0';
+  const finish=(part,key)=>digit(style?.partSkins?.find(p=>p?.part===part)?.finish??style?.[key]);
+  return finish(data.hull,'body')+finish(data.gun,'tower')+
+   Array.from({length:17},(_,i)=>digit(style?.moduleSkins?.[i])).join('');
+ }
+ function installLivery(){
+  const opener=button('','',open),panel=element('dialog'),heading=element('h2'),bar=element('header');
+  const exit=button('','×',()=>panel.close()),pilots=element('select'),cards=element('section');
+  opener.id='livery38-open';opener.hidden=true;opener.setAttribute('aria-haspopup','dialog');
+  panel.id='livery38';heading.id='livery38-heading';panel.setAttribute('aria-labelledby',heading.id);
+  bar.append(heading,pilots,exit);panel.append(bar,cards);document.body.append(opener,panel);
+  let socket,me,roster,visible,selected,signature;
+  function position(){
+   const optics=$('.pilot-optics');
+   (optics&&!optics.hidden?optics:document.body).append(opener);
+  }
+  function reset(){
+   if(panel.open)panel.close();
+   opener.hidden=true;socket=me=roster=visible=selected=signature=null;
+  }
+  function draw(){
+   const p=(roster||visible)?.find(p=>p.id===pilots.value);
+   if(!p)return;
+   selected=p.id;
+   const code=/^[0-9]{19}$/.test(p.livery)?p.livery:'0000000000000000000';
+   cards.replaceChildren();
+   const row=(label,index)=>{
+    const n=Number(code[index]);
+    const tile=element('div');
+    const [base,band]=swatches[n-1]||['#293e52','#7992a3'];
+    tile.style.setProperty('--base',base);tile.style.setProperty('--band',band);
+    tile.dataset.finish=n;
+    tile.append(element('span','',label),element('strong','',series[n]||t('Штатный','Default')));
+    return tile;
+   };
+   const parts=element('div','l38-parts'),mods=element('div','l38-mods');
+   parts.append(row(t('Корпус','Hull')+' · '+p.hull,0),row(t('Пушка','Gun')+' · '+p.gun,1));
+   window.wardenPilot.moduleNames.forEach((labels,i)=>mods.append(row(t(...labels),i+2)));
+   cards.append(parts,element('h3','',t('Скины модулей','Module finishes')+' · 17'),mods);
+  }
+  function refresh(){
+   const players=roster||visible;
+   if(!players?.length){panel.close();return;}
+   // Only called on open or a 1 Hz roster while open, never for each motion update.
+   const key=JSON.stringify(players.map(p=>[p.id,p.name,p.hull,p.gun,p.livery]));
+   if(key===signature)return;
+   signature=key;
+   pilots.replaceChildren(...players.map(p=>new Option((p.name||p.id)+(p.id===me?t(' · Вы',' · You'):''),p.id)));
+   if(players.some(p=>p.id===selected))pilots.value=selected;
+   else pilots.value=(players.find(p=>p.id!==me&&p.livery)||players.find(p=>p.livery)||players.find(p=>p.id!==me)||players[0]).id;
+   draw();
+  }
+  function open(){
+   if(socket!==window.tankiArena||!socket||!(roster||visible)?.length)return;
+   heading.textContent=t('Скины','Skins');pilots.setAttribute('aria-label',t('Пилот','Pilot'));
+   exit.setAttribute('aria-label',t('Закрыть','Close'));
+   signature=null;refresh();panel.showModal();cards.scrollTop=0;
+  }
+  pilots.onchange=()=>{draw();cards.scrollTop=0;};
+  panel.onclose=()=>{if(!opener.hidden)$('#unity-canvas')?.focus({preventScroll:true});};
+  window.addEventListener('tanki-scene',reset);
+  window.addEventListener('pilot-settings',position);
+  window.wardenLivery38={packet(frame){
+   if(frame.type==='welcome'){
+    reset();
+    // Older arena servers reject unknown commands and close the connection.
+    if(frame.canPaint!==true)return;
+    socket=window.tankiArena;
+    if(!frame.observer){
+     me=frame.id;
+     if(data&&socket?.readyState===1)socket.send(JSON.stringify({type:'livery',livery:equippedLivery()}));
+    }
+    opener.textContent=t('Скины','Skins');position();
+    return;
+   }
+   if(!socket||socket!==window.tankiArena)return;
+   if(frame.type==='roster'){
+    roster=frame.players;
+    if(panel.open)refresh();
+   }else if(frame.type==='state'){
+    visible=frame.players;
+    if(frame.finished){
+     if(panel.open)panel.close();
+     opener.hidden=true;roster=null;
+    }else if(opener.hidden&&visible?.length)opener.hidden=false;
+   }
+  }};
+ }
+ installLivery();
  const operations=element('dialog','sw-operations');
  operations.setAttribute('aria-labelledby','sw-op-heading');
  document.body.append(operations);
@@ -411,7 +504,7 @@
   const actions=element('div','wd-bay actions');
   actions.append(button('discard',t('Отмена','Cancel'),()=>closeDrawer()),button('save-style',t('Применить','Apply'),()=>closeDrawer(true)));
   if(geometry.childElementCount)drawer.append(geometry);
-  drawer.append(tabs,scope,grid,options,marks,bay,element('div','wd-note',t('Внешний вид виден только вам и не меняет характеристики. Выход из осмотра — Esc или двойное касание.','Local appearance only. Stats stay the same. Press Esc or double tap to exit inspection.')),actions);
+  drawer.append(tabs,scope,grid,options,marks,bay,element('div','wd-note',t('В сетевом бою другие пилоты видят применённые серии корпуса, пушки и модулей. Они не меняют характеристики. Выход из осмотра — Esc или двойное касание.','Other pilots see the applied hull, gun and module finishes in multiplayer. Stats stay the same. Press Esc or double tap to exit inspection.')),actions);
  }
  async function refreshProfile(){
   try{

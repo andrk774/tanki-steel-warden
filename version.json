@@ -1,21 +1,23 @@
 {
-  "version": "38",
-  "release": "release-4f60a2f16d097e7f",
-  "sourceCommit": "6950d06094d8701a386fccf3ef868ed0f043f182",
-  "distributionCommit": "ef38bfd38f3fd12df254fdc4a4d4a1e3898498db",
+  "version": "38.1",
+  "release": "release-f7ab39f85dd91f56",
+  "sourceCommit": "1dfc6e6dd92a455a83a8530788ed9eea84c0c5f2",
+  "distributionCommit": "eef67a38bf9dd352b81f1a9fce1460eacfc22e7d",
   "sha256": {
-    "release-4f60a2f16d097e7f/Build/WebGLStaging.data": "236675332b37b525b0e23b8f8f24b2f4fe94d1410d166b02474568a4d8fd2310",
-    "release-4f60a2f16d097e7f/Build/WebGLStaging.framework.js": "06148af8f4089e8059943bfe7e63ab49ebbd8707562fa6e54a758f22325407db",
-    "release-4f60a2f16d097e7f/Build/WebGLStaging.loader.js": "99787f81c31e8ab0d4e4b733b561382c3cd55e0cb4c9c3a13da472542ddd6518",
-    "release-4f60a2f16d097e7f/Build/WebGLStaging.wasm": "1439acf844dc6c47c6528669353fa37da0901b05a1dc1ffc91300e0ff5dda82f",
-    "index.html": "a4d6eabb8c0f8730150940bebe3e8d1c83e37a472462a3a749608a7a737cda3a",
-    "guest.js": "5a7d765be74c014889e00905202fc0336fadf89323539718996608d8601979e1",
-    "landing.js": "d0fb7081a3d23a373b64913d1f82b12d83abb98a41d5bb1c00bfc10c5298b1b4",
+    "release-f7ab39f85dd91f56/Build/WebGLStaging.data": "6815e0619639beb24b249ad6c3b81fb3e2839ca34a7fd95ae495bd5351cf0811",
+    "release-f7ab39f85dd91f56/Build/WebGLStaging.framework.js": "c366030f2588ee6840ca2b89f35471d1261cd2cc3f7bbc29f080a88e1e533be5",
+    "release-f7ab39f85dd91f56/Build/WebGLStaging.loader.js": "29a30b5275a4ea95f934533ef4b5c671516ebfc934d578a019358e933c5c9805",
+    "release-f7ab39f85dd91f56/Build/WebGLStaging.wasm": "35fff71a86cb3f473caaafadc2908801c70ff931d51f6800491b6473eea4b323",
+    "index.html": "aa47a9272f82f02b82ed71c8295a7c478f76c5615903051e90ef514d4b9a9dfc",
+    "auth.js": "48c1b16fbddb37c15be7742753eafb1d8ac5e40ccf63289a7e7a82341b5a0e55",
+    "hangar.css": "6021039f1580cd2c65309a2a6ff9295d6e5c998d388039066b584aa0f0ac5997",
+    "guest.js": "881db1131e31de752bbeddaf1b130472bdcb3d18cf3fc127307932fd197d947f",
+    "landing.js": "7d75e4b11c7d9df0fe2342046c28514cb6a9e56d50e86d9c0dc4e39908f856ec",
     "media/titan37.webp": "3681ff7c9fd3040569a10674dd744e851c1c7edbbf6ca371fe291c5a15c6c674",
     "lobby.js": "3161947113852fa99ddd5eb78766004f4b19b94017dc6d7d5e081b6473a96c62",
-    "hangar.js": "b5ef1aa8e45b1081e409943b67f7d7994f7ff56d61f2704809adc050396eccdf",
-    "pilot.js": "2fdf60a4c5860f9bb8c19371826960d3ab9f5d3e34d7e9686238b9032a0d5f59",
+    "hangar.js": "59f19ca71702002e5007b8465488010f25f39fa72e36e859a93ab7a8562a3c58",
+    "pilot.js": "1d3e79ddec745d73a2f083a06c6f0542ec47190f2f8a2bbec3c957e3a3670834",
     "league38.js": "89f6d13bb07fb85e5cddff3146130c429235cfdb95f2786e232364f092b5123c",
-    "skills38.js": "44c9a5b5bfe73685e2677a76b1819b2272086a0b36d388a891988248f47acf6d"
+    "skills38.js": "e3f4b0f290c71993098880570446a9f268dff4831e4a86baa6ee0902be7b4982"
   }
 }
