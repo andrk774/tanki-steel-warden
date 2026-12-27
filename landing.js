@@ -82,7 +82,7 @@
     if (opened) return; opened = true;
     page.querySelector('video').pause();
     page.querySelectorAll('[data-play]').forEach(el => { el.disabled = true; });
-    const script = document.createElement('script'); script.src = 'auth.js?v=38.1-maps';
+    const script = document.createElement('script'); script.src = 'auth.js?v=38.1-recon';
     script.onload = () => { restoreBackground.forEach(({el, inert, hidden}) => { el.inert = inert; if(hidden === null)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden', hidden); }); document.dispatchEvent(new Event('tanki-landing-close')); page.remove(); };
     script.onerror = () => { opened = false; script.remove(); const error = page.querySelector('.sw-load-error'); error.hidden = false; error.textContent = copy[language].error + ' ' + copy[language].retry; page.querySelectorAll('[data-play]').forEach(el => { el.disabled = false; }); error.scrollIntoView({ block: 'center' }); };
     document.body.append(script);
