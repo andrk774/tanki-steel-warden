@@ -1,18 +1,18 @@
 {
-  "version": "38.1-recon",
+  "version": "38.1-field",
   "release": "release-394d600b3ea0527f",
-  "sourceCommit": "6df7a3ea1d6d978da6f2d164fba6cbf371088087",
+  "sourceCommit": "eecf964447c3e65fa8cda671eac9df4b1f4ebeb1",
   "distributionCommit": "aaaabecedf75b5100b0a89426b0034a093c1b4c7",
   "sha256": {
-    "auth.js": "60fe7c9c41d7be029fba3fc73e50e9f1863f0797fc4fb2ceffdf77edcb80a729",
+    "auth.js": "bf5dd7325cecb0f32b316f5bb077047fc388f74b1ab57d08a480ce9a2dc40b1a",
     "briefing.js": "ea7ff4a5f5640fdd534f191e1c3155fa5442d70884d9831ec46f309b1497f0bf",
     "guest.js": "881db1131e31de752bbeddaf1b130472bdcb3d18cf3fc127307932fd197d947f",
-    "hangar.css": "6021039f1580cd2c65309a2a6ff9295d6e5c998d388039066b584aa0f0ac5997",
-    "hangar.js": "302cbb184d0435724f6dbc39aaf1c6cc350cad6012cc264a9b41fed214631f50",
-    "index.html": "f8b8bc6f4377ff6fca5fb516bd876e1e1e63dc200d768cc5efaa995d07861d88",
-    "lan-landing.js": "db2ddb8c531a253ef01782dbe22a58f484634f66652bd4b7e3db95c047629482",
+    "hangar.css": "725ac8f56db42fb86176a3162da07df9ee664d2207a2b948b3cb21129cb53dcb",
+    "hangar.js": "ebee7cd536f80f4e3edc47e3d9d111fdb356f655da9339462c93be75bbcb6f82",
+    "index.html": "ffeb27363732c4a2eccc4402ec13c1227c324cf89b2bce5d515b9cfaecaf2178",
+    "lan-landing.js": "1033b690463fdd2b8c71a127673a55fbc40fa34baffca980feff157e1e33d7a4",
     "lan-lobby.js": "29ee026970970df27d49598d010a6b1c2d7e3d898a0adbe623328400ea5d3075",
-    "landing.js": "2e718d90e170be826adf89387e251301439e441da08bf5a2a5cb3655c70e5c95",
+    "landing.js": "cd53bc6ee8587f1ccb9f4fefa2ba2f15cb72c281cfb421b24a95931a12797704",
     "league38.js": "89f6d13bb07fb85e5cddff3146130c429235cfdb95f2786e232364f092b5123c",
     "lobby.js": "be88726dac3e7225a49ad14ed13a925fb842299474615cec1eadcccf11491393",
     "media/fronts/Atlas1.webp": "fc72a4b26d9ae00c3dde0e51ab4ca52f87f2eb521bb8e1874a59bf4d112c0198",
@@ -47,13 +47,14 @@
     "media/fronts/StationBattle.webp": "3f21b62b08bd9d1ac9cadc971e75d61230b66bfc4b21b896dfd1c82a8d2f16b4",
     "media/fronts/VolcanoBattle.webp": "fd1daff9688094b0fc79770d66f7f52fa3dadbbd29a4736d50446351414618cc",
     "media/titan37.webp": "3681ff7c9fd3040569a10674dd744e851c1c7edbbf6ca371fe291c5a15c6c674",
-    "pilot.js": "67f26054d57b2c6af82211c6e1c803ab191ff3720247317f5f42af6d2a8c8b90",
+    "pilot.js": "e7238fe80482aaef6465b042dbfda1e78ccccb1401e15abe643127efa5bdb528",
     "release-394d600b3ea0527f/Build/WebGLStaging.data": "79cff1861dcc51cdbfa5aa2b43c2ff6f541ba68a3b165865d75d156226fbd0ec",
     "release-394d600b3ea0527f/Build/WebGLStaging.framework.js": "e72a8b5268490cbf2d575bcc18ecf27554d3f6fe7de3ad57446c2cb7a270aeb0",
     "release-394d600b3ea0527f/Build/WebGLStaging.loader.js": "79ee6f3789547de07b8b53eae3a7ec68f9eabfaeffae63c93bef62f42191a695",
     "release-394d600b3ea0527f/Build/WebGLStaging.wasm": "71e5870528459adbcbe0a4f8ef94b5029e53ecf938af56d30224d4e31fe297f0",
-    "skills38.js": "e3f4b0f290c71993098880570446a9f268dff4831e4a86baa6ee0902be7b4982"
+    "skills38.js": "e3f4b0f290c71993098880570446a9f268dff4831e4a86baa6ee0902be7b4982",
+    "pilot.css": "a371dd120c03e52cb3ece615e8e1ecd46676b5ee8a26669363cefa69f68729fd"
   },
   "unitySourceCommit": "ee9206f5a109c4fd8bac6c6259132e07bed23fa8",
-  "webUiSourceCommit": "6df7a3ea1d6d978da6f2d164fba6cbf371088087"
+  "webUiSourceCommit": "eecf964447c3e65fa8cda671eac9df4b1f4ebeb1"
 }
