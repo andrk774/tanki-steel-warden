@@ -130,6 +130,40 @@ const unityFixture=`window.createUnityInstance=async()=>{
     LibraryManager.library.TankiSceneChanged('QuarryBattle');
    });
    assert(await p.locator('#sw-deploy').isHidden());
+   const scenes=await p.evaluate(()=>{
+    const scene=LibraryManager.library.TankiSceneChanged;
+    const prefs=wardenPilot.pref,original={...prefs};
+    const surface=document.querySelector('#unity-canvas'),air=document.querySelector('.sw39-live');
+    const save=()=>window.dispatchEvent(new Event('pilot-settings'));
+    Object.assign(prefs,{fps:60,cinema:2,adaptive:true,diagnostics:false,night:false,thermal:false,motion:100});
+    save();const results=[];
+    const draw=()=>{
+     wardenDials(1,100,100,0,50,.5,'Gun','OK','Map','Task','2:00',[-1,-1,-1,-1]);
+    };
+    const state=()=>[surface.dataset.grade||'',!air.hidden,air.dataset.wind||''];
+    scene('StationBattle');draw();results.push(state());
+    window.wardenMetrics={fps:39};draw();draw();results.push(state());
+    window.wardenMetrics={fps:38};draw();results.push(state());
+    window.wardenMetrics={fps:18};draw();results.push(state());
+    for(let i=0;i<12;i++){window.wardenMetrics={fps:60};draw();}
+    results.push(state());
+    prefs.thermal=true;save();results.push(state());
+    prefs.thermal=false;prefs.night=true;save();results.push(state());
+    prefs.night=false;prefs.motion=0;save();results.push(state());
+    prefs.motion=100;save();scene('HeliosBattle');
+    for(let i=1;i<=11;i++){
+     const cup=i<8?{atlas:i}:{atlas:8,sector:i-8};
+     wardenPilot.packet({type:'state',players:[],cup,tick:i});
+     draw();results.push(surface.dataset.grade);
+    }
+    scene('Garage');results.push(state());
+    Object.assign(prefs,original);save();scene('QuarryBattle');
+    return results;
+   });
+   const snow=['StationBattle',true,'snow'],off=['',false,''];
+   assert.deepEqual(scenes,[snow,snow,['StationBattle',false,''],off,snow,off,off,['StationBattle',true,''],
+    ...Array.from({length:7},(_,i)=>'Atlas'+(i+1)),'Sector0','Sector1','Sector2','Sector3',off]);
+   console.log('PASS v39 optics, adaptive tiers, snow, Atlas and Titans, garage reset '+p.viewportSize().width);
    // The transport is simulated here. Exercise real DOM, capture and storage.
    const compass=await p.evaluate(()=>{
     const me={id:'mine',x:0,z:0,aim:0,hp:100,team:0,kills:0,deaths:0,assists:0,captures:0};
@@ -204,6 +238,12 @@ const unityFixture=`window.createUnityInstance=async()=>{
   await host.locator('.pilot-all table').getByText('Wasp',{exact:true}).waitFor();
   await host.getByRole('button',{name:'Графика',exact:true}).click();
   await host.locator('.comparison canvas').waitFor();
+  const effects=host.locator('.sw39-tools .sw39-options button');
+  assert.equal(await effects.count(),3);
+  for(const quality of [2,0,1]){
+    await effects.nth(quality).click();assert.equal(await effects.nth(quality).getAttribute('aria-pressed'),'true');
+    assert.equal(await host.evaluate(()=>JSON.parse(localStorage.getItem('warden.pilot.3')).cinema),quality);
+  }
   if(process.env.SW_SCREENSHOT_DIR){fs.mkdirSync(process.env.SW_SCREENSHOT_DIR,{recursive:true});await host.screenshot({path:path.join(process.env.SW_SCREENSHOT_DIR,'pilot.png')});}
   await host.keyboard.press('Escape');
   await host.getByText('Управление в бою',{exact:true}).click();
