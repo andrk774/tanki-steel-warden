@@ -2,7 +2,83 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
 const {fixture}=require('../helpers/server.cjs');
+
+// Post-deployment check, deliberately isolated from offline source tests.
+// Guest progress stays in the temporary browser profile.
+async function published39(){
+  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+  const url='https://andrk774.github.io/tanki-steel-warden/?v=39.0-cinema&cinema=StationBattle';
+  const p=await browser.newPage({viewport:{width:960,height:600}});
+  p.setDefaultTimeout(35000);
+  const errors=[];
+  p.on('pageerror',e=>{errors.push(e.message);console.log('Page error',e.message.slice(0,240))});
+  p.on('console',m=>{if(/Exception|ERROR|TANKI_GARAGE_READY|FRONT_VIEW|WARDEN_V25|WebGL context lost/i.test(m.text()))console.log('Unity',m.text().slice(0,180))});
+  p.on('response',r=>{if(r.status()>=400||r.url().includes('/Build/'))console.log('HTTP',r.status(),new URL(r.url()).pathname)});
+  try{
+    await p.goto(url,{waitUntil:'domcontentloaded'});
+    const dialog=p.locator('dialog.sw39-gallery[open]');
+    await dialog.waitFor();
+    const view=dialog.locator('select');
+    assert.equal(await view.inputValue(),'StationBattle');
+    assert.equal(await view.locator('option').count(),31);
+    for(const [width,height] of [[390,844],[844,390],[960,600]]){
+      await p.setViewportSize({width,height});
+      assert(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+      for(const key of ['VolcanoBattle','Sector3','StationBattle']){
+        await view.selectOption(key);
+        const pic=dialog.locator('.sw39-effect img');
+        await pic.evaluate(i=>i.decode());
+        assert.equal(await pic.getAttribute('data-grade'),key);
+        assert(await pic.evaluate(i=>i.naturalWidth>0&&getComputedStyle(i).filter!=='none'));
+      }
+      await dialog.locator('input').fill('20');
+      const before=await dialog.locator('.sw39-stage').screenshot({animations:'disabled'});
+      await dialog.locator('input').fill('84');
+      const after=await dialog.locator('.sw39-stage').screenshot({animations:'disabled'});
+      assert(before.length>5000&&!before.equals(after));
+      console.log('PASS public v39 comparison',width,height,before.length,after.length);
+    }
+    await dialog.locator('.sw39-apply').click();
+    assert.equal(await p.evaluate(()=>window.wardenPilot.pref.cinema),2);
+    await p.locator('.sw-hero [data-play]').click();
+    const hud=p.locator('#steel-hangar');
+    await hud.waitFor({timeout:150000});
+    console.log('PASS published real Unity hangar',await hud.locator('.map').innerText());
+    for(let i=0;i<22;i++){
+      const prev=await hud.locator('.map').evaluate(m=>m.style.backgroundImage);
+      if(prev.includes('StationBattle'))break;
+      await hud.locator('[data-action=previous]').click();
+      await p.waitForFunction(v=>document.querySelector('#steel-hangar .map').style.backgroundImage!==v,prev,{timeout:12000});
+    }
+    assert(await hud.locator('.map').evaluate(m=>m.style.backgroundImage.includes('StationBattle')));
+    console.log('PASS North Station selected in published hangar');
+    await hud.locator('[data-action=play]').click();
+    await p.waitForFunction(()=>document.body.dataset.tankiScene==='StationBattle',null,{timeout:85000});
+    await p.locator('#unity-canvas').focus();
+    await p.keyboard.press('Space');
+    await p.waitForFunction(()=>window.wardenMetrics?.fps>0,null,{timeout:60000});
+    console.log('Published station diagnostic',await p.evaluate(()=>[document.body.dataset.tankiScene,window.wardenMetrics,document.querySelector('#unity-canvas').dataset.grade]));
+    // Software WebGL is expected to adapt down. Exercise all three choices explicitly.
+    const variants=await p.evaluate(()=>{
+      const c=document.querySelector('#unity-canvas'),air=document.querySelector('.sw39-live');
+      return [2,1,0].map(tier=>{
+        Object.assign(wardenPilot.pref,{cinema:tier,adaptive:false});
+        dispatchEvent(new Event('pilot-settings'));
+        return [c.dataset.grade||'',!air.hidden,getComputedStyle(c).filter!=='none'];
+      });
+    });
+    console.log('Published station graphics',variants);
+    assert.deepEqual(variants,[['StationBattle',true,true],['StationBattle',false,true],['',false,false]]);
+    assert.deepEqual(errors,[]);
+    console.log('PASS public WebGL station, three tiers, software GPU only');
+  }catch(e){
+    console.log('Last visible state',await p.evaluate(()=>[document.body.dataset.tankiScene,document.body.innerText.slice(0,400)]).catch(()=>null));
+    throw e;
+  }finally{await browser.close()}
+}
+
 (async()=>{
+  await published39();
   const f=await fixture({web:true});const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||undefined});
   try {
     for(const width of [390,768,844,1280]) {
