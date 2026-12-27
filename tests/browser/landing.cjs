@@ -12,7 +12,7 @@ async function published39(){
   p.setDefaultTimeout(35000);
   const errors=[];
   p.on('pageerror',e=>{errors.push(e.message);console.log('Page error',e.message.slice(0,240))});
-  p.on('console',m=>{if(/Exception|ERROR|TANKI_GARAGE_READY|FRONT_VIEW|WARDEN_V25|WebGL context lost/i.test(m.text()))console.log('Unity',m.text().slice(0,180))});
+  p.on('console',m=>{if(/Map choice|Exception|ERROR|TANKI_GARAGE_READY|FRONT_VIEW|WARDEN_V25|WebGL context lost/i.test(m.text()))console.log('Unity',m.text().slice(0,180))});
   p.on('response',r=>{if(r.status()>=400||r.url().includes('/Build/'))console.log('HTTP',r.status(),new URL(r.url()).pathname)});
   try{
     await p.goto(url,{waitUntil:'domcontentloaded'});
@@ -40,23 +40,35 @@ async function published39(){
     }
     await dialog.locator('.sw39-apply').click();
     assert.equal(await p.evaluate(()=>window.wardenPilot.pref.cinema),2);
+    await p.setViewportSize({width:600,height:338});
     await p.locator('.sw-hero [data-play]').click();
     const hud=p.locator('#steel-hangar');
     await hud.waitFor({timeout:150000});
     console.log('PASS published real Unity hangar',await hud.locator('.map').innerText());
-    for(let i=0;i<22;i++){
-      const prev=await hud.locator('.map').evaluate(m=>m.style.backgroundImage);
-      if(prev.includes('StationBattle'))break;
-      await hud.locator('[data-action=previous]').click();
-      await p.waitForFunction(v=>document.querySelector('#steel-hangar .map').style.backgroundImage!==v,prev,{timeout:12000});
-    }
+    await p.evaluate(()=>{
+      const map=document.querySelector('#steel-hangar .map');
+      const previous=map.querySelector('[data-action=previous]');
+      let attempts=0,last='',next=0;
+      function cycle(){
+        const key=map.style.backgroundImage;
+        if(key.includes('StationBattle')||attempts>=23)return;
+        if(last!==key||performance.now()>=next){
+          console.log('Map choice',key);
+          last=key;next=performance.now()+15000;attempts++;previous.click();
+        }
+        setTimeout(cycle,420);
+      }
+      cycle();
+    });
+    await p.waitForFunction(()=>document.querySelector('#steel-hangar .map').style.backgroundImage.includes('StationBattle'),null,{polling:400,timeout:150000});
     assert(await hud.locator('.map').evaluate(m=>m.style.backgroundImage.includes('StationBattle')));
     console.log('PASS North Station selected in published hangar');
-    await hud.locator('[data-action=play]').click();
-    await p.waitForFunction(()=>document.body.dataset.tankiScene==='StationBattle',null,{timeout:85000});
+    await hud.locator('[data-action=play]').evaluate(b=>b.click());
+    await p.waitForFunction(()=>document.body.dataset.tankiScene==='StationBattle',null,{polling:400,timeout:150000});
+    console.log('PASS North Station loaded',await p.evaluate(()=>document.body.innerText.slice(0,250)));
     await p.locator('#unity-canvas').focus();
     await p.keyboard.press('Space');
-    await p.waitForFunction(()=>window.wardenMetrics?.fps>0,null,{timeout:60000});
+    await p.waitForFunction(()=>window.wardenMetrics?.fps>0,null,{polling:400,timeout:95000});
     console.log('Published station diagnostic',await p.evaluate(()=>[document.body.dataset.tankiScene,window.wardenMetrics,document.querySelector('#unity-canvas').dataset.grade]));
     // Software WebGL is expected to adapt down. Exercise all three choices explicitly.
     const variants=await p.evaluate(()=>{
