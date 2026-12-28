@@ -172,3 +172,43 @@ HeliosBattle and LockBattle: kind 3 is a temporary shield drone at the central o
 In open battles it descends for five seconds starting at t=6 and recurs every 45 seconds if space allows.
 State players[].droneSeconds is optional. Six pulses restore 10% of maximum shield each, capped at maximum.
 The server handles proximity, cover, expiry and cancellation on destruction. There is no account reward.
+
+Atlas 8 objectives (protocol 2)
+Request Caravan through the lobby with
+{"action":"atlas","atlas":8,"sport":2,"sector":0,"rig":1,"caravan":true}
+Omit caravan or send false for regular Siege. A true flag requires sport 2 on
+Atlas 8. The lobby matches these queues separately. The optional true flag
+travels in rooms, reservations, invitations, joined and state.cup. An explicit
+flag on a lobby join must match the room. The WebSocket follows the reservation.
+Caravan does not contribute to league standings, ratings or cup records.
+
+Both Siege variants use state.cup.zone (world x,y,z), radius 8 inclusive and
+vertical separation below 2. Only living, connected tanks on the ground with
+a clear ray to the centre count in blueInside and redInside. zoneBlock is
+the local reason for rejection within the circle ("wall", "height" or "air",
+otherwise ""). underAttack alerts the owner team when a rival qualifies.
+Spectators receive the followed player's view. Progress runs from -1 for
+blue to +1 for red. owner is -1 for neutral, 0 for blue or 1 for red.
+Regular Siege pauses on equal nonzero counts. A majority advances at 0.25
+per second. After capture, holding for 60 cumulative seconds wins.
+
+In Caravan, contested is true when both teams have any qualifying tank.
+No progress is made while contested or empty. Four unopposed seconds from
+neutral score one capture. First to five wins, otherwise the match clock
+applies. stage starts at 1. nextZone is the announced destination and
+alternateZone is an optional fallback. Both must have paths from both bases.
+moveIn is 0 during capture, then counts down from 8 seconds as both sides
+redeploy. The current circle is inactive during this interval. On arrival,
+stage increments and owner and progress reset. Re-read the destinations
+after a bridge falls. Losing an active deck voids its unfinished capture
+and immediately relocates play to safe ground without a point.
+
+In Juggernaut (sport 3), state.cup.lastLeaders is a pair of player IDs in
+team order, blue then red. An empty string means no leader has fallen yet.
+leaderLosses is a pair of booleans in the same order. It marks only the
+teams that lost a leader on the last scoring tick, including a double kill.
+The pair persists up to the next score change, including the final snapshot.
+
+For Rugby and flag deliveries, state.cup.relayAssist is the current team
+score for a pilot credited with a relay assist on that team's latest goal.
+Otherwise it is zero. This is independent of damage assists or the carrier.

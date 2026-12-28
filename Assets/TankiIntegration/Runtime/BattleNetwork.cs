@@ -31,7 +31,7 @@ namespace TankiIntegration
         int countdown,votes,activeTime,requiredTime;
         float retryUntil;
         string disconnectedReason;
-        [System.Serializable] public class NetworkPacket {public CupFrame cup;public FlankPath[] flanks;public int rubble;public string contract;public bool drill,obstructed,rematch,voted;public float incomingYaw;public int nextSide,coverStage,votes,activeSeconds,requiredSeconds,tick;public bool warming;public int countdown;public RankProgress progress;public int trainingStep;public NetworkReward reward;public SupplyPacket[] drops;public SupplyPacket lastDrop;public string type,id,room,message,map,match;public int protocol;public bool started,finished,developer,practice,solo,victory,draw,teamBattle,closed;public int mercy;public int award,wave;public float hold;public Vector3 objective;public ControlPoint[] points;public float[] scores;public float remaining;public NetworkPlayer[] players;public NetworkShot[] shots;public NetworkBolt[] projectiles;public NetworkDevice[] devices;}
+        [System.Serializable] public class NetworkPacket {public CupFrame cup;public FlankPath[] flanks;public FlankResult flankResult;public int rubble;public string contract;public bool drill,obstructed,rematch,voted;public float incomingYaw;public int nextSide,coverStage,votes,activeSeconds,requiredSeconds,tick;public bool warming;public int countdown;public RankProgress progress;public int trainingStep;public NetworkReward reward;public SupplyPacket[] drops;public SupplyPacket lastDrop;public string type,id,room,message,map,match;public int protocol;public bool started,finished,developer,practice,solo,victory,draw,teamBattle,closed;public int mercy;public int award,wave;public float hold;public Vector3 objective;public ControlPoint[] points;public float[] scores;public float remaining;public NetworkPlayer[] players;public NetworkShot[] shots;public NetworkBolt[] projectiles;public NetworkDevice[] devices;}
         [System.Serializable] class NetworkInput {public string type="input";public float drive,turn,aim,pitch;public bool fire;}
         internal bool SpectatingLivery=>watching;
         readonly Dictionary<string,int> deviceFinishes=new Dictionary<string,int>();
@@ -109,6 +109,7 @@ namespace TankiIntegration
             SyncRubble(packet.rubble);SyncSupplies(packet);
             if(Mission==7){
                 flanks=packet.flanks;
+                flankResult=packet.flankResult;
                 trainingStep=packet.trainingStep;
                 if(trainingStep==4&&!trainingDrill&&packet.finished)TrainingCompleted();
             }

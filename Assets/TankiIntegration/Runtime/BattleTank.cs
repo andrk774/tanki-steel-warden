@@ -26,7 +26,7 @@ namespace TankiIntegration
         internal Vector3 NextOrigin=>Muzzle+turret.right*(NextSide*.22f);
         internal bool Blocked(Vector3 origin,out Vector3 contact)
         {
-            Vector3 pivot=turret.position, delta=origin-pivot;
+            Vector3 pivot=turret.position-LandingOffset, delta=origin-pivot;
             int mask=1<<SandboxBattle.WorldLayer;
             float radius=NextSide==0?0:BattleRules.ProjectileRadius;
             contact=pivot;
@@ -92,7 +92,9 @@ namespace TankiIntegration
             replicaAura.enabled=true;
         }
         MaterialPropertyBlock properties;
-        public Vector3 Muzzle => turret.TransformPoint(muzzleLocal);
+        // The landing animation offsets the visual hierarchy, never the shot or aim pivot.
+        Vector3 LandingOffset => chassis ? chassis.LandingOffset : Vector3.zero;
+        public Vector3 Muzzle => turret.TransformPoint(muzzleLocal)-LandingOffset;
         Transform displayTurret, displayTip;
         internal Transform TitanTop => displayTurret ? displayTurret : turret;
         Vector3 displayMount;
@@ -104,7 +106,7 @@ namespace TankiIntegration
         RideSpring hatchSpring;
         Vector3 visualTip;
         public Vector3 EffectMuzzle => gunMotion!=null && gunMotion.Articulated
-            ?gunMotion.Tip(visualTip):displayTip?displayTip.position:Muzzle;
+            ?gunMotion.Tip(visualTip):displayTip?displayTip.position:turret.TransformPoint(muzzleLocal);
         public Vector3 Target => transform.position + Vector3.up * 1.4f;
         public float Reload => BattleRules.Reload(weaponName)*(module&&!networked?module.ReloadMultiplier:1);
         public float Range => BattleRules.Range(weaponName);
@@ -233,7 +235,14 @@ namespace TankiIntegration
 
         void Update()
         {
-            if(networked || dead || !battle || !agent || !agent.enabled || !agent.isOnNavMesh)return;
+            if(networked || dead || !battle || !agent)return;
+            if(player && battle.LabFreeMotion)
+            {
+                if(battle.Running){AimPlayer(AdminProfileSync.InputFocused);RegenerateShield();}
+                else shotRequested=false;
+                return;
+            }
+            if(!agent.enabled || !agent.isOnNavMesh)return;
             engineFault=Time.time<engineEnd;trackFault=Time.time<trackEnd;
             if(!player){agent.speed=speed*(engineFault?.68f:1);agent.angularSpeed=trackFault?52:95;}
             agent.isStopped=!battle.Running || player;
@@ -244,7 +253,7 @@ namespace TankiIntegration
                 impactVelocity=Vector3.MoveTowards(impactVelocity,Vector3.zero,step*6);}
             if(player)
             {
-                bool focused=AdminProfileSync.InputFocused;
+                bool focused=AdminProfileSync.InputFocused && !battle.RelayWaiting;
                 float input=focused?PilotControls.Axis(true):0,turn=focused?PilotControls.Axis(false):0;
                 bool braking=input!=0 && Mathf.Sign(input)!=Mathf.Sign(drive) && Mathf.Abs(drive)>.1f;
                 float slope=Vector3.Dot(transform.forward,chassis.GroundNormal);
@@ -288,11 +297,19 @@ namespace TankiIntegration
                     if(after.sqrMagnitude<before.sqrMagnitude && BattleMotion.Contact(transform.position+step,transform.rotation,other.transform.position,other.transform.rotation,out _))blocked=true;
                 }
                 if(!blocked)agent.Move(step);else driftSpeed=drive=0;
-                aimPoint=battle.MouseAim();
-                if(focused && (PilotControls.Fire()) && !battle.PointerOverUI)TryFire();
+                AimPlayer(focused);
             }
             else {agent.speed=speed*(Time.time<slowUntil?.4f:1);brain.Think(dt);}
-            if(player && Time.time-lastHit>BattleRules.ShieldDelay)shield=Mathf.Min(maxShield,shield+maxShield*BattleRules.ShieldRate*dt);
+            if(player)RegenerateShield();
+        }
+        void AimPlayer(bool focused)
+        {
+            aimPoint=battle.LabAim(battle.MouseAim());
+            if(focused && PilotControls.Fire() && !battle.PointerOverUI)TryFire();
+        }
+        void RegenerateShield()
+        {
+            if(Time.time-lastHit>BattleRules.ShieldDelay)shield=Mathf.Min(maxShield,shield+maxShield*BattleRules.ShieldRate*Time.deltaTime);
         }
         // Bots and input request shots in Update; resolve them after suspension and aiming.
         public void ResetDeveloperMotion(){driftSpeed=drive=turnSpeed=0;impactVelocity=Vector3.zero;shotRequested=false;chargeStarted=-1;chassis.ResetMotion();}
@@ -518,7 +535,7 @@ namespace TankiIntegration
             CameraDetail();ThrowTurret();UpdateFinish();Signals();
             if(!networked && !dead && battle.Running)
             {
-                Vector3 aim=aimPoint-turret.position;
+                Vector3 aim=aimPoint-(turret.position-LandingOffset);
                 Vector3 up=turret.parent.up;
                 Vector3 direction=Vector3.ProjectOnPlane(aim,up);
                 if(direction.sqrMagnitude>.01f)turret.rotation=Quaternion.RotateTowards(turret.rotation,Quaternion.LookRotation(direction,up),BattleRules.TurretSpeed*Time.deltaTime);
@@ -566,7 +583,7 @@ namespace TankiIntegration
             if(health<=0)
             {
                 if(playerHitHull && source && !source.player)battle.assists++;
-                dead=true;agent.isStopped=true;agent.enabled=false;GetComponent<Collider>().enabled=false;
+                dead=true;if(agent.enabled&&agent.isOnNavMesh)agent.isStopped=true;agent.enabled=false;GetComponent<Collider>().enabled=false;
                 battle.TankDestroyed(this);
             }
         }

@@ -34,6 +34,61 @@ namespace TankiIntegration
         }
     }
 
+    // A short compression and rebound on contact, independent of the simulation tick.
+    // Speed is averaged over the descent so one late network sample cannot kick the hull.
+    internal struct LandingStroke
+    {
+        float airborne,descent,duration,amplitude,age;
+        int descentSamples;
+        public float Step(float dy,float dt,bool supported,out float impact)
+        {
+            impact=0;
+            if(dt<=0 || dt>.12f || Math.Abs(dy)>1.5f){this=default;return 0;}
+            if(!supported)airborne+=dt;
+            if(airborne>0 && dy<0){descent-=dy;duration+=dt;descentSamples++;}
+            if(supported){
+                if(airborne>=.08f && descentSamples>=2 && duration>=.055f && descent>.30f){
+                    impact=Math.Max(0,Math.Min(1,(descent/duration-1.8f)/5));
+                    if(impact>0){age=0;amplitude=impact;}
+                }
+                airborne=duration=descent=0;descentSamples=0;
+            }
+            if(amplitude<=0)return 0;
+            age+=dt;
+            if(age>=.48f){amplitude=0;return 0;}
+            if(age<.08f)return -.12f*amplitude*Ease(age/.08f);
+            if(age<.26f)return amplitude*(-.12f+.148f*Ease((age-.08f)/.18f));
+            return .028f*amplitude*(1-Ease((age-.26f)/.22f));
+        }
+        static float Ease(float t)=>t*t*(3-2*t);
+    }
+
+    // One decaying transverse mode per return run. A road wheel moving upward
+    // excites slack on its own side, a landing excites both sides together.
+    internal struct BeltRipple
+    {
+        float amplitude,age;
+        public float Step(float impulse,float dt)
+        {
+            if(impulse>amplitude && impulse>.04f){amplitude=Math.Min(1,impulse);age=0;}
+            if(amplitude<=0)return 0;
+            age+=dt;
+            if(age>=.38f){amplitude=0;return 0;}
+            amplitude*=(float)Math.Exp(-6*dt);
+            return .052f*amplitude*(float)Math.Sin(age*32);
+        }
+    }
+
+    internal static class BlastPulse
+    {
+        // Fast shock front followed by a slower fade, ending at the previous 6.5 m radius.
+        public static float Radius(float elapsed)
+        {
+            float t=Math.Min(1,Math.Max(0,elapsed*2));
+            return .5f+6*t*(1.75f-.75f*t);
+        }
+    }
+
     // Centre deflection with zero height and slope at the two sprockets.
     internal static class RunningGear
     {

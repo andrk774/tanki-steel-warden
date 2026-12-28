@@ -385,8 +385,17 @@
    return navigateTo(me,mine?foe?.home:c.ball.pos,mine?tr('К воротам','Score'):ally?.team===team?tr('Прикройте','Escort'):tr('Мяч','Ball'));
   }
   if(c.sport===2&&c.zone){
-   const pct=Math.round(Math.abs(c.progress||0)*100);
-   return navigateTo(me,c.zone,(c.contested?tr('Спор','Contested'):c.owner===team?tr('Держите','Hold'):tr('Захват','Capture'))+' '+pct+'%');
+   if(c.caravan&&c.moveIn>0){
+    sector38=tr('Караван','Caravan')+' '+(c.stage+1)+'   '+score;
+    return navigateTo(me,c.nextZone,tr('Переезд ','Move in ')+Math.ceil(c.moveIn)+tr(' с',' s'));
+   }
+   const a=(team===0?c.blueInside:c.redInside)||0,b=(team===0?c.redInside:c.blueInside)||0;
+   const side=Math.max(-1,Math.min(1,c.progress||0))*(team===0?-1:1);
+   const phase=c.owner===team?tr('Оборона','Defend'):side<0?tr('Снять контроль','Neutralize'):tr('Закрепиться','Capture');
+   const reason={wall:tr('Мешает стена','Sight blocked'),height:tr('Другой ярус','Wrong level'),air:tr('Приземлитесь','Land first')}[c.zoneBlock];
+   const amount=Math.round((side<0?1+side:side)*100);
+   sector38=(c.underAttack?'⚠ ':'')+(c.caravan?'◇'+c.stage+' ':'')+a+(c.contested?' ‖ ':a>b?' > ':a<b?' < ':' = ')+b+'   ·   '+score;
+   return navigateTo(me,c.zone,reason||((c.contested?tr('Спор','Contested'):phase)+' '+amount+'%'));
   }
   if(c.sport===3&&c.champions){
    const rival=p.players.find(a=>a.id===c.champions[1-team]);
@@ -695,16 +704,20 @@
     const guns=comparison(tr('Орудие','Weapon'),data.weapons,[
      ['damage',tr('Урон','Damage'),1],['reload',tr('Перезарядка, с','Reload, s'),-1],['range',tr('Дальность, м','Range, m'),1]],bays);
     if(hulls&&guns&&window.tankiGarageTarget&&document.body.dataset.tankiScene==='Garage'){
-     const drive=btn(tr('Испытать A и B · без покупки','Drive A and B · no purchase'),()=>{
+     const trial=range=>{
       const target=window.tankiGarageTarget;
       if(!target||!window.unityInstance?.SendMessage||drive.disabled)return;
-      drive.disabled=true;
-      const kit={hullA:hulls[0].value,gunA:guns[0].value,hullB:hulls[1].value,gunB:guns[1].value};
+      drive.disabled=fire.disabled=true;
+      const kit={hullA:hulls[0].value,gunA:guns[0].value,hullB:hulls[1].value,gunB:guns[1].value,...(range?{range:true}:{})};
+      document.body.classList.toggle('range40',range);
       window.unityInstance.SendMessage(target,'OnTrial',JSON.stringify(kit));
       for(const d of document.querySelectorAll('dialog[open]'))d.close();
       canvas()?.focus();
-     });
-     drive.className='pilot-trial';stage.after(drive);
+     };
+     const drive=btn(tr('Испытать A и B · без покупки','Drive A and B · no purchase'),()=>trial(false));
+     const fire=btn(tr('Полигон · 30 с · две мишени','Firing range · 30 s · two targets'),()=>trial(true));
+     fire.title=tr('В заезде нажмите L или «Читы» для свободного режима без зачёта A/B','In the range press L or Cheats for free drive without an A/B score');
+     drive.className='pilot-trial';fire.className='pilot-range';stage.after(drive,fire);
     }
    }else if(tab===4){
     const listed=el('input'),quiet=el('input');listed.type=quiet.type='checkbox';listed.checked=data.listed;quiet.checked=data.quiet;
@@ -740,12 +753,120 @@
   if(window.tankiArena?.readyState===1)window.tankiArena.send(JSON.stringify(data));
   radial.open=false;canvas()?.focus();
  };
+ // Use only the positions delivered to this viewer. Retain the final 30 s in
+ // memory, at four samples per second plus score and role changes.
+ let replay40=null;
+ function sample40(p,me){
+  if(replay40&&replay40.match!==p.match)replay40=null;
+  const c=p.cup;
+  if(!c||c.operation||p.scores?.length!==2||p.warming||p.started===false&&!p.finished||!Number.isFinite(p.tick))return;
+  const r=replay40??={match:p.match,frames:[],labels:new Map(),breaks:new Set(),assisted:0};
+  if(r.done)return;
+  const prev=r.frames.at(-1);
+  if(prev&&p.tick<=prev.tick&&!p.finished)return;
+  const score=p.scores.join(' – '),scored=prev&&score!==prev.score;
+  if(me&&c.relayAssist>0&&r.assisted!==c.relayAssist){
+   r.assisted=c.relayAssist;
+   if(pref.signals)announce(tr('Доставка · ваша помощь засчитана','Delivery · assist credited'));
+  }
+  const leaders=c.champions||[],change=leaders.some((id,i)=>id!==prev?.leaders[i]);
+  const live=(p.players||[]).filter(t=>t.hp>0&&Number.isFinite(t.x)&&Number.isFinite(t.z));
+  if(prev){
+   const visible=new Set(live.map(t=>t.id));
+   for(const t of prev.units)if(!visible.has(t.id))r.breaks.add(t.id);
+   if(!p.finished&&!scored&&!change&&prev.stage===c.stage&&p.tick-prev.tick<5)return;
+  }
+  const units=live.map(t=>{
+   if(!r.labels.has(t.id))r.labels.set(t.id,r.labels.size+1);
+   return {id:t.id,x:t.x,z:t.z,team:t.team,leader:leaders.includes(t.id),gap:r.breaks.has(t.id),warp:t.warp};
+  });
+  r.breaks.clear();
+  const targets=(c.zone?[c.moveIn>0?c.nextZone:c.zone]:c.ball?[c.ball.pos]:(c.flags||[]).map(f=>f.pos))
+   .filter(q=>Number.isFinite(q?.x)&&Number.isFinite(q?.z)).map(q=>({x:q.x,z:q.z}));
+  const losses=c.sport===3&&(scored||!prev&&p.finished)?c.leaderLosses||[]:[];
+  const assists=!!me&&c.relayAssist>0&&c.relayAssist!==prev?.assistScore;
+  const event=losses.some(Boolean)||assists||scored;
+  const frame={tick:p.tick,score,units,targets,leaders:[...leaders],stage:c.stage,
+   assistScore:c.relayAssist,event:event?{losses,old:c.lastLeaders||[],assists}:prev?.event};
+  r.frames.push(frame);
+  while(r.frames[0].tick<p.tick-600)r.frames.shift();
+  r.done=!!p.finished;
+  r.draw=r.done&&p.scores[0]===p.scores[1];
+ }
+ function replayPanel40(r){
+  const box=el('section',null,'replay40'),map=el('canvas'),status=el('b'),event=el('output'),slider=el('input');
+  const frames=r.frames,last=frames.length-1,ctx=map.getContext('2d');
+  map.width=660;map.height=340;map.setAttribute('aria-label',tr('Траектории видимых танков','Visible tank paths'));
+  slider.type='range';slider.min=0;slider.max=last;slider.value=last;
+  slider.setAttribute('aria-label',tr('Момент боя','Replay position'));
+  const label=id=>id&&r.labels.has(id)?'№'+r.labels.get(id):'–';
+  const colors=['#68d6ff','#ff967e'];
+  let extent=48,playing=false,timeout;
+  for(const f of frames)for(const t of [...f.units,...f.targets])extent=Math.max(extent,Math.abs(t.x),Math.abs(t.z));
+  const x=t=>330+t.x*300/extent,y=t=>170-t.z*145/extent;
+  function render(){
+   const i=Number(slider.value),f=frames[i],e=f.event;
+   status.textContent=(i===last&&r.draw?tr('Ничья · ','Draw · '):'')+f.score+'   /   '+((f.tick-frames[last].tick)/20).toFixed(2)+tr(' с',' s');
+   const notes=[];
+   if(e?.losses.some(Boolean)){
+    const lost=e.losses.map((yes,k)=>yes?label(e.old[k]):'').filter(Boolean);
+    notes.push((lost.length===2?tr('Оба лидера выбыли ','Both leaders down '):tr('Выбыл лидер ','Leader down '))+lost.join(' + '));
+   }
+   if(f.leaders.length)notes.push(tr('Лидеры ','Leaders ')+f.leaders.map(label).join(' / '));
+   if(e?.assists)notes.push(tr('Ваша помощь в доставке','Your delivery assist'));
+   if(f.stage)notes.push(tr('Зона ','Zone ')+f.stage);
+   event.textContent=notes.join(' · ')||tr('Маршруты за последние 3 с','Last 3 s of movement');
+   ctx.fillStyle='#071826';ctx.fillRect(0,0,map.width,map.height);
+   ctx.strokeStyle='#1e3d4c';ctx.lineWidth=1;
+   for(let j=0;j<660;j+=40){ctx.beginPath();ctx.moveTo(j,0);ctx.lineTo(j,340);ctx.moveTo(0,j);ctx.lineTo(660,j);ctx.stroke();}
+   ctx.strokeStyle='#ffd477';ctx.lineWidth=4;
+   for(const t of f.targets){ctx.beginPath();ctx.arc(x(t),y(t),17,0,Math.PI*2);ctx.stroke();}
+   for(let j=i;j>0&&f.tick-frames[j-1].tick<=60;j--){
+    const a=frames[j-1],b=frames[j];
+    if(b.tick-a.tick>6)continue;
+    for(const u of b.units){
+     const t=a.units.find(t=>t.id===u.id);
+     if(!t||u.gap||u.warp!==t.warp||Math.hypot(t.x-u.x,t.z-u.z)>15)continue;
+     ctx.strokeStyle=colors[u.team]+'99';ctx.beginPath();ctx.moveTo(x(t),y(t));ctx.lineTo(x(u),y(u));ctx.stroke();
+    }
+   }
+   for(const t of f.units){
+    const a=x(t),b=y(t);ctx.fillStyle=colors[t.team];ctx.beginPath();
+    if(t.team){ctx.moveTo(a,b-9);ctx.lineTo(a-9,b+8);ctx.lineTo(a+9,b+8);ctx.closePath();}
+    else ctx.arc(a,b,8,0,Math.PI*2);
+    ctx.fill();
+    if(t.leader){
+     ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(a,b,15,0,Math.PI*2);ctx.stroke();
+     ctx.fillStyle='#fff';ctx.font='bold 22px system-ui';ctx.fillText(label(t.id),Math.min(602,a+18),b+7);
+    }
+   }
+  }
+  const play=btn('',()=>{
+   if(playing){stop();return;}
+   if(+slider.value===last)slider.value=0;
+   playing=true;play.textContent=tr('Пауза','Pause');advance();
+  });
+  function stop(){clearTimeout(timeout);playing=false;play.textContent=tr('Пуск','Play');}
+  function advance(){
+   if(!box.isConnected||!box.closest('details')?.open){stop();return;}
+   render();const i=+slider.value;
+   if(i>=last){stop();return;}
+   timeout=setTimeout(()=>{slider.value=i+1;advance();},(frames[i+1].tick-frames[i].tick)*50);
+  }
+  slider.oninput=()=>{stop();render();};stop();play.disabled=last===0;
+  box.append(status,map,slider,play,event,el('span',tr('● Синие   ▲ Красные   ◯ Лидер   ◎ Цель','● Blue   ▲ Red   ◯ Leader   ◎ Target')));
+  render();return box;
+ }
  function commands(p){
-  const kind=p.finished&&p.captureLog?.length?'log':p.finished||observer?'':p.trainingStep>=0?'training':p.teamBattle&&p.points?.length?'team':'';
+  const kind=p.finished&&replay40?.done?'replay':p.finished&&p.captureLog?.length?'log':p.finished||observer?'':p.trainingStep>=0?'training':p.teamBattle&&p.points?.length?'team':'';
   const language=document.documentElement.lang;
   if(kind===menuKind&&p.match===menuMatch&&p.trainingStep===menuStep&&p.drill===menuDrill&&language===menuLanguage)return;
   menuKind=kind;menuMatch=p.match;menuStep=p.trainingStep;menuDrill=p.drill;menuLanguage=language;
   radial.hidden=!kind;tools.replaceChildren();radial.open=false;
+  if(kind==='replay'){
+   caption.textContent=tr('Командный повтор','Team replay');
+   tools.append(replayPanel40(replay40));
+  }
   if(kind==='log'){
    caption.textContent=tr('Ход захвата','Capture replay');
    const replay=el('output'),slider=el('input');
@@ -771,7 +892,7 @@
    caption.textContent=tr('Упражнения','Drills');
    if(p.drill)tools.append(btn(tr('Вернуться к уроку','Back to lesson'),()=>send({type:'repeat-step',step:-1})));
    if(p.map==='SandboxBattle' && p.trainingStep===3 && !p.drill){
-    tools.append(btn(tr('Выбор фланга','Choose a flank'),()=>send({type:'repeat-step',step:5})));
+    tools.append(btn(tr('Прикрой носителя','Cover the carrier'),()=>send({type:'repeat-step',step:5})));
    }
    [tr('Движение','Drive'),tr('Наведение','Aim'),tr('Выстрел','Fire'),tr('Модуль','Module'),tr('Смена укрытия','Change cover')].forEach((name,i)=>{
     if(i<=p.trainingStep||i===4){
@@ -860,6 +981,7 @@
   const details=el('details',null,'pilot-debrief'),games=pastGames();
   const head=el('summary',tr('Журнал и задачи дня','Battle log & goals')+(games.length?'   ·   KDA '+ratio(games[0]):''));
   details.append(head,missionCard());
+  if(replay40?.done)details.append(replayPanel40(replay40));
   details.append(el('p',tr('8 последних боёв на этом устройстве. KDA — сумма уничтожений и помощи, делённая на число потерь (минимум 1).','Last 8 battles on this device. KDA is kills plus assists divided by deaths, with a minimum divisor of 1.')));
   if(!games.length)details.append(el('p',tr('Завершите первый бой.','Finish a battle to start your log.')));
   for(const g of games){
@@ -880,12 +1002,13 @@
   const now=performance.now();
   if(p.type==='signal')announce(p.name+' · '+({attack:tr('Атака','Attack'),defend:tr('Защита','Defend'),help:tr('Помощь','Help')}[p.kind])+' '+('ABC'[p.point]));
   if(p.type==='notice')announce(p.message);
-  if(p.type==='welcome'){pilot38=p.id;observer=!!p.observer;previous=jitter=rtt=last=0;window.wardenLastMap=p.map;}
+  if(p.type==='welcome'){pilot38=p.id;observer=!!p.observer;previous=jitter=rtt=last=0;window.wardenLastMap=p.map;replay40=null;menuKind=null;}
   if(p.type==='pong')rtt=Math.round(now-p.sent);
   if(p.type!=='state')return;
   const me=observer?null:p.players?.find(isLocalTank);
   match39(p.cup);
   captureTask=task38(p,me);
+  sample40(p,me);
   roundStats(p,me);
   commands(p);
   if(previous&&now-previous<1000)jitter=.9*jitter+.1*Math.abs(now-previous-50);

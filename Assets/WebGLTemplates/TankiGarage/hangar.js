@@ -626,6 +626,7 @@
  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  window.wardenHangar=raw=>{
   if(!raw){hide();return false;}
+  document.body.classList.remove('range40');
   if(!window.unityInstance||document.body.dataset.tankiScene!=='Garage'||!getComputedStyle(hu).getPropertyValue('--loaded'))return false;
   try{const previous=data?.paints;data=JSON.parse(raw);if(updateFinishes&&JSON.stringify(previous)!==JSON.stringify(data.paints))updateFinishes();hu.hidden=false;document.body.classList.add('sw-ready');render();return true;}
   catch(e){hide();throw e;}

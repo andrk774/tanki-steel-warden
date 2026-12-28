@@ -4,11 +4,13 @@ function checkpoint(room,p,step){
   room.training={step,x:p.x,z:p.z,aim:p.aim,shots:p.shotsFired||0,modules:p.moduleActivations||0};
 }
 function install(room,p){room.started=true;room.limit=600;room.difficulty=0;p.team=0;checkpoint(room,p,0);}
-// Plan two short, driveable legs using the same terrain query as real movement.
+// The main lane is under simulated fire. The longer flank approaches the
+// same flag bearer from the side. Keep the geometry in sync with BattleFlanks.
 function fork(p,map){
  if(!map?.move)return;
- const leg=(start,angle,n)=>{
-   const x=Math.sin(angle),z=Math.cos(angle);
+ const leg=(start,end)=>{
+   const n=Math.ceil(Math.hypot(end.x-start.x,end.z-start.z));
+   const x=(end.x-start.x)/n,z=(end.z-start.z)/n;
    let at=start;
    for(let i=0;i<n;i++){
      const next=map.move(at,x,z,false);
@@ -17,30 +19,59 @@ function fork(p,map){
    }
    return {x:at.x,y:at.y,z:at.z};
  };
+ const origin={x:p.x,y:p.y,z:p.z};
  for(const n of [9,6]){
   for(const turn of [0,1,-1,2,-2,3,-3,4]){
    const heading=p.yaw+turn*Math.PI/4;
-   const paths=[];
+   const x=Math.sin(heading),z=Math.cos(heading);
+   const offset=(ahead,across)=>({x:p.x+ahead*x+across*z,z:p.z+ahead*z-across*x});
+   const gate=leg(p,offset(n,0)),fire=gate&&leg(gate,offset(n*2,0));
+   if(!fire)continue;
    for(const side of [-1,1]){
-    const gate=leg(p,heading+side*Math.PI/4,n);
-    const ring=gate&&leg(gate,heading,n);
-    if(ring)paths.push({gate,ring});
+    const bend=leg(p,offset(n*.5,side*n*1.35));
+    const ring=bend&&leg(bend,offset(n*2,side*4.5));
+    const carrier=ring&&leg(fire,offset(n*2,side*2.25));
+    const other=carrier&&leg(ring,carrier);
+    if(!other||Math.abs(other.y-carrier.y)>1)continue;
+    return [{gate,ring:fire,origin,fire,carrier,side:false},
+     {gate:bend,ring,origin,fire,carrier,side:true}];
    }
-   if(paths.length===2)return paths;
   }
  }
+}
+// Score only the time spent in the gun's visible corridor. There is no
+// projectile or damage. A hill or wall can break line of sight.
+function exposed(p,path,map){
+ const {origin,fire}=path,dx=fire.x-origin.x,dz=fire.z-origin.z;
+ const len=Math.hypot(dx,dz),x=p.x-origin.x,z=p.z-origin.z;
+ const along=(x*dx+z*dz)/len;
+ if(along<0||along>len+3||Math.abs(x*dz-z*dx)>3*len)return false;
+ const d={x:p.x-fire.x,y:p.y-fire.y,z:p.z-fire.z};
+ const range=Math.hypot(d.x,d.y,d.z);
+ return range<.01||!map?.wallDistance||map.wallDistance(
+   {x:fire.x,y:fire.y+1,z:fire.z},
+   {x:d.x/range,y:d.y/range,z:d.z/range},range)>=range;
 }
 function advance(room,p,map){
   if(room.finished||!p||!room.training)return;
   const t=room.training;
   if(room.drill&&t.step===5){
     const inside=q=>Math.abs(p.y-q.y)<2&&Math.hypot(p.x-q.x,p.z-q.z)<=3;
+    const path=t.flanks[0],result=t.flankResult,now=room.elapsed||0;
+    if(!t.moving&&Math.hypot(p.x-path.origin.x,p.z-path.origin.z)>.5)t.moving=true;
+    const dt=t.moving?Math.max(0,now-t.last):0;
+    t.last=now;
+    result.seconds+=dt;
+    result.visible=t.moving&&exposed(p,path,map);
+    if(result.visible)result.exposed+=dt;
     if(t.flanks.length===2){
       const chosen=t.flanks.find(path=>inside(path.gate));
-      if(chosen)t.flanks=[chosen];
-    }else if(inside(t.flanks[0].ring)){
+      if(chosen){t.flanks=[chosen];result.side=chosen.side;}
+    }else if(inside(path.ring)){
       room.drill=false;
       checkpoint(room,p,room.returnStep);
+      result.done=true;
+      room.training.flankResult=result;
     }
     return;
   }
@@ -84,6 +115,8 @@ function repeat(room,p,step,map){
    room.drill=true;
    checkpoint(room,p,5);
    room.training.flanks=flanks;
+   room.training.last=room.elapsed||0;
+   room.training.flankResult={seconds:0,exposed:0,side:false,visible:false,done:false};
    return;
  }
  if(step>room.training.step&&step!==4)return;

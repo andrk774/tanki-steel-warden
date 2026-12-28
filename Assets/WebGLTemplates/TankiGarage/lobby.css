@@ -109,6 +109,8 @@ body:not(.sw-ready) .sw-lobby-launcher{top:calc(11% + 55px)}
 /* Titans. The map and objective change together before reserving a seat. */
 .sw-lobby .titans .iron-head h3:before{clip-path:polygon(50% 0,96% 15%,83% 70%,50% 100%,17% 70%,4% 15%)}
 .sw-lobby .titan-modes,.sw-lobby .titan-sectors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px}
+.sw-lobby .titans button.convoy-mode{margin-top:8px;width:100%;min-height:44px;padding:6px 10px;white-space:normal;background:#132b36;border:1px solid #487e88;color:#a7f3e6}
+.sw-lobby .titans button.convoy-mode[aria-pressed=true]{background:#8ae6d3;color:#09232e;border-color:#b3f7df;font-weight:700}
 .sw-lobby .titans :is([data-sport],[data-sector]){
   position:relative;min-width:0;display:flex;align-items:center;justify-content:center;
   gap:7px;padding:8px 4px;font-size:13px;font-weight:650;line-height:1.25;

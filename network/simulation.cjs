@@ -304,7 +304,7 @@ function createSimulation(data,map,rules){
  function packet(room,viewer){
   const preview=viewer&&viewer.hp>0&&!viewer.bot?muzzle(viewer):null;
   return {rubble:room.rubble||0,obstructed:!!(preview&&clearance(preview)),nextSide:preview?.side||0,
-   flanks:room.training?.flanks,
+   flanks:room.training?.flanks,flankResult:room.training?.flankResult,
    incomingYaw:viewer?.incomingYaw||0,drill:!!room.drill,coverStage:room.training?.firingPosition?2:room.training?.cover?1:0,warming:!!room.warming,countdown:Math.max(0,Math.ceil((room.countdown||0)-1e-7)),progress:progression.packet(room,viewer),trainingStep:room.training?.step??-1,reward:room.rewardResults?.get(viewer?.id),type:'state',protocol:2,teamBattle:!!room.teamBattle,closed:!!room.closed,mercy:room.mercyAt?Math.max(0,Math.ceil(room.mercyAt-room.elapsed)):0,drops:require('./supply-drops.cjs').packet(room),lastDrop:viewer?.lastDrop,map:room.map,started:room.started,finished:room.finished,remaining:Math.max(0,(room.limit||180)-room.elapsed),solo:room.solo!==undefined,contract:room.contract,victory:!!room.victory,award:viewer?.award||room.award||0,wave:room.wave||1,hold:room.hold||0,objective:room.objective,points:room.points,scores:room.scores,draw:!!room.draw,
    // A device can remain visible while its owner is cloaked.
    devices:(room.devices||[]).map(d=>({id:d.id,kind:d.kind,owner:d.owner,x:d.x,y:d.y,z:d.z,

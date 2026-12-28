@@ -35,6 +35,7 @@
   padding:7px 10px;border-radius:4px;font-size:max(12px,1em)}
  #skills38 .pass{padding:3px 10px;color:#ffda8d;border-color:#e0a543;font-size:max(12px,1em)}
  #skills38 .pass span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ #skills38 .pass b{flex:none;font-size:1em}
  #skills38[data-touch] button{height:42px}
  #skills38[data-touch] kbd,#skills38[data-touch] button:not(.pass) span{display:none}
  #skills38[data-touch] b{font-size:15px}
@@ -128,12 +129,20 @@
   const carrier=cup.ball?.bearer===id||cup.flags?.some(f=>f.bearer===id);
   const hidePass=!carrier||!!message||p.hp<=0||!frame.started;
   if(pass.button.hidden!==hidePass)pass.button.hidden=hidePass;
-  const locked=hidePass||!cup.passTo;
+  const locked=hidePass||!!p.jet||!cup.passTo;
   if(pass.button.disabled!==locked)pass.button.disabled=locked;
+  pass.button.toggleAttribute('data-active',!locked);
   if(!pass.button.hidden){
-   const target=players.find(q=>q.id===cup.passTo);
-   const text=cup.passTo?t('Пас','Pass')+' · '+(target?.name||t('Союзник','Ally')):t('Наведите на союзника','Aim at an ally');
-   write(pass.label,text);if(pass.button.title!==text)pass.button.title=text;
+   // Only display a server-selected ally. Never search for an alternative on the client.
+   const target=!locked&&players.find(q=>q.id===cup.passTo&&q.team===p.team&&q.hp>0);
+   const range=target?Math.hypot(target.x-p.x,target.z-p.z):NaN;
+   const distance=Number.isFinite(range)?Math.round(range)+t(' м',' m'):'';
+   const hint=touch?t('Союзник до 24 м','Ally within 24 m'):t('Наведи на союзника · до 24 м','Aim at ally · up to 24 m');
+   const text=p.jet?t('Приземлитесь','Land first'):locked?hint:
+    t('Пас','Pass')+' · '+(target?.name||t('Союзник','Ally'));
+   write(pass.label,text);write(pass.count,distance);pass.count.hidden=!distance;
+   const title=[text,distance,pass.kbd.textContent].filter(Boolean).join(' · ');
+   if(pass.button.title!==title){pass.button.title=title;pass.button.setAttribute('aria-label',title);}
   }
   const layout=!mods?'empty':message||!pass.button.hidden?'expanded':'regular';
   if(document.body.dataset.skills38!==layout)document.body.dataset.skills38=layout;

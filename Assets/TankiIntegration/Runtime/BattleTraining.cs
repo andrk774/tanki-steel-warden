@@ -28,7 +28,7 @@ namespace TankiIntegration
 
         void TrainingCheckpoint(int step)
         {
-            flanks=null;flankRequestUntil=0;
+            flanks=null;flankResult=null;flankMoving=false;flankRequestUntil=0;
             trainingStep=step;trainingPosition=playerTank.transform.position;
             trainingAim=playerTank.turret.eulerAngles.y;trainingShots=shots;
             trainingModules=playerTank.module?playerTank.module.Activations:0;
@@ -61,13 +61,22 @@ namespace TankiIntegration
                 return;
             }
             if(trainingStep==3 && !trainingDrill && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name=="SandboxBattle"){
-                if(Command(new Rect(951,165,289,46),WardenText("ВЫБОР ФЛАНГА","CHOOSE A FLANK"))){
+                if(Command(new Rect(951,165,289,46),WardenText("Прикрой носителя","Cover the carrier"))){
                     if(networkActive)ArenaSend("{\"type\":\"repeat-step\",\"step\":5}");
-                    else flanks=FindFlanks();
+                    else {
+                        flanks=FindFlanks();
+                        if(flanks!=null){flankResult=new FlankResult();flankMoving=false;}
+                    }
                     flankRequestUntil=Time.unscaledTime+3;
                 }
                 if(Time.unscaledTime<flankRequestUntil)
                     Text(WardenText("Попробуй с открытого места.","Try from an open area."),914,220,333,34,smallStyle);
+                if(flankResult!=null&&flankResult.done){
+                    string route=flankResult.side?WardenText("B · ОБХОД","B · FLANK"):WardenText("A · ПРЯМО","A · DIRECT");
+                    Text(route+" · "+FlankTimes(flankResult),450,168,492,44,smallStyle);
+                    Text((GameLanguage.Current=="en"?en:ru)[3],450,219,460,38,smallStyle);
+                    return;
+                }
             }
             if(trainingDrill&&trainingStep==4){
                 Text(WardenText("СМЕНА УКРЫТИЯ","CHANGE COVER"),460,172,770,32);

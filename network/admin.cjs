@@ -292,7 +292,7 @@ function createAdmin(options={}){
   const humans=[...room.players.values()].filter(p=>!p.bot);
   const eligible=humans.filter(p=>p.accountId&&p.activeSeconds>=60&&db.players.some(a=>a.id===p.accountId&&!(a.bannedUntil>Date.now())));
   const rewards=require('./rewards.cjs');
-  const ranked=room.solo===undefined&&!room.closed&&!room.practice&&(room.elapsed>=180||room.early)
+  const ranked=room.solo===undefined&&!room.closed&&!room.practice&&!room.caravan&&(room.elapsed>=180||room.early)
    &&rewards.hasOpponents(room,eligible);
   let changed=false;
   for(const result of humans){

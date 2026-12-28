@@ -4,12 +4,14 @@ const cup=require("./cup.cjs");
 const titans=require('./titans.cjs');
 const capacity=r=>r.operation?1:r.front?cup.capacity(r):CAPACITY;
 const CAPACITY=8,LEASE_MS=120000;
-const variant=r=>r.atlas===titans.ATLAS?{sport:r.sport??0,sector:r.sector??0}:{};
-function validateVariant(m,atlas){
+const variant=r=>r.atlas===titans.ATLAS?{sport:r.sport??0,sector:r.sector??0,...(r.caravan?{caravan:true}:{})}:{};
+function validateVariant(m,atlas,sport=m.sport){
  for(const key of ['sport','sector']){
   const id=m[key];
   if(id!==undefined&&(!Number.isInteger(id)||id<0||id>(atlas===titans.ATLAS?3:0)))throw Error('unknown_'+key);
  }
+ if(m.caravan!==undefined&&(typeof m.caravan!=='boolean'||m.caravan&&(atlas!==titans.ATLAS||sport!==2)))
+  throw Error('unknown_caravan');
 }
 function createLobby(rooms,maps,{clock=Date.now}={}){
  const invitations=new Map();
@@ -55,18 +57,18 @@ function createLobby(rooms,maps,{clock=Date.now}={}){
   }
   return {room:name,map:room.map,expires};
  }
- function quick(p,map,front=false,operation=0,atlas=0,night=false,rig,sport=0,sector=0){
+ function quick(p,map,front=false,operation=0,atlas=0,night=false,rig,sport=0,sector=0,caravan=false){
   if(!maps.has(map))throw Error('unknown_map');
   if(activeRoom(p.id))throw Error('already_in_battle');
   const matches=r=>(r.atlas||0)===atlas&&!!r.night===night&&(r.operation||0)===operation&&
-   (r.sport||0)===sport&&(r.sector||0)===sector&&!!r.front===front&&r.map===map&&listed(r);
+   (r.sport||0)===sport&&(r.sector||0)===sector&&!!r.caravan===caravan&&!!r.front===front&&r.map===map&&listed(r);
   const own=reservation(p.id);if(own&&matches(own[1]))return reserve(own[0],p,rig);
   const candidates=[...rooms].filter(([,r])=>!operation&&matches(r)&&canJoin(r,p.id));
   candidates.sort((a,b)=>Number(a[1].started)-Number(b[1].started)||occupancy(b[1])-occupancy(a[1]));
   if(candidates.length)return reserve(candidates[0][0],p,rig);
   if(rooms.size>=64)throw Error('server_busy');
   const name=(front?'cup-':'sw-')+crypto.randomBytes(5).toString('hex');
-  rooms.set(name,{...(front?{atlas,night,...variant({atlas,sport,sector}),operation,front:true,teamBattle:true,mode:"ctf",serial:0,scores:[0,0],seats:new Map()}:{}),id:crypto.randomUUID(),map,players:new Map(),reservations:new Map(),elapsed:0,started:false,finished:false,shots:[],projectiles:[]});
+  rooms.set(name,{...(front?{atlas,night,...variant({atlas,sport,sector,caravan}),operation,front:true,teamBattle:true,mode:"ctf",serial:0,scores:[0,0],seats:new Map()}:{}),id:crypto.randomUUID(),map,players:new Map(),reservations:new Map(),elapsed:0,started:false,finished:false,shots:[],projectiles:[]});
   return reserve(name,p,rig);
  }
  const mutual=(p,q)=>q&&q.id!==p.id&&!(q.bannedUntil>clock())&&(p.friends||[]).includes(q.id)&&(q.friends||[]).includes(p.id);
@@ -95,7 +97,7 @@ function createLobby(rooms,maps,{clock=Date.now}={}){
     if(!Number.isInteger(m.atlas)||m.atlas<1||m.atlas>titans.ATLAS)throw Error('unknown_atlas');
     if(m.atlas===titans.ATLAS&&!titans.valid(m.rig))throw Error('unknown_rig');
     validateVariant(m,m.atlas);
-    joined=quick(p,'HeliosBattle',true,0,m.atlas,m.night===true,m.rig,m.sport,m.sector);break;
+    joined=quick(p,'HeliosBattle',true,0,m.atlas,m.night===true,m.rig,m.sport,m.sector,m.caravan);break;
    case 'iron':
     if(!Number.isInteger(m.operation)||m.operation<1||m.operation>5||!Object.hasOwn(cup.sectors,m.map))throw Error('unknown_operation');
     joined=quick(p,m.map,true,m.operation);break;
@@ -104,8 +106,9 @@ function createLobby(rooms,maps,{clock=Date.now}={}){
    case 'join':{
     const room=rooms.get(m.room);
     if(!room)throw Error('room_unavailable');
-    validateVariant(m,room.atlas);
-    if(m.sport!==undefined&&m.sport!==(room.sport??0)||m.sector!==undefined&&m.sector!==(room.sector??0))
+    validateVariant(m,room.atlas,room.sport);
+    if(m.sport!==undefined&&m.sport!==(room.sport??0)||m.sector!==undefined&&m.sector!==(room.sector??0)||
+       m.caravan!==undefined&&m.caravan!==!!room.caravan)
      throw Error('room_unavailable');
     joined=reserve(m.room,p,m.rig);break;
    }

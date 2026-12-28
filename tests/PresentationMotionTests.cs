@@ -15,6 +15,41 @@ static class PresentationMotionTests
         Check(Math.Abs(spring.Position)<.001f,"settled after recoil");
         return peak;
     }
+    static void CheckImpact(int fps)
+    {
+        float dt=1f/fps,hit;
+        var landing=new LandingStroke();
+        var belt=new BeltRipple();
+        for(int i=0;i<fps;i++){
+            Check(landing.Step(-4*dt,dt,true,out hit)==0 && hit==0,"supported downhill");
+            Check(belt.Step(0,dt)==0,"flat road");
+        }
+        for(int i=0;i<fps/5;i++)landing.Step(-7*dt,dt,false,out hit);
+        float low=0,high=0,slack=0,final=0,ripple=0;
+        for(int i=0;i<fps;i++){
+            final=landing.Step(0,dt,true,out hit);
+            Check(hit==(i==0?1:0),"single landing impulse");
+            ripple=belt.Step(hit,dt);
+            low=Math.Min(final,low);high=Math.Max(final,high);
+            slack=Math.Max(slack,ripple);
+        }
+        Check(low>=-.121f && low<-.105f && high>.024f && high<=.029f,"bounded landing and rebound");
+        Check(slack>.033f && slack<.053f && ripple==0 && final==0,"return run settles");
+        for(int i=0;i<fps/4;i++)landing.Step(0,dt,false,out hit);
+        Check(landing.Step(-2,dt,true,out hit)==0 && hit==0,"teleport is not a landing");
+        for(int i=0;i<fps/4;i++)landing.Step(0,dt,false,out hit);
+        Check(landing.Step(-.48f,dt,true,out hit)==0 && hit==0,"isolated network correction");
+        landing.Step(0,.10f,false,out hit);
+        Check(landing.Step(-.57f,.10f,true,out hit)==0 && hit==0,"single delayed correction at 10 FPS");
+        Check(BlastPulse.Radius(0)==.5f && BlastPulse.Radius(.5f)==6.5f,"blast bounds");
+        float previous=.5f;
+        for(int i=1;i<=fps;i++){
+            float r=BlastPulse.Radius(i*dt);
+            Check(r>=previous && r<=6.5f,"shock front remains bounded");
+            previous=r;
+        }
+        Console.WriteLine("PASS {0} FPS, compression {1:F1} mm, rebound {2:F1} mm, belt {3:F1} mm, contact filtering and shock radius",fps,-low*1000,high*1000,slack*1000);
+    }
     static void Main()
     {
         var profile=new float[]{0,.08f,0,-.05f,0,0};
@@ -64,6 +99,7 @@ static class PresentationMotionTests
             Check(Math.Abs(total-direction*2*Math.PI)<.00001,"quarter turn across uneven snapshot rates");
         }
         foreach(int fps in new[]{30,60,120}){
+            CheckImpact(fps);
             var run=new TrialRun();
             float dt=1f/fps;
             run.Step(dt,180,5,10,0);

@@ -226,11 +226,11 @@ function attachArena(server,options={}){
     if(room.front)packet.cup=cup.packet(room,p);
     packet.tick=ticks;packet.match=room.id;
     packet.activeSeconds=Math.floor(p.activeSeconds||0);
-    packet.requiredSeconds=options.guestLeague&&room.atlas===8?10:room.practice||room.closed||room.solo===7?0:room.solo===undefined?60:30;
+    packet.requiredSeconds=options.guestLeague&&room.atlas===8?(room.caravan?0:10):room.practice||room.closed||room.solo===7?0:room.solo===undefined?60:30;
     if(room.finished){
      if(options.onRoundEnd&&!room.summarySent){
       room.summarySent=true;
-      options.onRoundEnd({match:room.id,atlas:room.atlas,sport:room.sport||0,sector:room.sector||0,activeSeconds:Math.floor(p.activeSeconds||0),won:room.scores?.[p.team]>room.scores?.[1-p.team],draw:!!room.draw,xp:Math.max(0,Math.floor(p.matchXP||0)),kills:p.kills||0,captures:p.captures||0});
+      options.onRoundEnd({match:room.id,atlas:room.atlas,sport:room.sport||0,sector:room.sector||0,...(room.caravan?{caravan:true}:{}),activeSeconds:Math.floor(p.activeSeconds||0),won:room.scores?.[p.team]>room.scores?.[1-p.team],draw:!!room.draw,xp:Math.max(0,Math.floor(p.matchXP||0)),kills:p.kills||0,captures:p.captures||0});
      }
      packet.captureLog=room.captureLog;
      packet.rematch=!room.front&&round.canRepeat(room);

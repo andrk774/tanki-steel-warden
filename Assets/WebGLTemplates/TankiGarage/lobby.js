@@ -191,7 +191,10 @@
     ['На рыхлых обочинах гусеницы буксуют.','Expect track slip along the loose edges.'],
     ['При слабой гравитации прыжок длится дольше.','Low gravity keeps you airborne longer.']
   ];
-  const titanName=r=>text(...sectorNames[r.sector||0])+' · '+text(...modeNames[r.sport||0]);
+  const caravanName=()=>text('Караван','Caravan');
+  const caravanRules=()=>text('Караван · Удержите круг 4 с без врагов. Через 8 с цель сменится. Победа за 5 захватов. Вне лиги.',
+    'Caravan · Clear and hold a zone for 4 s. The next zone opens in 8 s. First to 5 captures. Unranked.');
+  const titanName=r=>text(...sectorNames[r.sector||0])+' · '+(r.caravan?caravanName():text(...modeNames[r.sport||0]));
   const roomName=r=>(r.atlas===8?titanName(r):atlasLabel(r.atlas))+' · '+timeName(r.night);
   const terrainColors=['#ffbb76','#88e9ff','#e6a248','#c6adff'];
   function landscape(n,sector=0,sport=0){
@@ -234,6 +237,12 @@
       }
       pen.fillStyle=colors[k];pen.fillRect(left,low,w,d);
       pen.lineWidth=.38;pen.strokeStyle='#081820';pen.strokeRect(left,low,w,d);
+      if(scale>1&&n===8&&sport===2&&[1,2,8].includes(k)){
+        pen.save();pen.beginPath();pen.rect(left,low,w,d);pen.clip();
+        pen.strokeStyle='#09121b';pen.lineWidth=.55;pen.beginPath();
+        for(let j=-d;j<w;j+=1.8){pen.moveTo(left+j,low);pen.lineTo(left+j+d,low+d);}
+        pen.stroke();pen.restore();
+      }
       if(k===1||k===8){
         pen.fillStyle='#ffffff88';pen.fillRect(left,low+d-.56,w,.48);
       }else if(k===5||k===4){
@@ -280,7 +289,7 @@
   const titanClock=clock26.cloneNode(true);
   const titanHeading=el('h3');
   titanTitle.append(titanHeading,titanClock);
-  let sport=0,sector=0;
+  let sport=0,sector=0,caravan=false;
   const modes=el('div',null,'titan-modes'),arenas=el('div',null,'titan-sectors');
   const objective=el('p',null,'titan-objective'),terrain=el('p',null,'titan-hint'),chooseRig=el('h4'),repair=el('p',null,'titan-hint');
   modes.setAttribute('role','group');arenas.setAttribute('role','group');
@@ -292,13 +301,15 @@
     '<path d="M3 5 12 2l9 3-1 9-8 8-8-8zM7 9l5 4 5-4M12 13v5"/>'
   ];
   for(let i=0;i<4;i++){
-    const mode=button(modes,'',()=>{sport=i;updateTitans();});
+    const mode=button(modes,'',()=>{sport=i;caravan=false;updateTitans();});
     mode.dataset.sport=i;
     mode.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">'+symbols[i]+'</svg>';
     mode.append(el('span'));
     const arena=button(arenas,'',()=>{sector=i;updateTitans();});
     arena.dataset.sector=i;arena.style.setProperty('--terrain',terrainColors[i]);
   }
+  const convoy=button(titanPanel,'',()=>{sport=2;caravan=true;updateTitans();});
+  convoy.className='convoy-mode';
   const rigs=el('div',null,'rigs');
   const icons=[
     '<path d="M16 24 25 12H54L65 24 59 37 48 40 43 48H30L25 39 15 35Z"/><path d="M28 41 18 52 23 64H9L7 69H30L27 54 37 46M48 42 62 47 57 64H70L74 69H50L53 54 42 48"/><path d="M18 22 4 17 2 34 13 36M63 20 78 15 77 33 65 34M30 13 28 5M9 20V9M71 21V10"/><path fill="currentColor" d="M25 21H54L49 27H30Z"/><path d="M29 33H48M15 50 19 54M57 52 62 56"/>',
@@ -308,7 +319,7 @@
     const b=el('button');b.type='button';b.dataset.rig=rig;
     b.innerHTML='<svg viewBox="0 0 82 76" fill="#0d1e21" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true">'+icons[rig-1]+'</svg>';
     b.append(el('div'));
-    b.onclick=()=>call({action:'atlas',atlas:8,rig,sport,sector,night:titanClock.selectedIndex===1});
+    b.onclick=()=>call({action:'atlas',atlas:8,rig,sport,sector,...(caravan?{caravan:true}:{}),night:titanClock.selectedIndex===1});
     rigs.append(b);
   }
   // Monday 00:00 UTC. All clients see the same rotation. Each block of
@@ -321,7 +332,7 @@
   const scoutBar=el('div',null,'sw-scout-bar');
   const scoutOpen=button(scoutBar,'',()=>openRecon(sector));
   const weekly=button(scoutBar,'',()=>{
-    ({sector,sport}=weeklyOperation(Date.now()));
+    ({sector,sport}=weeklyOperation(Date.now()));caravan=false;
     updateTitans();
     openRecon(sector);
   });
@@ -401,13 +412,14 @@
           const label=el('span',text(ru,en));label.style.color=color;legend.append(label);
         }
         info.append(legend,el('p',text('Сетка 10 м. A и B — базы команд.','10 m grid. A and B mark team bases.')));
+        if(mode===2)info.append(el('p',text('Штриховка отмечает стены и опоры, закрывающие обзор маяка. Разрушенные ворота освобождают обзор.','Hatching marks walls and supports blocking sight of the beacon. Destroying gates clears the view.')));
       }else{
         const photo=el('img');photo.alt=entry.name;photo.decoding='async';
         photo.onerror=()=>photo.replaceWith(el('p',text('Снимок недоступен','View unavailable')));
         photo.src='media/fronts/'+entry.id+'.webp';view.append(photo);
       }
       if(entry.n){
-        info.append(el('strong',text(...modeNames[mode])),el('p',text(...objectives[mode])));
+        info.append(el('strong',caravan?caravanName():text(...modeNames[mode])),el('p',caravan?caravanRules():text(...objectives[mode])));
         if(entry.n===8)info.append(el('p',text(...terrainHints[entry.zone])));
         const swap=button(tools,preferPlan?text('Посмотреть арену','Arena view'):text('Открыть схему','Tactical plan'),()=>{
           preferPlan=!preferPlan;show(current);info.querySelector('button').focus();
@@ -435,7 +447,7 @@
     arenas.setAttribute('aria-label',text('Арена','Arena'));
     [...modes.children].forEach((b,i)=>{
       b.lastChild.textContent=text(...modeNames[i]);
-      b.setAttribute('aria-pressed',String(sport===i));
+      b.setAttribute('aria-pressed',String(!caravan&&sport===i));
     });
     [...arenas.children].forEach((b,i)=>{
       if(!b.firstChild){
@@ -448,7 +460,9 @@
       b.lastChild.textContent=text(...sectorNames[i]);
       b.setAttribute('aria-pressed',String(sector===i));
     });
-    objective.textContent=text(...objectives[sport]);
+    convoy.textContent='◇  '+caravanName()+text('  ·  Смена зон  /  вне лиги','  ·  Moving zones  /  unranked');
+    convoy.setAttribute('aria-pressed',String(caravan));
+    objective.textContent=caravan?caravanRules():text(...objectives[sport]);
     if(sport<=1)objective.textContent+=text(' Для паса наведите прицел на союзника в пределах 24 м.',' To pass, aim at an ally within 24 m.');
     terrain.textContent=text(...terrainHints[sector]);
     chooseRig.textContent=text('Выберите машину для боя','Choose your vehicle');
@@ -459,7 +473,7 @@
       el('strong',rigName(i+1)),el('span',i===0?text('+12% к скорости','+12% speed'):text('+55% брони  ·  −20% скорости','+55% armour  ·  −20% speed'))));
   }
   updateTitans();
-  titanPanel.append(titanTitle,scoutBar,modes,objective,arenas,terrain,chooseRig,rigs,repair);
+  titanPanel.append(titanTitle,scoutBar,modes,convoy,objective,arenas,terrain,chooseRig,rigs,repair);
   cupBox.append(titanPanel);
   const fronts=el('div',null,'flag-grid');
   for(const [id,ru,en] of [
@@ -614,7 +628,7 @@
       if(r.atlas===8&&!mine){
         const choices=el('div',null,'sw-join-rigs');row.append(choices);
         for(const rig of [1,2]){
-          const pick=button(choices,rigName(rig),()=>call({action:'join',room:r.name,rig,sport:r.sport,sector:r.sector}),!r.available);
+          const pick=button(choices,rigName(rig),()=>call({action:'join',room:r.name,rig,sport:r.sport,sector:r.sector,...(r.caravan?{caravan:true}:{})}),!r.available);
           pick.dataset.unavailable=String(!r.available);
         }
         content.append(row);continue;

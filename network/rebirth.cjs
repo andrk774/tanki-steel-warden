@@ -9,18 +9,29 @@ const reveal=p=>{if(p.moduleEnds)p.moduleEnds[1]=0;};
 function setup(r,ctx){
  const home=ctx.drops[0].p;
  if(r.sport===RUGBY)r.ball={home,pos:home,bearer:'',reset:0};
- if(r.sport===SIEGE)r.siege={zone:home,owner:-1,progress:0,contested:false,held:[0,0]};
- if(r.sport===JUGGERNAUT)r.champions=['',''];
+ if(r.sport===SIEGE){
+  r.siege={zone:home,owner:-1,progress:0,contested:false,held:[0,0],blueInside:0,redInside:0};
+  if(r.caravan){
+   Object.assign(r.siege,{stage:1,moveIn:0});
+   route(r.siege,ctx);
+  }
+ }
+ if(r.sport===JUGGERNAUT){
+  r.champions=['',''];r.lastLeaders=['',''];r.leaderLosses=[false,false];
+ }
 }
 function packet(r,p){
  const out={passTo:p?.carrier&&!r.finished?p.passTo||'':''};
+ out.relayAssist=p?.relayAssist&&p.relayAssist===r.scores[p.team]?p.relayAssist:0;
  if(r.atlas===ATLAS)Object.assign(out,{sport:r.sport??0,sector:r.sector??0});
  if(r.ball)out.ball=r.ball;
  if(r.siege){
-  const {zone,owner,progress,contested}=r.siege;
-  Object.assign(out,{zone,owner,progress,contested,radius:8});
+  const {zone,owner,progress,contested,blueInside,redInside,stage,moveIn,nextZone,alternateZone}=r.siege;
+  Object.assign(out,{zone,owner,progress,contested,radius:8,blueInside,redInside,zoneBlock:p?.zoneBlock||'',
+   underAttack:owner>=0&&owner===p?.team&&(owner===0?redInside:blueInside)>0});
+  if(r.caravan)Object.assign(out,{caravan:true,stage,moveIn,nextZone,alternateZone});
  }
- if(r.champions)out.champions=r.champions;
+ if(r.champions)Object.assign(out,{champions:r.champions.slice(),lastLeaders:r.lastLeaders.slice(),leaderLosses:r.leaderLosses.slice()});
  return out;
 }
 function finish(r){
@@ -114,6 +125,7 @@ function possession(r,ctx,dt,live,near){
     const helper=r.players.get(id);
     if(helper&&helper!==p&&helper.team===p.team){
      helper.assists=(helper.assists||0)+1;
+     helper.relayAssist=r.scores[p.team];
      award(r,helper,7,'assistXP');
     }
    }
@@ -128,12 +140,47 @@ function possession(r,ctx,dt,live,near){
  }
 }
 
-function siege(r,dt,live){
- const s=r.siege,inside=live.filter(p=>dist(p,s.zone)<=8&&Math.abs(p.y-s.zone.y)<2);
- for(const p of inside){p.onObjective=true;reveal(p);}
- const balance=inside.reduce((n,p)=>n+(p.team?1:-1),0);
- s.contested=inside.length>0&&balance===0;
- if(!balance)return;
+function relocate(s,zone){
+ s.zone=zone;s.stage++;s.moveIn=0;s.owner=-1;s.progress=0;
+}
+function route(s,ctx){
+ // The atlas replaces its navigation graph whenever a gate or bridge falls.
+ // Use the same routes as the bots, including both ramps of the upper deck.
+ s.path=ctx.path;
+ const sites=ctx.drops.map(d=>d.p).filter(site=>ctx.bases.every(base=>ctx.path(base,site)));
+ let index=sites.findIndex(site=>dist(site,s.zone)<.01&&site.y===s.zone.y);
+ if(index<0&&!s.moveIn&&sites.length){
+  // An active bridge was lost. Void its partial capture without awarding a point.
+  relocate(s,sites[0]);index=0;
+ }
+ const candidates=sites.slice(index+1).concat(sites.slice(0,Math.max(0,index)));
+ [s.nextZone,s.alternateZone]=candidates;
+}
+function siege(r,ctx,dt){
+ const s=r.siege;
+ s.blueInside=s.redInside=0;s.contested=false;
+ for(const p of r.players.values())p.zoneBlock='';
+ if(r.caravan){
+  if(s.path!==ctx.path)route(s,ctx);
+  if(!s.nextZone)return;
+  if(s.moveIn>0){
+   s.moveIn-=dt;
+   if(s.moveIn<1e-7){relocate(s,s.nextZone);route(s,ctx);}
+   return;
+  }
+ }
+ const inside=[];
+ for(const p of r.players.values()){
+  if(!(p.hp>0)||p.disconnectedUntil||dist(p,s.zone)>8)continue;
+  if(!grounded(p)){p.zoneBlock='air';continue;}
+  if(Math.abs(p.y-s.zone.y)>=2){p.zoneBlock='height';continue;}
+  if(!ctx.sim.visiblePoint(p,s.zone)){p.zoneBlock='wall';continue;}
+  if(p.team)s.redInside++;else s.blueInside++;
+  inside.push(p);p.onObjective=true;reveal(p);
+ }
+ const balance=s.redInside-s.blueInside;
+ s.contested=r.caravan?s.blueInside>0&&s.redInside>0:inside.length>0&&balance===0;
+ if(s.contested||!balance)return;
  const team=Number(balance>0);
  const side=team?1:-1;
  if(s.progress!==side){
@@ -143,6 +190,10 @@ function siege(r,dt,live){
   if(s.progress===side&&s.owner!==team){
    s.owner=team;
    for(const p of inside)if(p.team===team){p.captures=(p.captures||0)+1;award(r,p,10,'pointXP');}
+   if(r.caravan){
+    if(++r.scores[team]>=5)return finish(r);
+    s.moveIn=8;
+   }
   }
   return;
  }
@@ -152,12 +203,16 @@ function siege(r,dt,live){
 }
 
 function juggernaut(r,live){
+ let losses;
  for(const team of [0,1]){
   const leader=r.players.get(r.champions[team]);
   if(leader?.hp>0){reveal(leader);continue;}
   // A bot replaced by a late joiner is not a kill. Resolve both teams
   // before checking for victory so simultaneous knockouts can draw.
-  if(leader)r.scores[1-team]++;
+  if(leader){
+   (losses??=[false,false])[team]=true;
+   r.lastLeaders[team]=leader.id;r.scores[1-team]++;
+  }
   r.champions[team]='';
   const next=live.filter(p=>p.team===team).sort((a,b)=>
    (a.turnsAsChampion||0)-(b.turnsAsChampion||0)||Number(a.bot||false)-Number(b.bot||false)||b.hp-a.hp)[0];
@@ -165,11 +220,12 @@ function juggernaut(r,live){
   next.turnsAsChampion=(next.turnsAsChampion||0)+1;
   r.champions[team]=next.id;next.hp*=2;next.maxHP*=2;reveal(next);
  }
+ if(losses)r.leaderLosses=losses;
  if(r.scores.some(n=>n>=3))finish(r);
 }
 function advance(r,ctx,dt,live,near){
  for(const p of r.players.values()){p.onObjective=p.carrier=false;p.passTo='';}
- if(r.siege)return siege(r,dt,live);
+ if(r.siege)return siege(r,ctx,dt);
  if(r.champions)return juggernaut(r,live);
  possession(r,ctx,dt,live,near);
 }
@@ -177,9 +233,15 @@ function advance(r,ctx,dt,live,near){
 function goal(r,bot,seen){
  const team=bot.team,foe=r.flags[1-team].home,own=r.flags[team].home;
  if(r.siege){
-  const {zone}=r.siege;
+  const zone=r.siege.moveIn&&r.siege.nextZone||r.siege.zone;
   // Spread across the deck instead of queuing behind the first hull.
   const k=bot.botIndex%6;
+  // A single defender stalls Caravan. Keep two runners on the beacon and
+  // screen the approaches with the rest instead of crowding all twelve tanks in it.
+  if(r.caravan&&k!==1&&k!==2){
+   const edge=(k===0||k===3)?12:17;
+   return {x:zone.x+(team?edge:-edge),y:zone.y,z:zone.z+(k%2?3:-3)};
+  }
   return {x:zone.x+(team?1:-1)*(k<3?0:4),y:zone.y,z:zone.z+(k%3-1)*4};
  }
  if(r.champions){

@@ -93,7 +93,7 @@ namespace TankiIntegration
         }
         void ResolveContacts()
         {
-            for(int i=-1;i<bots.Count;i++)for(int j=i+1;j<bots.Count;j++)
+            for(int i=LabFreeMotion?0:-1;i<bots.Count;i++)for(int j=i+1;j<bots.Count;j++)
             {
                 var a=i<0?playerTank:bots[i];var b=bots[j];if(a.dead || b.dead)continue;
                 if(!BattleMotion.Contact(a.transform.position,a.transform.rotation,b.transform.position,b.transform.rotation,out var separation))continue;
@@ -113,7 +113,7 @@ namespace TankiIntegration
         int OperationBase=>Mission==8?190:Mission==9?285:Mission==1?350:TeamMode?300:Mission==2?250:150;
         bool ContractMode=>Mission==8 || Mission==9;
         string ContractTitle=>Mission==8?WardenText("Блиц","Blitz")+" · "+kills+" / 3":WardenText("Рейд · волна ","Raid · wave ")+wave+" / 2";
-        string Objective => ContractMode?ContractTitle:Mission==7?WardenText("Обучение · без наград","Training · no rewards"):nextWave>0?"Следующая волна через "+Mathf.Max(0,Mathf.CeilToInt(nextWave-Time.time))+" с":TeamMode?(Mission==5?"Командный бой":"Точки A / B / C")+" · "+(int)teamScores[0]+" : "+(int)teamScores[1]:Mission==4?"Свободный проезд · Без противников":Mission==3?"Сетевой бой · Уничтожено: "+kills:Mission==1?"Волна "+wave+" / 3 · Уничтожено: "+kills:Mission==2?"Удержание базы: "+Mathf.Min(90,(int)holdProgress)+" / 90 с":"Уничтожено: "+kills+" / 3";
+        string Objective => InRange?WardenText("Полигон · 2 мишени", "Range · 2 targets"):ContractMode?ContractTitle:Mission==7?WardenText("Обучение · без наград","Training · no rewards"):nextWave>0?"Следующая волна через "+Mathf.Max(0,Mathf.CeilToInt(nextWave-Time.time))+" с":TeamMode?(Mission==5?"Командный бой":"Точки A / B / C")+" · "+(int)teamScores[0]+" : "+(int)teamScores[1]:Mission==4?"Свободный проезд · Без противников":Mission==3?"Сетевой бой · Уничтожено: "+kills:Mission==1?"Волна "+wave+" / 3 · Уничтожено: "+kills:Mission==2?"Удержание базы: "+Mathf.Min(90,(int)holdProgress)+" / 90 с":"Уничтожено: "+kills+" / 3";
         void BriefingOptions()
         {
             string[] modes={"ЗАЧИСТКА","ТРИ ВОЛНЫ","ОБОРОНА","ПО СЕТИ","ПРОЕЗД","КОМАНДЫ","ТОЧКИ","ОБУЧЕНИЕ",WardenText("БЛИЦ","BLITZ"),WardenText("РЕЙД","RAID")};
@@ -125,7 +125,7 @@ namespace TankiIntegration
             if(Mission==7)
             {
                 GUI.color=Color.white;
-                Text(WardenText("Движение, прицел, выстрел и модуль.\nПосле выстрела в Sandbox можно выбрать фланг.\nБез наград. Esc — пауза и выход в ангар.","Move, aim, fire and activate a module.\nAfter firing in Sandbox, try the optional flank drill.\nNo rewards. Esc pauses and opens the garage menu."),466,418,660,124,smallStyle);return;
+                Text(WardenText("Движение, прицел, выстрел и модуль.\nПосле выстрела в Sandbox прикрой носителя флага.\nВыбери короткий путь под учебным огнём или обход.\nБез наград. Esc — пауза и выход в ангар.","Move, aim, fire and activate a module.\nAfter firing in Sandbox, cover the flag carrier.\nChoose a shortcut under simulated fire or a longer flank.\nNo rewards. Esc pauses and opens the garage menu."),466,418,660,124,smallStyle);return;
             }
             if(Mission==4)
             {

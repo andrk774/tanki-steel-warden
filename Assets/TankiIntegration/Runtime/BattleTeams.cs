@@ -196,7 +196,8 @@ namespace TankiIntegration
                 float x=p.x/Screen.width*1600-55,y=(1-p.y/Screen.height)*900;
                 if(p.z<=0 || y<165 || y>665 || x<0 || x>1470 || x>1240&&y<305 || warming&&y<250)continue;
                 if(focusHud&&!watching)continue;
-                Paint(new Rect(x-6,y,100,32),new Color(.02f,.04f,.065f,.8f));
+                Paint(new Rect(x-33,y,135,32),new Color(.02f,.04f,.065f,.94f));
+                ObjectiveIcon40(x-17,y+16,point.owner==side,Color.white);
                 Text(((char)('A'+i))+"  "+Mathf.RoundToInt(Mathf.Abs(point.control)*100)+"%",x,y,115,32,smallStyle);
             }
         }

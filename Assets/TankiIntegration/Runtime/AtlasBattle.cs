@@ -5,6 +5,29 @@ namespace TankiIntegration
     {
         // Objects share the same eight-integer layout as network/atlas.cjs.
         const float AtlasY=240;
+#if UNITY_EDITOR
+        // In Play mode, select the battle root in Scene view. Draw only the
+        // live ground obstacles from the server layout, excluding broken gates.
+        void OnDrawGizmosSelected()
+        {
+            if(cup==null||cup.sport!=2||cup.tiles==null)return;
+            Color saved=Gizmos.color;
+            Gizmos.color=new Color(1f,.42f,.12f);
+            var t=cup.tiles;
+            for(int i=0;i+7<t.Length;i+=8){
+                int k=t[i+4],bit=t[i+7];
+                if((k!=1&&k!=2&&k!=8)||(bit>=0&&(cup.broken&(1<<bit))!=0))continue;
+                Gizmos.DrawWireCube(new Vector3(t[i],AtlasY+t[i+6]+t[i+5]*.5f,t[i+1]),new Vector3(t[i+2],t[i+5],t[i+3]));
+            }
+            Gizmos.color=Color.cyan;
+            Gizmos.DrawWireSphere(cup.zone+Vector3.up,.5f);
+            if(playerTank){
+                Gizmos.color=cup.zoneBlock=="wall"?Color.red:Color.cyan;
+                Gizmos.DrawLine(playerTank.transform.position+Vector3.up,cup.zone+Vector3.up);
+            }
+            Gizmos.color=saved;
+        }
+#endif
         readonly Transform[] breakables26=new Transform[8];
         Transform wheel26,meteor26,warning26;
         int lastImpact26;

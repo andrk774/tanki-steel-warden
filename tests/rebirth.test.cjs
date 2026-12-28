@@ -72,6 +72,9 @@ for(const sport of [0,1])test((sport?'Rugby ball':'CTF flag')+' passes respect a
  b.aim=-a.aim;assert(!send(b),'relay cooldown');
  Object.assign(b,goal);tick();
  assert.equal(r.scores[0],1);assert.equal(b.captures,1);assert.equal(a.assistXP,7);
+ assert.equal(cup.packet(r,a).relayAssist,1);
+ assert.equal(cup.packet(r,b).relayAssist,0);
+ r.scores[0]++;assert.equal(cup.packet(r,a).relayAssist,0);
  assert.equal(item.bearer,'');assert.deepEqual(item.pos,item.home);
  assert.deepEqual(r.flags.map(f=>f.bearer),['','']);
 });

@@ -11,12 +11,13 @@ test('Recon matches all server layouts and marks rugby and siege at the origin',
  const titan=JSON.parse(lobby.match(/const titanLayouts=([^;]+);/)[1].replace('atlasLayouts[7]',JSON.stringify(atlas[7])));
  const src=lobby.slice(lobby.indexOf('function plan26('),lobby.indexOf('  for(let n=1;n<=7;n++){',lobby.indexOf('function plan26(')));
  const draw=new Function('el','atlasLayouts','titanLayouts','accents','terrainColors','titanName','atlasLabel',src+'\nreturn plan26;');
- const arcs=[];
+ const arcs=[],covers=[];
  const pen={};
- for(const name of ['scale','translate','fillRect','strokeRect','beginPath','moveTo','lineTo','stroke','fill','arc','save','restore','fillText']){
+ for(const name of ['scale','translate','fillRect','strokeRect','beginPath','moveTo','lineTo','stroke','fill','arc','save','restore','fillText','rect','clip']){
   pen[name]=(...args)=>{
    for(const p of args.slice(name==='fillText'?1:0))assert.ok(Number.isFinite(p),name);
    if(name==='arc')arcs.push(args.slice(0,3));
+   if(name==='rect')covers.push(args);
   };
  }
  const el=()=>({setAttribute(key,value){this[key]=value;},getContext(){return pen;}});
@@ -27,7 +28,7 @@ test('Recon matches all server layouts and marks rugby and siege at the origin',
   assert.deepEqual(tiles,layout(n,zone).tiles);
   tilesSeen+=tiles.length;
   for(let mode=0;mode<(n===8?4:1);mode++)for(const scale of [1,2]){
-   arcs.length=0;
+   arcs.length=covers.length=0;
    const canvas=plan(n,zone,mode,scale);
    assert.equal(canvas.width,320*scale);
    assert.equal(canvas.height,240*scale);
@@ -36,6 +37,8 @@ test('Recon matches all server layouts and marks rugby and siege at the origin',
    const expected=[[-46,0,4],[46,0,4]];
    if(mode===1||mode===2)expected.push([0,0,mode===1?4:8]);
    assert.deepEqual(markers,expected);
+   const solids=mode===2&&scale>1?tiles.filter(t=>[1,2,8].includes(t[4])):[];
+   assert.deepEqual(covers,solids.map(([x,z,w,d])=>[x-w/2,z-d/2,w,d]));
    variants++;
   }
  }

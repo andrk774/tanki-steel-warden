@@ -26,8 +26,19 @@ namespace TankiIntegration
     public sealed partial class SandboxBattle
     {
         readonly Transform[] goals38=new Transform[3];
+        readonly Transform[] previews40=new Transform[2];
+        bool alarm40;
         void InstallRebirth38(CupFrame state)
         {
+            alarm40=false;
+            if(state.caravan){
+                for(int i=0;i<2;i++){
+                    var preview=new Parts();
+                    Forge38.Ring(preview,7.92f,.19f,i==0?FieldArt.Ice:FieldArt.Steel,18,.15f);
+                    previews40[i]=preview.Build(transform,"Caravan destination");
+                    previews40[i].gameObject.SetActive(false);
+                }
+            }
             if(state.sport==0)return;
             for(int i=0;i<3;i++){
                 var a=new Parts();
@@ -66,9 +77,19 @@ namespace TankiIntegration
                     b.Target+Vector3.up*2.4f:cup.ball.pos+Vector3.up*1.3f)+Vector3.up*(.17f*Mathf.Sin(elapsedWeather*4));
                 ball.rotation=Quaternion.Euler(25,elapsedWeather*92,12);
             }else if(cup.sport==2){
+                if(cup.underAttack&&!alarm40&&!watching&&!warming&&!networkFinished)effects.PointAlarm();
+                alarm40=cup.underAttack;
                 for(int j=0;j<3;j++){
-                    var g=goals38[j].gameObject;bool on=j==(cup.owner<0?2:cup.owner);
+                    goals38[j].position=cup.zone;
+                    var g=goals38[j].gameObject;bool on=cup.moveIn<=0&&j==(cup.owner<0?2:cup.owner);
                     if(g.activeSelf!=on)g.SetActive(on);
+                }
+                if(cup.caravan)for(int i=0;i<2;i++){
+                    var marker=previews40[i];
+                    if(!marker)continue;
+                    marker.position=i==0?cup.nextZone:cup.alternateZone;
+                    bool show=cup.moveIn>0&&(i==0||marker.position!=Vector3.zero);
+                    if(marker.gameObject.activeSelf!=show)marker.gameObject.SetActive(show);
                 }
             }else if(cup.sport==3&&cup.champions!=null){
                 for(int j=0;j<2;j++){
@@ -80,6 +101,97 @@ namespace TankiIntegration
                     }else if(g.gameObject.activeSelf)g.gameObject.SetActive(false);
                 }
             }
+        }
+        void ObjectiveIcon40(float x,float y,bool shield,Color ink)
+        {
+            var p=new Vector2(x,y);
+            if(shield){
+                Stroke(p+new Vector2(-8,-8),p+new Vector2(8,-8),3,ink);
+                for(int i=-1;i<=1;i+=2){
+                    var corner=p+new Vector2(i*7,3);
+                    Stroke(p+new Vector2(i*8,-8),corner,3,ink);
+                    Stroke(corner,p+new Vector2(0,9),3,ink);
+                }
+            }else{
+                Stroke(p+new Vector2(0,9),p+new Vector2(0,-8),3,ink);
+                for(int i=-1;i<=1;i+=2)Stroke(p+new Vector2(0,-8),p+new Vector2(i*8,0),3,ink);
+            }
+        }
+        void DrawObjective40()
+        {
+            if(!cameraRig||(!watching&&playerTank.dead))return;
+            if(cup.sport==0 && cup.operation==0 && cup.flags!=null && cup.flags.Length==2)
+            {
+                // Dropped flags have a public reset timer. Never infer a hidden carrier's position.
+                int side=playerTank.team==1?1:0;
+                int row=0;
+                for(int n=0;n<2;n++)
+                {
+                    var flag=cup.flags[side^n];
+                    if(flag==null || flag.reset<=0 || !string.IsNullOrEmpty(flag.bearer))continue;
+                    float y=148+row++*37;
+                    HudPanel(new Rect(665,y,395,34),n==0?Coral:Amber);
+                    string name=n==0?WardenText("Наш флаг","Own flag"):WardenText("Чужой флаг","Enemy flag");
+                    Text(name+WardenText(" · возврат через "," · returns in ")+Mathf.CeilToInt(flag.reset)+WardenText(" с"," s"),679,y+2,370,30,smallStyle);
+                }
+            }
+            // Use the same recipient as the server. No interpolation across a lost sightline.
+            if(!watching&&!string.IsNullOrEmpty(cup.passTo)&&peers.TryGetValue(cup.passTo,out var mate)
+                &&mate&&!mate.dead&&mate.team==playerTank.team){
+                var p=cameraRig.WorldToViewportPoint(mate.Target+Vector3.up*1.6f);
+                if(p.z>0&&p.x>.065f&&p.x<.935f&&p.y>.16f&&p.y<.70f){
+                    var anchor=new Vector2(p.x*1600,(1-p.y)*900);
+                    var last=anchor+new Vector2(-45,0);
+                    for(int i=1;i<=12;i++){
+                        float angle=Mathf.PI*i/12;
+                        var next=anchor-new Vector2(45*Mathf.Cos(angle),21*Mathf.Sin(angle));
+                        Stroke(last,next,8,new Color(.02f,.04f,.06f,.94f));
+                        Stroke(last,next,4,Mint);last=next;
+                    }
+                    float range=Vector3.ProjectOnPlane(mate.transform.position-playerTank.transform.position,Vector3.up).magnitude;
+                    HudPanel(new Rect(anchor.x-78,anchor.y-60,156,36),Mint);
+                    Text(WardenText("ПАС · ","PASS · ")+Mathf.RoundToInt(range)+WardenText(" м"," m"),anchor.x-60,anchor.y-58,144,32,smallStyle);
+                }
+            }
+            if(cup.sport!=2)return;
+            bool blue=watching||playerTank.team==0;
+            int allies=blue?cup.blueInside:cup.redInside,enemies=blue?cup.redInside:cup.blueInside;
+            float fraction=Mathf.Clamp(cup.progress,-1,1)*(blue?-1:1);
+            bool defend=cup.owner==(blue?0:1);
+            bool moving=cup.caravan&&cup.moveIn>0;
+            string phase=moving?WardenText("Следующая зона","Next zone")+" "+(cup.stage+1)+"   "+Mathf.CeilToInt(cup.moveIn)+" s":
+                cup.zoneBlock=="wall"?WardenText("Нет видимости","Sight blocked"):
+                cup.zoneBlock=="height"?WardenText("Другой ярус","Wrong level"):
+                cup.zoneBlock=="air"?WardenText("Приземлитесь","Land first"):
+                cup.contested?WardenText("Захват остановлен","Capture stalled"):
+                allies+enemies==0&&cup.owner<0?WardenText("Точка свободна","Unoccupied"):
+                cup.underAttack?WardenText("Точка под атакой","Under attack"):
+                defend?WardenText("Оборона","Defend"):
+                fraction<0?WardenText("Снять контроль","Neutralize"):WardenText("Закрепиться","Capture");
+            HudPanel(new Rect(665,96,411,62),cup.contested?Amber:cup.underAttack?Coral:Mint);
+            ObjectiveIcon40(686,118,defend&&!moving,Color.white);
+            Text(phase,705,101,263,33,smallStyle);
+            if(moving){
+                for(int i=0;i<2;i++){
+                    var dest=i==0?cup.nextZone:cup.alternateZone;
+                    if(i==1&&dest==Vector3.zero)continue;
+                    var local=cameraRig.transform.InverseTransformDirection(dest-playerTank.transform.position);
+                    string arrow=Mathf.Abs(local.x)>Mathf.Abs(local.z)?(local.x>0?"→":"←"):(local.z>0?"↑":"↓");
+                    Text((i==0?WardenText("Цель ","Goal "):WardenText("Запас ","Alt "))+arrow+" "+Mathf.RoundToInt(local.magnitude)+" m",682+i*205,128,190,27,smallStyle);
+                }
+                return;
+            }
+            // A single defender stalls Caravan even at 2 vs 1. Counts and capture state are independent.
+            Text(allies.ToString(),966,100,37,33,commandStyle);
+            Text(":",1003,100,17,33,commandStyle);
+            Text(enemies.ToString(),1020,100,37,33,commandStyle);
+            Paint(new Rect(967,132,35,3),Mint);
+            Paint(new Rect(1021,132,35,3),Coral);
+            // The left half drains hostile control. The right half fills for our team.
+            Paint(new Rect(682,140,184,8),Color.gray);
+            Paint(new Rect(872,140,184,8),Color.gray);
+            Paint(new Rect(682,140,184*Mathf.Clamp01(1+fraction),8),FieldArt.Amber);
+            Paint(new Rect(872,140,184*Mathf.Clamp01(fraction),8),Mint);
         }
         static void SyncGear38(BattleTank tank,NetworkPlayer p)
         {

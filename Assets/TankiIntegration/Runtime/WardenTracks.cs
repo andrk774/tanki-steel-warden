@@ -6,7 +6,9 @@ namespace TankiIntegration
   public Transform[] shoes,wheels;
   public float halfLength=1.6f,radius=.43f,centerHeight=.54f;
   public bool left;
-  float beltSpeed,tensionBias;
+  float beltSpeed,tensionBias,ripple;
+  BeltRipple returnRun;
+  Vector3 previousCorrection;
   float travel,pendingDistance,nextPoseAt,sag,slackSpeed;
   Vector3 rest;
   Quaternion alignment;
@@ -52,12 +54,13 @@ namespace TankiIntegration
   // End wheels already follow the two chassis corner springs. Probe the interior
   // axles against the same plane so pitch and lift are not counted twice.
   internal void Follow(Transform root,Quaternion slope,float heave,float rear,float front,
-                       float frequency,float dt,bool sample,float fallback)
+                       float frequency,float dt,bool sample,float fallback,float landingImpact=0)
   {
    Bind();
    float scale=Mathf.Max(.001f,transform.lossyScale.y);
    float lateral=root.InverseTransformPoint(transform.position).x;
    float longitudinalScale=transform.lossyScale.z;
+   float rise=0;
    for(int i=1;i<wheels.Length-1;i++)
    {
     float u=wheelRest[i].z/halfLength;
@@ -76,9 +79,16 @@ namespace TankiIntegration
     }
     float value=Mathf.Clamp(springs[i].Step(target,frequency,dt)/scale,-.075f,.12f);
     if(Mathf.Abs(value-offsets[i])<.0004f && followingTerrain)continue;
+    rise=Mathf.Max(rise,value-offsets[i]);
     offsets[i]=value;
     dirty=true;
    }
+   float oldRipple=ripple;
+   if(!reduced && sample && PilotControls.Motion>0 && !PilotControls.Busy){
+    float bump=Mathf.Clamp01((rise/Mathf.Max(dt,.001f)-.16f)*.85f);
+    ripple=returnRun.Step(Mathf.Max(landingImpact,bump*Mathf.Clamp01(PilotControls.Motion)),dt);
+   }else{ripple=0;returnRun=default;}
+   if(Mathf.Abs(ripple-oldRipple)>.0001f || (ripple==0 && oldRipple!=0))dirty=true;
    followingTerrain=true;
   }
   public void Flex(float metres)
@@ -96,17 +106,21 @@ namespace TankiIntegration
   public void ResetFlex()
   {
    tensionBias=beltSpeed=pendingDistance=nextPoseAt=slackSpeed=0;sag=0;
+   returnRun=default;ripple=0;
    Flex(0);
    System.Array.Clear(springs,0,springs.Length);
    dirty=false;Pose();
   }
-  public void SetSuspension(float pitch,float roll,float blend,float lift=0,float tilt=0)
+  public void SetSuspension(float pitch,float roll,float blend,float lift=0,float tilt=0,float bodyStroke=0)
   {
    if(!mounted){rest=transform.localPosition;alignment=transform.localRotation;mounted=true;}
    // Let the chassis pitch under load without pushing its front shoes through the road.
    var correction=Quaternion.Inverse(Quaternion.Euler(pitch,0,roll));
    transform.localRotation=Quaternion.Slerp(transform.localRotation,correction*Quaternion.Euler(tilt,0,0)*alignment,blend);
-   transform.localPosition=Vector3.Lerp(transform.localPosition,correction*(rest+Vector3.up*(lift/Mathf.Max(.001f,transform.parent.lossyScale.y))),blend);
+   // Counter the landing stroke immediately. Only smooth the original axle motion.
+   var baseline=transform.localPosition-previousCorrection;
+   previousCorrection=bodyStroke==0 ? Vector3.zero : transform.parent.InverseTransformVector(Vector3.down*bodyStroke);
+   transform.localPosition=Vector3.Lerp(baseline,correction*(rest+Vector3.up*(lift/Mathf.Max(.001f,transform.parent.lossyScale.y))),blend)+previousCorrection;
   }
   public float Perimeter=>4*halfLength+2*Mathf.PI*radius;
   Transform proxy;
@@ -247,8 +261,9 @@ namespace TankiIntegration
     if(s<2*halfLength){z=-halfLength+s;
      float uTop=z/halfLength, arch=1-uTop*uTop;
      float load=1+tensionBias*uTop;
-     y=radius-sag*arch*arch*load;
-     dy=sag*arch*(4*uTop*load-tensionBias*arch)/halfLength;dz=1;}
+     float drop=sag*load+ripple;
+     y=radius-drop*arch*arch;
+     dy=arch*(4*uTop*drop-sag*tensionBias*arch)/halfLength;dz=1;}
     else if((s-=2*halfLength)<Mathf.PI*radius){float a=s/radius;z=halfLength+radius*Mathf.Sin(a);y=radius*Mathf.Cos(a);dy=-Mathf.Sin(a);dz=Mathf.Cos(a);}
     else if((s-=Mathf.PI*radius)<2*halfLength){z=halfLength-s;y=-radius;dy=0;dz=-1;}
     else {s-=2*halfLength;float a=s/radius;z=-halfLength-radius*Mathf.Sin(a);y=-radius*Mathf.Cos(a);dy=Mathf.Sin(a);dz=-Mathf.Cos(a);}

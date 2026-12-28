@@ -17,16 +17,17 @@ namespace TankiIntegration
         public float Remaining(int id)=>id==Selected?Mathf.Max(0,readyAt-Time.time):Mathf.Max(0,timers[id]-Time.time);
         public float ActiveFor(int id)=>id==Selected?Mathf.Max(0,until-Time.time):Mathf.Max(0,ends[id]-Time.time);
         public float Power(int id)=>1+.1f*(Mathf.Max(1,levels[id])-1);
-        public float DamageMultiplier=>ActiveFor(7)>0?1+.3f*Power(7):1;
-        public float ReloadMultiplier=>(slots[4]==15?1-.05f*Power(15):1)*(ActiveFor(13)>0?.5f:1);
+        bool Lab(LabOption option)=>tank && tank.player && !tank.networked && tank.battle && tank.battle.LabEnabled(option);
+        public float DamageMultiplier=>(ActiveFor(7)>0?1+.3f*Power(7):1)*(Lab(LabOption.Damage)?4:1);
+        public float ReloadMultiplier=>(slots[4]==15?1-.05f*Power(15):1)*(ActiveFor(13)>0?.5f:1)*(Lab(LabOption.Rapid)?.25f:1);
         public float DamageReduction=>(slots[5]==16?1-.05f*Power(16):1)*(ActiveFor(6)>0?1-.4f*Power(6):1);
         public int Selected {get;private set;}
         public int Activations {get;private set;}
         public float Cooldown=>Mathf.Max(0,readyAt-Time.time);
         public float Active=>Mathf.Max(0,until-Time.time);
-        public float SpeedMultiplier=>ActiveFor(5)>0?1+.4f*Power(5):1f;
-        public bool Invisible=>ActiveFor(1)>0;
-        public bool Invincible=>ActiveFor(2)>0;
+        public float SpeedMultiplier=>(ActiveFor(5)>0?1+.4f*Power(5):1f)*(Lab(LabOption.Turbo)?2:1);
+        public bool Invisible=>ActiveFor(1)>0||Lab(LabOption.Cloak);
+        public bool Invincible=>ActiveFor(2)>0||Lab(LabOption.God);
         BattleTank tank;float readyAt,until;Renderer[] renderers;bool[] enabledBefore;
         LineRenderer ring;Material material;bool hidden;
         public void Initialize(BattleTank owner)
@@ -66,6 +67,7 @@ namespace TankiIntegration
                 if(id<0)id=i;
                 if(style.ModuleSkin(i)>0){id=i;break;}
             }
+            if(id<0 && !tank.dead)id=Lab(LabOption.Cloak)?1:Lab(LabOption.God)?2:-1;
             ring.enabled=id>=0;
             if(id<0)return;
             Color standard=Invisible?new Color(.2f,.8f,1,.6f):new Color(1,.8f,.2f,.9f);

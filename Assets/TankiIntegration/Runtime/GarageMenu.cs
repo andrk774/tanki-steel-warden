@@ -62,6 +62,7 @@ namespace TankiIntegration
             }
             BuildInterface();
             RefreshTank();
+            RestoreRange();
             Debug.Log("TANKI_GARAGE_READY");
             AdminProfileSync.StartupStatus("garage-ready");
             TankiGarageReady(gameObject.name);
@@ -636,7 +637,7 @@ namespace TankiIntegration
         IEnumerator Launch()
         {
             if(loading)yield break;loading=true;openGate=true;launch.interactable=false;CloseModal();
-            info.SaveGame();PlayerPrefs.Save();
+            if(SandboxBattle.PendingTrial?.range!=true){info.SaveGame();PlayerPrefs.Save();}
             string destination=levels[levelIndex];
             WardenDeploy(destination,0,BattleEntry.Room??"",BattleEntry.AutoStart?PlayerPrefs.GetInt("Sandbox.Mission",0):-1,
                 SandboxBattle.PendingTrial==null?"":JsonUtility.ToJson(SandboxBattle.PendingTrial));

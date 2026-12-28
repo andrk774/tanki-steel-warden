@@ -506,6 +506,11 @@ namespace TankiIntegration
         [System.Serializable] public class CupWall {public Vector3 p,size;}
         [System.Serializable] public class CupDrop {public Vector3 p;public float high;public int kind;}
         [System.Serializable] public class CupFrame {
+            public string passTo,zoneBlock;
+            public bool caravan,underAttack;
+            public int stage,blueInside,redInside;
+            public Vector3 nextZone,alternateZone;
+            public float moveIn;
             public int sport,sector,owner;
             public CupFlag ball;
             public Vector3 zone;
@@ -669,7 +674,9 @@ namespace TankiIntegration
             RenderSettings.fogColor=cameraRig.backgroundColor=Color.Lerp(RenderSettings.fogColor,frontier<0?new Color(.56f,.34f,.16f):new Color(.06f,.09f,.2f),.67f);
         }
         void CupHud(){
-            if(cup==null||cup.sport>0||networkFinished||warming||focusHud)return;
+            if(cup==null||networkFinished||warming||focusHud)return;
+            DrawObjective40();
+            if(cup.sport>0)return;
             if(cup.operation>0){
                 var v=playerTank.transform.InverseTransformPoint(cup.waypoint);
                 bool danger=cup.radius>0 && new Vector2(v.x,v.z).magnitude>cup.radius;

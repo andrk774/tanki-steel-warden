@@ -17,7 +17,7 @@ function pilot(){
 }
 function record(p,result){
  const {match,atlas,sport=0,sector=0,activeSeconds,won,draw}=result;
- if(atlas!==ATLAS||!index(sport)||!index(sector)||!Number.isFinite(activeSeconds)||activeSeconds<10||
+ if(result.caravan||atlas!==ATLAS||!index(sport)||!index(sector)||!Number.isFinite(activeSeconds)||activeSeconds<10||
     typeof match!=='string'||!match||match.length>64||p.history.some(r=>r.match===match))return;
  const points=(won?30:draw?15:5)+2*Math.min(count(result.kills),10)+5*Math.min(count(result.captures),3);
  p.points+=points;
@@ -79,7 +79,7 @@ function createLeague(inBattle=()=>false){
   return {me:personal(p),clans:clubs(),pilots};
  }
  function settle(room){
-  if(!room.finished||!room.started||!room.front||room.atlas!==ATLAS||room.practice||settled.has(room))return;
+  if(!room.finished||!room.started||!room.front||room.atlas!==ATLAS||room.practice||room.caravan||settled.has(room))return;
   settled.add(room);
   for(const tank of room.players.values()){
    const p=players.get(tank.accountId);

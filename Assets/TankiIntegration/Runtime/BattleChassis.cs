@@ -60,7 +60,9 @@ namespace TankiIntegration
             ResetMotion();Debug.Log("SANDBOX_TRACKS: "+hullName+"; triangles="+range.count/3);
         }
         RideSpring pitchSpring,rollSpring,liftSpring;
-        float suspensionTime;
+        float suspensionTime,bodyStroke;
+        LandingStroke landing;
+        internal Vector3 LandingOffset=>transform.TransformVector(Vector3.up*bodyStroke);
         readonly float[] cornerHeight=new float[4];
         readonly bool[] supported=new bool[4];
         readonly RideSpring[] travel=new RideSpring[4];
@@ -81,6 +83,7 @@ namespace TankiIntegration
         }
         public void ResetMotion(){
             pitchSpring=rollSpring=liftSpring=default;
+            landing=default;bodyStroke=0;
             System.Array.Clear(travel,0,4);
             if(trackRenderer)
             {
@@ -114,7 +117,7 @@ namespace TankiIntegration
             if(drives==null || !visual.gameObject.activeInHierarchy)return;
             for(int side=0;side<2;side++)
             {
-                float rear=travel[2*side].Position,front=travel[2*side+1].Position;
+                float rear=travel[2*side].Position-bodyStroke,front=travel[2*side+1].Position-bodyStroke;
                 drives[side].Move(distance,turn,rear,
                     (rear+front)*.5f+bend[side],front,drivePitch,driveRoll);
             }
@@ -170,6 +173,7 @@ namespace TankiIntegration
             float threshold=PilotControls.Busy?18:PilotControls.Compact?28:55;
             bool distant=!tank.player && tank.battle.ViewDistanceSquared(transform.position)>threshold*threshold;
             if(serverAttitude && !visual.gameObject.activeInHierarchy){
+                landing=default;bodyStroke=0;
                 Pose38(dt,0,0,0);suspensionTime=0;
                 return;
             }
@@ -180,6 +184,7 @@ namespace TankiIntegration
 
             dt=Mathf.Min(suspensionTime,.15f);suspensionTime=0;
             Vector3 surfaceNormal=Vector3.zero;float surfaceHeight=0;int hits=0;
+            bool touching=false;
             for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2)
             {
                 int corner=(x+1)+(z+1)/2;
@@ -187,10 +192,20 @@ namespace TankiIntegration
                 Vector3 p=transform.TransformPoint(new Vector3(x*1.05f,0,z*1.55f));
                 if(!Physics.Raycast(p+Vector3.up*2,Vector3.down,out var hit,4.5f,1<<SandboxBattle.WorldLayer) || hit.normal.y<.65f || Mathf.Abs(hit.point.y-transform.position.y)>1.4f)continue;
                 supported[corner]=true;cornerHeight[corner]=hit.point.y-transform.position.y;
+                touching|=cornerHeight[corner]>=-.23f;
                 supportPoints[hits++]=hit.point;surfaceNormal+=hit.normal;surfaceHeight+=hit.point.y;
             }
             // Keep suspension supported when a single corner crosses a ramp edge.
-            Vector3 normal=GroundNormal;float heave=visual.localPosition.y-baseLocalPosition.y;
+            Vector3 normal=GroundNormal;float heave=visual.localPosition.y-baseLocalPosition.y-bodyStroke;
+            float impact=0;
+            if(distant || delta.sqrMagnitude>9 || PilotControls.Motion<=0 ||
+                (serverAttitude && Mathf.Abs(Mathf.DeltaAngle(0,serverRoll))>45)){
+                landing=default;bodyStroke=0;
+            }else{
+                float motion=Mathf.Clamp01(PilotControls.Motion);
+                bodyStroke=landing.Step(delta.y,dt,touching,out impact)*motion;
+                impact*=motion;
+            }
             if(hits>=3)
             {
                 normal=BattleMotion.SupportNormal(supportPoints,hits,surfaceNormal);
@@ -239,20 +254,21 @@ namespace TankiIntegration
                 int i=belt.left?0:2;
                 float rear=travel[i].Position,front=travel[i+1].Position;
                 belt.Follow(transform,slope,heave,rear,front,frequency*1.7f,dt,
-                    hits>0 && (tank.player || !distant && BrowserGraphics.Level>0),bend[i/2]);
+                    hits>0 && (tank.player || !distant && BrowserGraphics.Level>0),bend[i/2],impact);
                 belt.SetSuspension(pitch,roll,1-Mathf.Exp(-18*dt),(front+rear)*.5f,
-                    Mathf.Atan2(rear-front,3.1f)*Mathf.Rad2Deg);
+                    Mathf.Atan2(rear-front,3.1f)*Mathf.Rad2Deg,bodyStroke);
             }
             Drive(surfaceDistance,turn);
             if(trackRenderer)
             {
                 block.SetVector("_CornerTravel",new Vector4(travel[0].Position,travel[1].Position,
-                    travel[2].Position,travel[3].Position));
+                    travel[2].Position,travel[3].Position)-Vector4.one*bodyStroke);
                 trackRenderer.SetPropertyBlock(block,1);
             }
-            if(serverAttitude){Pose38(dt,pitch,roll,Mathf.Clamp(heave,-.2f,.26f));return;}
+            float bodyHeight=Mathf.Clamp(heave,-.2f,.26f)+bodyStroke;
+            if(serverAttitude){Pose38(dt,pitch,roll,bodyHeight);return;}
             visual.localRotation=slope*Quaternion.Euler(pitch,0,roll);
-            visual.localPosition=baseLocalPosition+Vector3.up*Mathf.Clamp(heave,-.2f,.26f);
+            visual.localPosition=baseLocalPosition+Vector3.up*bodyHeight;
         }
         void OnDestroy(){aerial?.Dispose();if(trackMesh)Destroy(trackMesh);if(trackMaterial)Destroy(trackMaterial);}
     }

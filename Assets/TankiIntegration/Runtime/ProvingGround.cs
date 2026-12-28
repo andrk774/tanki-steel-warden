@@ -10,7 +10,18 @@ namespace TankiIntegration
     internal sealed class TrialKit
     {
         public string hullA,gunA,hullB,gunB;
-        public bool second;
+        public bool second,range;
+        public string skinA,skinB;
+        public int category;
+        public bool showPinned;
+        public int[] slotsA,slotsB;
+        [System.NonSerialized] public string resultA,resultB;
+        public static TrialKit Returning;
+        public SkinCard Paint(bool b)
+        {
+            string name=b?skinB:skinA;
+            return string.IsNullOrEmpty(name)?null:GameInfoSaver.instance.skinsList.allSkins.FirstOrDefault(s=>s&&s.Name==name);
+        }
         public string Hull=>second?hullB:hullA;
         public string Gun=>second?gunB:gunA;
         [System.NonSerialized] public TrialRun[] results={new TrialRun(),new TrialRun()};
@@ -18,17 +29,18 @@ namespace TankiIntegration
 
     public sealed partial class GarageMenu
     {
-        void TryCatalogPart()
-        {
-            BeginTrial(new TrialKit{hullA=(pinnedHull?pinnedHull:info.chosenHull).Name,gunA=(pinnedGun?pinnedGun:info.chosenTurret).Name,
-                hullB=previewHull.Name,gunB=previewTurret.Name,second=true});
-        }
+        TrialKit CatalogKit()=>new TrialKit{hullA=(pinnedHull?pinnedHull:info.chosenHull).Name,gunA=(pinnedGun?pinnedGun:info.chosenTurret).Name,
+            hullB=previewHull.Name,gunB=previewTurret.Name,second=true};
+        void TryCatalogPart()=>BeginTrial(CatalogKit());
 
         [UnityEngine.Scripting.Preserve]
         public void OnTrial(string json)
         {
             if(loading||!AdminProfileSync.Ready||string.IsNullOrEmpty(json)||json.Length>512)return;
-            BeginTrial(JsonUtility.FromJson<TrialKit>(json));
+            TrialKit kit;
+            try{kit=JsonUtility.FromJson<TrialKit>(json);}
+            catch(System.ArgumentException){return;}
+            BeginTrial(kit);
         }
 
         void BeginTrial(TrialKit kit)
@@ -38,6 +50,12 @@ namespace TankiIntegration
             bool Hull(string id)=>info.tanksList.allHulls.Any(h=>h&&h.Name==id)&&Resources.Load<GameObject>("GarageParts/"+id);
             bool Gun(string id)=>info.tanksList.allTurrets.Any(g=>g&&g.Name==id)&&Resources.Load<GameObject>("GarageParts/"+id);
             if(index<0||!Hull(kit.hullA)||!Hull(kit.hullB)||!Gun(kit.gunA)||!Gun(kit.gunB))return;
+            if(kit.range)
+            {
+                // The browser comparison supplies parts only. A resumed deployment includes both drafts.
+                if(kit.slotsA==null&&kit.slotsB==null){OpenRange(kit);return;}
+                if(!RangeRules.Valid(kit.slotsA,ModuleProgress.Compatible)||!RangeRules.Valid(kit.slotsB,ModuleProgress.Compatible))return;
+            }
             kit.results=new[]{new TrialRun(),new TrialRun()};
             levelIndex=index;
             SandboxBattle.PendingTrial=kit;
@@ -61,6 +79,7 @@ namespace TankiIntegration
         {
             state=State.Playing;
             run=trial.results[trial.second?1:0]=new TrialRun();
+            if(InRange){StartRange();return;}
             previousYaw=playerTank.transform.eulerAngles.y;
             // Pick the highest reachable sample on the same deterministic grid for A and B.
             crest=spawnPoints[1];
@@ -83,6 +102,7 @@ namespace TankiIntegration
 
         void MeasureTrial()
         {
+            if(InRange){MeasureRange();return;}
             var hull=playerTank.transform;
             float yaw=hull.eulerAngles.y;
             var turret=playerTank.turret;
@@ -96,6 +116,7 @@ namespace TankiIntegration
 
         void TrialHud()
         {
+            if(InRange){RangeHud();return;}
             int distance=Mathf.RoundToInt(Vector3.Distance(playerTank.transform.position,crest));
             string goal=run.Stage==0?WardenText("Разворот на месте на 180°","Pivot 180° in place"):
                 run.Stage==1?WardenText("Пройдите гребень у маяка · ","Cross the ridge at the beacon · ")+distance+" m":

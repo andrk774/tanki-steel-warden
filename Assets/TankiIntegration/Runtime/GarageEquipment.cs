@@ -32,10 +32,10 @@ namespace TankiIntegration
 
         void OpenEquipment(bool hulls) { OpenCatalog(hulls ? 0 : 1); }
 
-        void OpenCatalog(int category)
+        void OpenCatalog(int category,TrialKit range=null)
         {
             if(modal) { Destroy(modal);modal=null; }
-            if(equipmentRoot) { SwitchEquipmentTab(category);return; }
+            if(equipmentRoot) { if(range!=null)PreviewRange(range);SwitchEquipmentTab(category);return; }
             mainContent.SetActive(false);
             activeHeaderTab.rectTransform.anchoredPosition=new Vector2(650,-78);
             activeHeaderTab.rectTransform.sizeDelta=new Vector2(300,3);
@@ -47,6 +47,7 @@ namespace TankiIntegration
             Label(ui,"Preview hint","Перетаскивание — поворот · Колесо — приближение",46,211,900,24,14,muted);
             testDrive=Btn(ui,"Test drive",GameLanguage.Current=="en"?"TEST DRIVE A / B":"ИСПЫТАТЬ A / B",44,258,300,52,ink,TryCatalogPart);
             bool english=GameLanguage.Current=="en";
+            Btn(ui,"Combat range",english?"FIRING RANGE · 30 s":"ПОЛИГОН · 30 с",360,258,300,52,gold,()=>OpenRange(null));
             pinKit=Btn(ui,"Pin A",english?"PIN AS A":"ЗАКРЕПИТЬ A",44,320,300,48,ink,PinKit);
             swapKit=Btn(ui,"Show A or B","",44,377,300,48,ink,ToggleKit);
             swapLabel=swapKit.GetComponentInChildren<Text>();
@@ -54,6 +55,7 @@ namespace TankiIntegration
             comparisonLabel=Label(comparison.transform,"Changes","",12,6,300,141,15,Color.white);
             comparisonLabel.supportRichText=true;
             previewHull=info.chosenHull;previewTurret=info.chosenTurret;previewSkin=info.chosenSkin;
+            if(range!=null)PreviewRange(range);
             var detail=Panel(ui,"Part details",1230,132,325,460,ink);detail.raycastTarget=true;
             Panel(detail.transform,"Accent",0,0,325,3,cyan);
             partTitle=Label(detail.transform,"Part name","",22,23,281,45,27,Color.white,FontStyle.Bold);

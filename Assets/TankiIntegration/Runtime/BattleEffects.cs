@@ -69,7 +69,7 @@ namespace TankiIntegration
             }
         }
         sealed class Puff {public Transform t;public Renderer r;public Vector3 velocity;public Color color;public float age,life,size,growth,gravity;public bool smoke,flame,localMuzzle;}
-        sealed class Blast {public SpriteRenderer plume;public bool cheap;public LineRenderer ring;public Light light;public float age=10;public float floor;public Vector3 p;}
+        sealed class Blast {public SpriteRenderer plume;public bool cheap;public LineRenderer ring;public Light light;public float age=10;public Vector3 p;}
         readonly Blast[] blasts=new Blast[4];int nextBlast;
         sealed class Beam {public Vector3 start,end;public bool rail;public LineRenderer line;public float age,life,width;public Color color;}
         readonly Puff[] puffs=new Puff[128];readonly Beam[] beams=new Beam[32];
@@ -173,7 +173,14 @@ namespace TankiIntegration
             for(int i=0;i<blasts.Length;i++)
             {
                 var go=new GameObject("Pooled blast ring");go.transform.SetParent(transform);var ring=go.AddComponent<LineRenderer>();ring.sharedMaterial=beamMaterial;ring.positionCount=49;ring.enabled=false;
-                var light=go.AddComponent<Light>();light.type=LightType.Point;light.color=new Color(1,.45f,.1f);light.range=12;light.shadows=LightShadows.None;light.enabled=false;var plume=new GameObject("Distant fire").AddComponent<SpriteRenderer>();
+                // Build the unit ring once. The plume and the point light are mutually exclusive.
+                ring.useWorldSpace=false;
+                for(int j=0;j<ring.positionCount;j++){
+                    float a=j*Mathf.PI/24;
+                    ring.SetPosition(j,new Vector3(Mathf.Cos(a),0,Mathf.Sin(a)));
+                }
+                var plume=new GameObject("Distant fire").AddComponent<SpriteRenderer>();
+                var light=plume.gameObject.AddComponent<Light>();light.type=LightType.Point;light.color=new Color(1,.45f,.1f);light.range=12;light.shadows=LightShadows.None;light.enabled=false;
                 plume.transform.SetParent(transform);plume.enabled=false;
                 blasts[i]=new Blast{plume=plume,ring=ring,light=light};
             }
@@ -363,11 +370,25 @@ namespace TankiIntegration
         }
         internal void Armour(Vector3 p)
         {
-            if(PilotControls.Flash<=0)return;
-            for(int i=0;i<(BrowserGraphics.Level==0?3:8);i++){
-                Vector3 v=Quaternion.Euler(0,i*137.5f,0)*Vector3.forward;
-                Particle(p+v*.95f+Vector3.up*.36f,v*(4+i%4)+Vector3.up*(2+i%5),
-                    new Color(1,.72f,.23f,PilotControls.Flash),.46f,.115f,-.12f,false,12);
+            float intensity=Mathf.Clamp01(PilotControls.Flash);
+            if(intensity<=0)return;
+            // Armour events carry the victim centre, not a surface normal. Split the
+            // sparks around its silhouette without suggesting a false attack bearing.
+            Vector3 line=view?view.transform.position-p:Vector3.back;
+            Vector3 side=Vector3.Cross(Vector3.up,line);
+            side=side.sqrMagnitude>.001f?side.normalized:Vector3.right;
+            bool lean=PilotControls.Busy || PilotControls.Lean || BrowserGraphics.Level==0 || line.sqrMagnitude>42*42;
+            float motion=Mathf.Clamp01(PilotControls.Motion);
+            for(int sign=-1;sign<=1;sign+=2){
+                Vector3 edge=side*sign;
+                Vector3 contact=p+edge*1.22f+Vector3.up*.18f;
+                Particle(contact,edge*.48f*motion,new Color(1,.95f,.7f,.9f*intensity),.105f,.86f,-3.8f);
+                if(motion<=0)continue;
+                for(int i=0;i<(lean?1:3);i++){
+                    Vector3 velocity=edge*(7.8f-i*1.7f)+Vector3.up*(1.4f+i*2.3f);
+                    Particle(contact,velocity*motion,new Color(1,.68f,.17f,intensity),
+                        .34f+i*.055f,.165f,-.26f,false,14*motion);
+                }
             }
         }
         internal void Burn(Vector3 p)
@@ -444,8 +465,11 @@ namespace TankiIntegration
             if(view&&PilotControls.Motion>0)
                 impulse=Vector3.ClampMagnitude(impulse+new Vector3(-.74f,0,rel.normalized.x*1.1f)*strength*strength,1.12f);
 
-            var blast=blasts[nextBlast++%blasts.Length];blast.age=0;blast.p=p;blast.ring.enabled=true;blast.light.transform.position=p;blast.light.enabled=BrowserGraphics.Level>0;
-            blast.plume.enabled=false;
+            var blast=blasts[nextBlast++%blasts.Length];blast.age=0;blast.p=p;
+            blast.plume.enabled=false;blast.light.transform.position=p;
+            blast.light.enabled=BrowserGraphics.Level>0 && PilotControls.Flash>0;
+            blast.light.intensity=3.14f*PilotControls.Flash;
+            blast.ring.enabled=PilotControls.Flash>0;
             float detail=PilotControls.Busy?19:PilotControls.Compact||BrowserGraphics.Level==0?30:59;
             blast.cheap=view&&rel.sqrMagnitude>detail*detail;
             if(blast.cheap){
@@ -459,7 +483,10 @@ namespace TankiIntegration
                 }
             if(PilotControls.Flash>0 && battle.ViewDistanceSquared(p)<900){flashAt=p;afterglow=.21f;}
             Eject(p);
-            blast.floor=floor.collider?floor.point.y+.08f:p.y-.3f;
+            Vector3 plane=floor.collider?floor.normal:Vector3.up;
+            Vector3 center=floor.collider?floor.point+plane*.08f:p-Vector3.up*.3f;
+            blast.ring.transform.SetPositionAndRotation(center,Quaternion.FromToRotation(Vector3.up,plane));
+            ShockFront(blast);
             // Tangent-plane dust shock on sloped ground, with a directional fan of embers.
             if(floor.collider&&BrowserGraphics.Level>0&&!PilotControls.Busy&&!PilotControls.Lean){
                 Vector3 axis=Vector3.Cross(floor.normal,Vector3.forward).normalized;
@@ -515,6 +542,15 @@ namespace TankiIntegration
             float strength=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.8f,1.25f,radius));
             return Mathf.Lerp(alpha,Mathf.Min(alpha,.11f)*Mathf.Clamp01(1-seconds/.2f),strength);
         }
+        static void ShockFront(Blast blast)
+        {
+            if(!blast.ring.enabled)return;
+            float t=Mathf.Clamp01(blast.age*2);
+            float flash=Mathf.Clamp01(PilotControls.Flash);
+            blast.ring.transform.localScale=Vector3.one*BlastPulse.Radius(blast.age);
+            blast.ring.startWidth=blast.ring.endWidth=.30f*(1-t);
+            blast.ring.startColor=blast.ring.endColor=new Color(1,.88f-.52f*t,.44f-.34f*t,flash*(1-t*t));
+        }
         int skipped35;
         void Particle(Vector3 p,Vector3 velocity,Color color,float life,float size,float growth,bool smoke=false,float gravity=0,bool flame=false,bool localMuzzle=false)
         {
@@ -554,6 +590,8 @@ namespace TankiIntegration
                 scar.renderer.SetPropertyBlock(block);
             }
             if(!view)view=Camera.main;
+            Vector3 eye=view?view.transform.position:Vector3.zero;
+            Vector3 sight=view?view.transform.forward:Vector3.forward;
             foreach(var p in puffs)
             {
                 if(p.age>=p.life)continue;
@@ -596,6 +634,17 @@ namespace TankiIntegration
                         c=Color.Lerp(c,ash,age*.77f);
                     }
                     c.a*=Mathf.SmoothStep(0,1,age*9);
+                    // Thin only nearby, long-lived wreck smoke in the aiming corridor.
+                    if(view && p.life>2){
+                        Vector3 ray=p.t.position-eye;
+                        float depth=Vector3.Dot(ray,sight);
+                        if(depth>0 && depth<18){
+                            float lateral=ray.sqrMagnitude-depth*depth;
+                            float width=1.2f+depth*.12f;
+                            float clear=Mathf.Clamp01(1-lateral/(width*width))*Mathf.Clamp01((18-depth)*.16f);
+                            c.a*=1-.82f*clear;
+                        }
+                    }
                 }
                 c.a*=1-age;
                 if(p.localMuzzle&&view)c.a=MuzzleOpacity(c.a,p.age,view.WorldToViewportPoint(p.t.position));
@@ -654,9 +703,7 @@ namespace TankiIntegration
                     blast.light.intensity=PilotControls.Flash*(.54f+.12f*Mathf.Sin(blast.age*18))*Mathf.Clamp01(1-blast.age/2.5f);
                     continue;
                 }
-                float radius=.5f+blast.age*12;
-                for(int i=0;i<49;i++){float a=i*Mathf.PI/24;blast.ring.SetPosition(i,blast.p+new Vector3(Mathf.Cos(a)*radius,blast.floor-blast.p.y,Mathf.Sin(a)*radius));}
-                blast.ring.startWidth=blast.ring.endWidth=.25f*(1-blast.age/.5f);blast.ring.startColor=blast.ring.endColor=new Color(1,.55f,.15f,1-blast.age/.5f);
+                ShockFront(blast);
                 blast.light.intensity=PilotControls.Flash*(2.7f*Mathf.Clamp01(1-blast.age/.16f)+.44f);
             }
             if(battle.EffectsPaused && !soundsStopped)foreach(var voice in voices)voice.Stop();

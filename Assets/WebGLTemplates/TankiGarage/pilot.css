@@ -136,6 +136,16 @@ body.in-game .pilot-panel .pilot-swap:hover{color:var(--b);border-color:var(--b)
  .pilot-stage figcaption{gap:3px;font-size:9px}
 }
 .pilot-panel button.pilot-trial{grid-column:1/-1;width:100%;min-height:46px;background:#ffb16f;color:#102130;font-weight:700;margin:8px 0}
+.pilot-panel button.pilot-range{grid-column:1/-1;width:100%;min-height:46px;background:#70ebd3;color:#102130;font-weight:700;margin:5px 0}
+.pilot-comms[open]:has(.replay40){top:8%;max-height:80vh;overflow:auto;overscroll-behavior:contain}
+.replay40{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;width:min(340px,100%);padding:6px 0;color:#cde7ef}
+.pilot-comms .replay40{width:min(340px,68vw)}
+.replay40 :is(canvas,b,span,output){grid-column:1/-1}
+.replay40 canvas{display:block;position:static;width:100%;height:auto;max-height:39vh;object-fit:contain;border-radius:6px}
+.replay40 input[type=range]{min-width:0;width:100%;min-height:36px;accent-color:#70ebd3;cursor:ew-resize}
+.replay40 output{min-height:2.8em;line-height:1.4;overflow-wrap:anywhere}
+.replay40 button{min-height:42px;min-width:64px}
+body.range40[data-tanki-scene="Garage"]:not(.sw-ready) :is(#tankcoin-wallet,.sw-lobby-launcher,.sw-launch,.auth-language,.auth-account,.chat-launcher,.friends-launcher,.support-launcher,.referral-launcher){display:none!important}
 
 .pilot-optics{position:fixed;z-index:89;top:36%;left:max(10px,env(safe-area-inset-left));display:flex;gap:5px}
 .pilot-optics[hidden]{display:none}

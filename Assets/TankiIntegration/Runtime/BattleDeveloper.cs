@@ -21,7 +21,9 @@ namespace TankiIntegration
         #endif
         void UpdateDeveloper()
         {
+            // Consume the browser's one-shot bitmask even when free movement owns the tank.
             int movementKeys=TankiMovementKeys();
+            if(InRange && (LabPanelOpen || LabFreeMotion || relay.Active))return;
             #if !UNITY_WEBGL || UNITY_EDITOR
             if(Input.GetKeyDown(KeyCode.Period))movementKeys|=1;
             if(Input.GetKeyDown(KeyCode.Slash))movementKeys|=2;
@@ -44,6 +46,7 @@ namespace TankiIntegration
             {
                 developerNext=Time.unscaledTime+1.5f;
                 if(networkActive){ArenaSend(JsonUtility.ToJson(new DeveloperCommand{action="jump"}));return;}
+                if(LabAllowed)MarkLabUsed();
                 developerJump=true;jumpGround=playerTank.transform.position.y;jumpVelocity=8;
                 playerTank.ResetDeveloperMotion();playerTank.agent.enabled=false;developerMessage="Прыжок на месте";
             }
@@ -56,7 +59,7 @@ namespace TankiIntegration
                     Physics.CheckBox(nav.position+Vector3.up*1.15f,new Vector3(1.58f,1.0f,2.28f),playerTank.transform.rotation,1<<WorldLayer)||
                     bots.Any(b=>!b.dead&&Vector3.Distance(b.transform.position,nav.position)<6))
                 {developerMessage="Точка занята или находится вне проезжей поверхности";return;}
-                if(playerTank.agent.Warp(nav.position)){playerTank.ResetDeveloperMotion();UpdateCamera(true);developerMessage="Телепорт выполнен";}
+                if(playerTank.agent.Warp(nav.position)){if(LabAllowed)MarkLabUsed();playerTank.ResetDeveloperMotion();UpdateCamera(true);developerMessage="Телепорт выполнен";}
             }
         }
         void EndDeveloperJump()
