@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Steel Warden — танковый WebGL-прототип. Собери танк, освой пять операций и играй вместе с друзьями."><title>Steel Warden v39 · Кинематографическая графика</title>
-<link rel="stylesheet" href="loading.css?v=38.1-maps">
-<link rel="stylesheet" href="interface.css?v=38.1-maps">
-<script defer src="skills38.js?v=38.1-maps"></script>
-<script defer src="league38.js?v=38.1-maps"></script>
+<link rel="stylesheet" href="loading.css?v=39.0.1">
+<link rel="stylesheet" href="interface.css?v=39.0.1">
+<script defer src="skills38.js?v=39.0.1"></script>
+<script defer src="league38.js?v=39.0.1"></script>
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="0"></canvas>
@@ -27,25 +27,37 @@
 <script>
 const canvas=document.getElementById('unity-canvas');
 const compactDevice=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
-const config={dataUrl:'release-394d600b3ea0527f/Build/WebGLStaging.data',frameworkUrl:'release-394d600b3ea0527f/Build/WebGLStaging.framework.js',codeUrl:'release-394d600b3ea0527f/Build/WebGLStaging.wasm',streamingAssetsUrl:'release-394d600b3ea0527f/StreamingAssets',companyName:"LocalTankiProject",productName:"Steel Warden",productVersion:"38.1",devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5)};
-// Limit the Unity buffer on touch devices. DOM menus retain native resolution.
-if(compactDevice||matchMedia('(pointer: coarse)').matches){
+const config={dataUrl:'release-f74ef47e928e43fe/Build/WebGLStaging.data',frameworkUrl:'release-f74ef47e928e43fe/Build/WebGLStaging.framework.js',codeUrl:'release-f74ef47e928e43fe/Build/WebGLStaging.wasm',streamingAssetsUrl:'release-f74ef47e928e43fe/StreamingAssets',companyName:"LocalTankiProject",productName:"Steel Warden",productVersion:"39.0.1",devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5)};
+// Touch devices use a smaller 3D buffer. The HUD remains at CSS resolution.
+const touchSurface=matchMedia('(pointer: coarse)').matches;
+if(compactDevice||touchSurface){
  config.webglContextAttributes={powerPreference:'high-performance',antialias:false,alpha:false};
- const budget=compactDevice?510000:920000;
- const area=Math.max(1,innerWidth*innerHeight);
- config.devicePixelRatio=Math.min(config.devicePixelRatio,Math.sqrt(budget/area),compactDevice?.9:1.05);
 }
-// Unity owns the drawing buffer between actual viewport resizes.
- // CSS keeps the canvas full screen even at the lowest graphics tier.
 config.matchWebGLToCanvasSize=false;
-let lastWidth=0,lastHeight=0;
+let lastWidth=0,lastHeight=0,resizeTimer;
 function resizeWardenBuffer(){
- const w=Math.round(innerWidth*config.devicePixelRatio),h=Math.round(innerHeight*config.devicePixelRatio);
- if(!w||!h||(lastWidth===w&&lastHeight===h))return;
- canvas.width=lastWidth=w;
- canvas.height=lastHeight=h;
+ const width=innerWidth,height=innerHeight;
+ if(!width||!height)return;
+ let ratio=Math.min(window.devicePixelRatio||1,1.5);
+ if(compactDevice||touchSurface){
+  const budget=touchSurface?(compactDevice?360000:520000):510000;
+  const ceiling=touchSurface&&compactDevice?.82:.9;
+  ratio=Math.min(ratio,Math.sqrt(budget/(width*height)),ceiling);
+ }
+ const w=Math.round(width*ratio),h=Math.round(height*ratio);
+ // Compare to the last viewport, not the live buffer. Unity can downscale it in battle.
+ if(!w||!h||(w===lastWidth&&h===lastHeight))return;
+ config.devicePixelRatio=ratio;
+ lastWidth=w;lastHeight=h;
+ if(canvas.width!==w)canvas.width=w;
+ if(canvas.height!==h)canvas.height=h;
 }
 resizeWardenBuffer();
-window.addEventListener('resize',resizeWardenBuffer);
-const loader=document.createElement('script');loader.src='release-394d600b3ea0527f/Build/WebGLStaging.loader.js';
-</script><link rel="stylesheet" href="pilot.css?v=39.0-cinema"><script src="guest.js?v=38.1-maps"></script><script src="pilot.js?v=39.0-cinema"></script><script src="briefing.js?v=38.1-maps"></script><script src="startup.js?v=2"></script><script src="landing.js?v=39.0-cinema"></script></body></html>
+window.addEventListener('resize',()=>{
+ if(!touchSurface){resizeWardenBuffer();return;}
+ // Mobile browser bars can produce a burst of resize events during one transition.
+ clearTimeout(resizeTimer);
+ resizeTimer=setTimeout(resizeWardenBuffer,180);
+});
+const loader=document.createElement('script');loader.src='release-f74ef47e928e43fe/Build/WebGLStaging.loader.js';
+</script><link rel="stylesheet" href="pilot.css?v=39.0.1"><script src="guest.js?v=39.0.1"></script><script src="pilot.js?v=39.0.1"></script><script src="briefing.js?v=39.0.1"></script><script src="startup.js?v=39.0.1"></script><script src="landing.js?v=39.0.1"></script></body></html>

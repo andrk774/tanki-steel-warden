@@ -11,7 +11,7 @@
   }
   const mapName=id=>typeof maps[id]==='function'?maps[id]():maps[id]||id;
   const errors={login_required:['Войдите в аккаунт.','Sign in first.'],already_in_battle:['Сначала вернитесь из боя в ангар.','Return to the garage first.'],room_unavailable:['Комната заполнена или бой заканчивается. Обновите список.','The room is full or the battle is ending. Refresh the list.'],friend_required:['Приглашать можно только взаимных друзей.','Only mutual friends can be invited.'],friend_busy:['Друг уже в бою или выбрал другую комнату.','Your friend is in a battle or has selected another room.'],invitation_expired:['Приглашение истекло. Попросите друга отправить новое.','The invitation expired. Ask your friend to send another one.'],unknown_map:['Карта недоступна.','Map unavailable.'],server_busy:['Сервер занят. Повторите позже.','The server is busy. Try again later.'],server_unavailable:['Игровой сервер недоступен.','Game server unavailable.']};
-  const css=document.createElement('link');css.rel='stylesheet';css.href='lobby.css';document.head.append(css);
+  const css=document.createElement('link');css.rel='stylesheet';css.href='lobby.css?v=39.0.1';document.head.append(css);
   const tab=document.createElement('button');tab.className='sw-lobby-launcher';tab.hidden=true;
   const dialog=document.createElement('dialog');dialog.className='sw-lobby';dialog.setAttribute('aria-labelledby','sw-lobby-title');
   const el=(tag,value,cls)=>{const e=document.createElement(tag);if(value)e.textContent=value;if(cls)e.className=cls;return e;};

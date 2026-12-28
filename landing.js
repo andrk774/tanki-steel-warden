@@ -14,7 +14,7 @@
       descriptions: ['Уничтожь три танка противника за пять минут.', 'Отрази три волны. Между ними — короткий ремонт.', 'Удерживай базу 90 секунд и не подпускай противников.', 'Сражайся с ботами в командах 3 на 3. Цель — 10 уничтожений.', 'Захватывай A, B и C. Удерживай точки, чтобы набрать 100 очков.'],
       network: 'Титаны · 6 на 6', networkText: 'В «Комнатах» открой «Титаны». Выбери захват флага, регби, осаду или охоту на джаггернаута. В мастерской есть девять серий для пушек, корпусов и модулей.',
       garageTitle: 'Собери свой танк', garageText: 'Лёгкий корпус или запас брони? Скорострельность или мощный выстрел? Сравни характеристики, выбери башню и дополни танк модулями.',
-      garageCaption: '02 / АНГАР · Steel Warden v38.1', garageAction: 'Войти в ангар',
+      garageCaption: '02 / АНГАР · Steel Warden v39.0.1', garageAction: 'Войти в ангар',
       footageTitle: 'Из ангара — в бой.', footageText: 'Северная станция и ещё две арены «Стального фронта».',
       montage: '14 секунд · Снимки из игры Steel Warden v35.',
       videoFallback: 'Ваш браузер не поддерживает видео.', download: 'Открыть MP4',
@@ -35,7 +35,7 @@
       descriptions: ['Destroy three enemy tanks in five minutes.', 'Survive three waves with a short repair between them.', 'Hold the base for 90 seconds and keep enemies outside.', 'Fight bots in teams of three. Reach 10 eliminations.', 'Capture A, B and C. Hold them to reach 100 points.'],
       network: 'Share the arena', networkText: 'Open Rooms, then Titans. Pick Capture the Flag, Rugby, Siege or Juggernaut. Find nine finishes for guns, hulls and modules in the workshop.',
       garageTitle: 'Build your tank', garageText: 'A light hull or more armour? Rapid fire or a heavy shot? Compare equipment, choose a turret and complete your tank with modules.',
-      garageCaption: '02 / GARAGE · Steel Warden v38.1', garageAction: 'Build your tank',
+      garageCaption: '02 / GARAGE · Steel Warden v39.0.1', garageAction: 'Build your tank',
       footageTitle: 'From the garage to the arena.', footageText: 'North Station and two more Steel Front arenas.',
       montage: '14 seconds · Screenshots from Steel Warden v35.',
       videoFallback: 'Your browser does not support video.', download: 'Open MP4',
@@ -49,7 +49,7 @@
   const background = ['unity-canvas', 'unity-loading-bar'].map(id => document.getElementById(id)).filter(Boolean);
   const restoreBackground = background.map(el => ({el, inert: el.inert, hidden: el.getAttribute('aria-hidden')}));
   background.forEach(el => { el.inert = true; el.setAttribute('aria-hidden', 'true'); });
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'landing.css?v=38.1-maps'; document.head.append(css);
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'landing.css?v=39.0.1'; document.head.append(css);
   const page = document.createElement('main'); page.id = 'tanki-landing';
   page.innerHTML = `
     <a class="sw-skip" href="#sw-modes" data-copy="skip"></a>
@@ -59,7 +59,7 @@
     </header>
     <section class="sw-hero sw-wrap" id="sw-home"><div class="sw-hero-copy"><button type="button" class="sw-kicker sw39-link" aria-haspopup="dialog" data-copy="eyebrow"></button><h1>STEEL<br><span>WARDEN</span></h1><p class="sw-intro" data-copy="intro"></p>
       <div class="sw-actions"><button class="sw-button" type="button" data-play><span data-copy="play"></span><span class="sw-arrow" aria-hidden="true"></span></button><a class="sw-text-button" href="catalog/" data-copy="catalog"></a></div><div><a class="sw-text-button" href="#sw-footage"><span aria-hidden="true">▷</span> <span data-copy="watch"></span></a></div><p class="sw-note" data-copy="note"></p></div>
-      <img class="sw-cover" src="media/titan37.webp?v=38.1-maps" alt="" fetchpriority="high">
+      <img class="sw-cover" src="media/titan37.webp?v=38.1" alt="" fetchpriority="high">
     </section>
     <section class="sw-section sw-wrap" id="sw-modes" tabindex="-1"><div class="sw-section-heading"><p class="sw-kicker">01 / <span data-copy="modes"></span></p><h2 data-copy="modesTitle"></h2><p data-copy="modesIntro"></p></div>      <figure class="sw-hero-frame"><img src="media/sandbox.png" width="1280" height="720" data-alt="screenshotAlt" loading="lazy"><figcaption><b data-copy="scene"></b><span data-copy="sceneNote"></span></figcaption><span class="sw-cross" aria-hidden="true">+</span></figure><div class="sw-mode-grid"></div><div class="sw-network"><span class="sw-network-mark" aria-hidden="true">↗↗</span><div><h3 data-copy="network"></h3><p data-copy="networkText"></p></div><button class="sw-button sw-small" type="button" data-play data-copy="play"></button></div></section>
     <section class="sw-garage sw-wrap sw-section" id="sw-garage"><figure><img src="media/garage.png" width="1280" height="720" loading="lazy" data-alt="garageAlt"><figcaption data-copy="garageCaption"></figcaption></figure><div><p class="sw-kicker">02 / <span data-copy="garage"></span></p><h2 data-copy="garageTitle"></h2><p data-copy="garageText"></p><button class="sw-button" type="button" data-play data-copy="garageAction"></button><a href="media/studio.html" class="sw-studio" data-copy="studio"></a></div></section>
@@ -82,7 +82,7 @@
     if (opened) return; opened = true;
     page.querySelector('video').pause();
     page.querySelectorAll('[data-play]').forEach(el => { el.disabled = true; });
-    const script = document.createElement('script'); script.src = 'auth.js?v=38.1-field';
+    const script = document.createElement('script'); script.src = 'auth.js?v=39.0.1';
     script.onload = () => { restoreBackground.forEach(({el, inert, hidden}) => { el.inert = inert; if(hidden === null)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden', hidden); }); document.dispatchEvent(new Event('tanki-landing-close')); page.remove(); };
     script.onerror = () => { opened = false; script.remove(); const error = page.querySelector('.sw-load-error'); error.hidden = false; error.textContent = copy[language].error + ' ' + copy[language].retry; page.querySelectorAll('[data-play]').forEach(el => { el.disabled = false; }); error.scrollIntoView({ block: 'center' }); };
     document.body.append(script);
