@@ -145,7 +145,7 @@ body.in-game .pilot-panel .pilot-swap:hover{color:var(--b);border-color:var(--b)
 /* Leave the convoy objective visible under the tactical radar. */
 body[data-tanki-scene="ChernobylBattle"] .pilot-net{top:41%;font-size:clamp(9px,2.6vh,12px);padding:2px 5px}
 
-/* Glass-free instrument faces. No full-screen filters in a running match. */
+/* Glass-free instrument faces. Canvas grading sits below this HUD. */
 .sw-instruments{position:fixed;inset:0;z-index:83;pointer-events:none;--signal:#71dcff;--gold:#ffb741;--inset:max(1.5vw,env(safe-area-inset-left),env(safe-area-inset-right));font:600 clamp(10px,1.04vw,18px)/1.15 Arial,sans-serif;color:white;font-variant-numeric:tabular-nums;text-transform:uppercase;letter-spacing:.04em}
 .sw-instruments>div,.sw-instruments time{position:absolute;box-sizing:border-box}
 .sw-instruments :is(.sw-task,.sw-hull,.sw-reload,time){
@@ -237,3 +237,80 @@ body .pilot-touch .mod[data-finish],body .sw-slots>div[data-finish]{background:l
 body .pilot-touch .mod[data-finish]:not(.boosted,.recharging)::before,body .sw-slots>div[data-finish]::before{color:var(--band38)}
 .sw-task .target38:not([hidden]){position:absolute;right:.6em;top:calc(50% - .75em);width:1.5em;height:1.5em;clip-path:polygon(50% 0,95% 94%,50% 70%,5% 94%);background:#ffc161}
 .sw-task:has(.target38:not([hidden])) :is(b,span){padding-right:2em}
+
+.sw-instruments .target38[hidden]{display:none}
+.sw-task .target38:not([hidden]){margin:0}
+.pilot-optics .pilot-camera{display:grid;place-items:center;min-width:38px;min-height:36px}
+.pilot-debrief{color:#cde7ef;border:1px solid #406171;background:#10222c;border-radius:10px;padding:0 12px;margin:4px 0 12px}
+.pilot-debrief summary{cursor:pointer;font-weight:700;min-height:44px;line-height:1.45;padding:12px 0;box-sizing:border-box;color:#97eadb}
+.pilot-debrief article{padding:10px 0;display:grid;gap:3px;border-top:1px solid #35515c;font-size:14px;font-variant-numeric:tabular-nums}
+.pilot-debrief article b{color:#fbe2a6}
+.pilot-debrief p{line-height:1.5;font-size:13px}
+.pilot-debrief button{margin-bottom:12px}
+@media(max-width:540px){.sw-instruments .sw-task{width:36%}.pilot-optics{gap:3px}}
+
+.pilot-goals{padding:12px;border-radius:8px;color:#effffe;background:#152d35}
+.pilot-goals small{display:block;margin-top:5px;font-size:12px;line-height:1.4;color:#cbdce0}
+.pilot-goals div{display:grid;grid-template-columns:1fr auto;gap:4px;font-size:14px;margin-top:10px}
+.pilot-goals strong{color:#8af0c7}
+.pilot-goals progress{grid-column:1/-1;width:100%;height:6px;accent-color:#76deca}
+
+/* v39. One bounded decorative layer, beneath every DOM instrument. */
+#unity-canvas[data-grade],.sw39-effect img[data-grade]{filter:var(--sw39-grade)}
+.sw39-air{position:absolute;inset:0;overflow:hidden;pointer-events:none;contain:strict;
+ background:linear-gradient(180deg,var(--zenith),transparent 36%,transparent 68%,var(--bounce)),
+ radial-gradient(ellipse at 50% 46%,transparent 48%,rgba(5,10,25,.17) 100%)}
+.sw39-live{position:fixed;z-index:1}
+.sw39-air[hidden],body.sw-loading-map .sw39-live{display:none}
+.sw39-air[data-wind]:after{content:"";position:absolute;inset:-224px 0 0 -224px;background-image:var(--motes);
+ opacity:.73;animation:sw39-wind var(--period) linear infinite var(--flow)}
+@keyframes sw39-wind{to{transform:translate3d(224px,224px,0)}}
+@media(prefers-reduced-motion:reduce){.sw39-air[data-wind]:after{display:none;animation:none}}
+.sw39-gallery{box-sizing:border-box;width:min(900px,96vw);max-width:96vw;max-height:94vh;max-height:94dvh;
+ background:#101f27;color:#f2f6f7;border:1px solid #446372;border-radius:14px;
+ padding:clamp(12px,2.5vw,24px);font:15px/1.4 system-ui,sans-serif;overflow:auto}
+.sw39-gallery::backdrop{background:#03121bea}
+.sw39-gallery header,.sw39-gallery footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sw39-gallery h2{font:700 clamp(16px,3vw,24px)/1.25 system-ui,sans-serif;margin:0}
+.sw39-gallery :is(button,select){box-sizing:border-box;font:inherit;min-height:44px;cursor:pointer;
+ color:#ecf8ff;border:1px solid #496873;background:#182f3c;border-radius:6px;padding:7px 14px}
+.sw39-gallery header button{font:24px/1 system-ui;min-width:44px;padding:0}
+.sw39-gallery select{display:block;font-size:16px;width:100%;margin:12px 0}
+.sw39-gallery button:hover,.sw39-gallery select:hover{border-color:#9bdacf}
+.sw39-gallery :focus-visible{outline:3px solid #6ae0ff;outline-offset:2px}
+.sw39-gallery :is(button[aria-pressed=true],.sw39-apply){background:#ffc16f;color:#152731;font-weight:700}
+.sw39-gallery .sw39-apply{background:#93efd2}
+.sw39-gallery small,.sw39-tools small{display:block;color:#b8ced5;font-size:13px;line-height:1.5}
+.sw39-gallery small{margin:10px 0 16px}
+.sw39-gallery footer{flex-wrap:wrap}
+.sw39-tools{display:grid;align-items:center;grid-template-columns:1fr auto;gap:10px;
+ margin:16px 0;padding:12px;border:1px solid #40606c;border-radius:9px;background:#0e2029}
+.sw39-tools small,.sw39-tools .sw39-options{grid-column:1/-1}
+.sw39-options{display:flex;gap:6px;min-width:0}
+.sw39-options button,.pilot-panel .sw39-options button{flex:1;min-width:0;padding-inline:6px}
+.sw39-gallery .sw39-options{width:min(330px,100%)}
+.sw39-stage{position:relative;isolation:isolate;aspect-ratio:16/9;border-radius:7px;background:#071720;overflow:hidden}
+.sw39-stage img,.sw39-stage .sw39-effect{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.sw39-effect{clip-path:inset(0 0 0 var(--split))}
+.sw39-line{position:absolute;top:0;bottom:0;left:var(--split);width:2px;transform:translateX(-50%);background:#fff;box-shadow:0 0 4px #000}
+.sw39-line:after{content:"‹  ›";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;
+ background:#fff;color:#193744;width:36px;font:700 22px/36px system-ui;text-align:center}
+.sw39-stage b{position:absolute;top:10px;left:10px;background:#081c2ac9;border-radius:4px;padding:4px 8px;font-size:12px}
+.sw39-stage b+b{left:auto;right:10px;color:#ffc06b}
+.sw39-stage input{position:absolute;inset:0;width:100%;height:100%;cursor:ew-resize;opacity:0;margin:0;touch-action:pan-y}
+.sw39-stage:focus-within{outline:2px solid #6ae0ff;outline-offset:2px}
+@media(max-width:580px){
+ .sw39-tools{grid-template-columns:1fr}.sw39-gallery .sw39-options,.sw39-gallery footer button.sw39-apply{width:100%}
+ .sw39-gallery{font-size:14px}.sw39-stage b{font-size:11px}
+}
+@media(max-height:480px) and (min-width:600px){
+ .sw39-gallery{width:min(94vw,680px);padding:9px 14px}
+ .sw39-gallery header{float:right;margin-left:8px}.sw39-gallery h2,.sw39-gallery small{display:none}
+ .sw39-gallery select{width:calc(100% - 52px);margin:0 0 6px}
+ .sw39-stage{height:calc(94dvh - 125px);aspect-ratio:auto;width:100%}
+ .sw39-gallery footer{margin-top:6px}
+}
+#tanki-landing .sw-hero button.sw39-link{border:none;background:transparent;padding:6px 0;font:700 12px/1.3 system-ui,sans-serif;letter-spacing:.14em;text-align:left;min-height:40px}
+#tanki-landing .sw-hero button.sw39-link:after{content:"↗";color:#ffbc70}
+#tanki-landing .sw-hero button.sw39-link:hover{color:#ffbc70}
+@media(max-height:480px){#tanki-landing .sw-hero button.sw39-link{min-height:30px;font-size:10px}}

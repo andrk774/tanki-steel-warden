@@ -3,9 +3,9 @@
   let opened = false;
   const copy = {
     ru: {
-      studio:'Осмотр в 3D',catalog:'3D-каталог · 63',update:'v38.1 · Возрождение',balance: 'Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.',
+      studio:'Осмотр в 3D',catalog:'3D-каталог · 63',update:'v39 · Кинематографическая графика',balance: 'Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.',
       modes: 'Режимы', garage: 'Твой танк', footage: 'Кадры игры', play: 'Играть',
-      eyebrow: 'V38.1  /  ВОЗРОЖДЕНИЕ',
+      eyebrow: 'V39  /  СРАВНИТЬ ГРАФИКУ',
       intro: 'Четыре арены, четыре режима, две команды по шесть пилотов. Подними шагоход на реактивной тяге и передай мяч союзнику.',
       watch: 'Смотреть обзор', note: 'Гостевой режим без регистрации. Управляй касанием или с клавиатуры.',
       scene: '01 / СЕВЕРНАЯ СТАНЦИЯ', sceneNote: 'Реальный кадр локальной WebGL-сборки',
@@ -14,7 +14,7 @@
       descriptions: ['Уничтожь три танка противника за пять минут.', 'Отрази три волны. Между ними — короткий ремонт.', 'Удерживай базу 90 секунд и не подпускай противников.', 'Сражайся с ботами в командах 3 на 3. Цель — 10 уничтожений.', 'Захватывай A, B и C. Удерживай точки, чтобы набрать 100 очков.'],
       network: 'Титаны · 6 на 6', networkText: 'В «Комнатах» открой «Титаны». Выбери захват флага, регби, осаду или охоту на джаггернаута. В мастерской есть девять серий для пушек, корпусов и модулей.',
       garageTitle: 'Собери свой танк', garageText: 'Лёгкий корпус или запас брони? Скорострельность или мощный выстрел? Сравни характеристики, выбери башню и дополни танк модулями.',
-      garageCaption: '02 / АНГАР · Steel Warden v38.1', garageAction: 'Войти в ангар',
+      garageCaption: '02 / АНГАР · Steel Warden v39.0.1', garageAction: 'Войти в ангар',
       footageTitle: 'Из ангара — в бой.', footageText: 'Северная станция и ещё две арены «Стального фронта».',
       montage: '14 секунд · Снимки из игры Steel Warden v35.',
       videoFallback: 'Ваш браузер не поддерживает видео.', download: 'Открыть MP4',
@@ -24,9 +24,9 @@
       screenshotAlt: 'Бой танка на Северной станции', garageAlt: 'Танк в ангаре Steel Warden', languages: 'Язык', skip: 'К режимам игры',
     },
     en: {
-      studio:'View in 3D',catalog:'3D gallery · 63',update:'v38.1 · Rebirth',balance: 'Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.',
+      studio:'View in 3D',catalog:'3D gallery · 63',update:'v39 · Cinematic graphics',balance: 'Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.',
       modes: 'Modes', garage: 'Your tank', footage: 'Game footage', play: 'Play',
-      eyebrow: 'V38.1  /  REBIRTH',
+      eyebrow: 'V39  /  COMPARE GRAPHICS',
       intro: 'Four arenas, four modes and two teams of six. Fire your jump jets, cross the gap and pass the ball.',
       watch: 'Watch overview', note: 'No account required. Touch controls or keyboard and mouse.',
       scene: '01 / NORTH STATION', sceneNote: 'Actual frame from a local WebGL build',
@@ -35,7 +35,7 @@
       descriptions: ['Destroy three enemy tanks in five minutes.', 'Survive three waves with a short repair between them.', 'Hold the base for 90 seconds and keep enemies outside.', 'Fight bots in teams of three. Reach 10 eliminations.', 'Capture A, B and C. Hold them to reach 100 points.'],
       network: 'Share the arena', networkText: 'Open Rooms, then Titans. Pick Capture the Flag, Rugby, Siege or Juggernaut. Find nine finishes for guns, hulls and modules in the workshop.',
       garageTitle: 'Build your tank', garageText: 'A light hull or more armour? Rapid fire or a heavy shot? Compare equipment, choose a turret and complete your tank with modules.',
-      garageCaption: '02 / GARAGE · Steel Warden v38.1', garageAction: 'Build your tank',
+      garageCaption: '02 / GARAGE · Steel Warden v39.0.1', garageAction: 'Build your tank',
       footageTitle: 'From the garage to the arena.', footageText: 'North Station and two more Steel Front arenas.',
       montage: '14 seconds · Screenshots from Steel Warden v35.',
       videoFallback: 'Your browser does not support video.', download: 'Open MP4',
@@ -49,7 +49,7 @@
   const background = ['unity-canvas', 'unity-loading-bar'].map(id => document.getElementById(id)).filter(Boolean);
   const restoreBackground = background.map(el => ({el, inert: el.inert, hidden: el.getAttribute('aria-hidden')}));
   background.forEach(el => { el.inert = true; el.setAttribute('aria-hidden', 'true'); });
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'landing.css?v=38.1'; document.head.append(css);
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'landing.css?v=39.0.1'; document.head.append(css);
   const page = document.createElement('main'); page.id = 'tanki-landing';
   page.innerHTML = `
     <a class="sw-skip" href="#sw-modes" data-copy="skip"></a>
@@ -57,7 +57,7 @@
       <nav class="sw-nav"><a href="#sw-modes" data-copy="modes"></a><a href="#sw-garage" data-copy="garage"></a><a href="#sw-footage" data-copy="footage"></a></nav>
       <div class="sw-languages"><button type="button" data-lang="ru">RU</button><button type="button" data-lang="en">EN</button></div>
     </header>
-    <section class="sw-hero sw-wrap" id="sw-home"><div class="sw-hero-copy"><p class="sw-kicker" data-copy="eyebrow"></p><h1>STEEL<br><span>WARDEN</span></h1><p class="sw-intro" data-copy="intro"></p>
+    <section class="sw-hero sw-wrap" id="sw-home"><div class="sw-hero-copy"><button type="button" class="sw-kicker sw39-link" aria-haspopup="dialog" data-copy="eyebrow"></button><h1>STEEL<br><span>WARDEN</span></h1><p class="sw-intro" data-copy="intro"></p>
       <div class="sw-actions"><button class="sw-button" type="button" data-play><span data-copy="play"></span><span class="sw-arrow" aria-hidden="true"></span></button><a class="sw-text-button" href="catalog/" data-copy="catalog"></a></div><div><a class="sw-text-button" href="#sw-footage"><span aria-hidden="true">▷</span> <span data-copy="watch"></span></a></div><p class="sw-note" data-copy="note"></p></div>
       <img class="sw-cover" src="media/titan37.webp?v=38.1" alt="" fetchpriority="high">
     </section>
@@ -82,7 +82,7 @@
     if (opened) return; opened = true;
     page.querySelector('video').pause();
     page.querySelectorAll('[data-play]').forEach(el => { el.disabled = true; });
-    const script = document.createElement('script'); script.src = 'auth.js?v=38.1';
+    const script = document.createElement('script'); script.src = 'auth.js?v=39.0.1';
     script.onload = () => { restoreBackground.forEach(({el, inert, hidden}) => { el.inert = inert; if(hidden === null)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden', hidden); }); document.dispatchEvent(new Event('tanki-landing-close')); page.remove(); };
     script.onerror = () => { opened = false; script.remove(); const error = page.querySelector('.sw-load-error'); error.hidden = false; error.textContent = copy[language].error + ' ' + copy[language].retry; page.querySelectorAll('[data-play]').forEach(el => { el.disabled = false; }); error.scrollIntoView({ block: 'center' }); };
     document.body.append(script);
@@ -90,5 +90,9 @@
   page.querySelectorAll('[data-play]').forEach(el => el.addEventListener('click', openGame));
   page.querySelectorAll('[data-lang]').forEach(el => el.addEventListener('click', () => { language = el.dataset.lang; try { localStorage.setItem('tanki.language', language); } catch {} labels(); }));
   labels();
+  const cinema = new URLSearchParams(location.search);
+  page.querySelector('.sw39-link').onclick = () => window.wardenPilot.preview39('StationBattle');
+  if (cinema.has('cinema') && !cinema.has('auth') && !window.wardenResumeGarage)
+    window.wardenPilot.preview39(cinema.get('cinema'));
   if (window.wardenResumeGarage || new URLSearchParams(location.search).has('auth')) openGame();
 })();

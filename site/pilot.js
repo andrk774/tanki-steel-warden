@@ -11,7 +11,7 @@
  const light=handheld||economical;
  const defaults={keys:['KeyW','KeyS','KeyA','KeyD','Space','Digit1','Digit2','Digit3','Digit4','KeyP'],
   sensitivity:100,dead:18,scale:100,touch:handheld,left:false,invert:false,
-  reverseTurn:false,precision:45,diagnostics:true,centerDot:false,flash:100,motion:100,text:100,fps:handheld?60:economical?30:60,focus:false,thermal:false,night:false,adaptive:true,shadows:light?0:1,range:light?140:180,low:light};
+  signals:true,reverseTurn:false,precision:45,diagnostics:true,centerDot:false,flash:100,motion:100,text:100,fps:handheld?60:economical?30:60,focus:false,thermal:false,night:false,adaptive:true,shadows:light?0:1,range:light?140:180,low:light,cinema:light?0:1};
  const labels=()=>[tr('Вперёд','Forward'),tr('Назад','Reverse'),tr('Влево','Left'),tr('Вправо','Right'),tr('Выстрел','Fire'),'1','2','3','4',tr('Меню','Menu')];
  const load=()=>{try{return JSON.parse(localStorage.getItem('warden.pilot.3'))||{};}catch{return {};}};
  const pref={...defaults,...load()};
@@ -21,7 +21,7 @@
     new Set(pref.keys).size!==defaults.keys.length||
     !pref.keys.every(k=>typeof k==='string'&&/^(Key[A-Z]|Digit[0-9]|Space|Numpad[0-9])$/.test(k)))pref.keys=defaults.keys.slice();
  for(const [k,min,max] of [['sensitivity',50,160],['dead',5,45],['scale',70,140],['precision',20,80],
-     ['flash',0,100],['motion',0,100],['text',90,120],['shadows',0,2],['range',130,440]]){
+     ['flash',0,100],['motion',0,100],['text',90,120],['shadows',0,2],['range',130,440],['cinema',0,2]]){
   if(!Number.isInteger(pref[k])||pref[k]<min||pref[k]>max)pref[k]=defaults[k];
  }
  if(![30,45,60,75,90].includes(pref.fps))pref.fps=defaults.fps;
@@ -39,6 +39,196 @@
  const heat=btn(tr('ИК','IR'),()=>toggleOptic('thermal')),night=btn(tr('Ночь','Night'),()=>toggleOptic('night'));
  heat.setAttribute('aria-label',tr('Тепловизор','Thermal vision'));
  optics.append(heat,night);document.body.append(optics);
+ // One palette per climate. Only the game buffer is graded, never the DOM controls.
+ const views39={
+  StationBattle:["Северная станция","North Station","rail"],
+  AuroraBattle:["Радар «Аврора»","Aurora Array","frost"],
+  GlacierBattle:["Ледовая переправа","Glacier Crossing","frost"],
+  BreakwaterBattle:["Ледовый порт","Ice Harbor","frost"],
+  MesaBattle:["Медный каньон","Copper Canyon","dune"],
+  SandboxBattle:["Sandbox","Sandbox","day"],
+  FoundryBattle:["Литейная","Foundry","forge"],
+  PolarBattle:["Полярная база","Polar Base","frost"],
+  RuinsBattle:["Мёртвый город","Dead City","dune"],
+  ForestBattle:["Лесной рубеж","Forest Line","forest"],
+  VolcanoBattle:["Вулкан","Volcano","forge"],
+  PortBattle:["Порт","Port","river"],
+  HeliosBattle:["Гелиос","Helios","dune"],
+  LockBattle:["Шлюз","Lock","river"],
+  PripyatBattle:["Припять","Pripyat","forest"],
+  ChernobylBattle:["Чернобыль","Chernobyl","forest"],
+  NeonBattle:["Неоновый мегаполис","Neon Metropolis","urban"],
+  QuarryBattle:["Карьер","Quarry","dune"],
+  Atlas1:["Atlas · Песчаный рубеж","Atlas · Sand Line","dune"],
+  Atlas2:["Atlas · Промзона","Atlas · Industrial Park","river"],
+  Atlas3:["Atlas · Цитадель","Atlas · Citadel","day"],
+  Atlas4:["Atlas · Арктика","Atlas · Arctic","frost"],
+  Atlas5:["Atlas · Мегаполис","Atlas · Metropolis","urban"],
+  Atlas6:["Atlas · Припять","Atlas · Pripyat","forest"],
+  Atlas7:["Atlas · Вулкан","Atlas · Volcano","forge"],
+  Sector0:["6×6 · Литейный цех","6×6 · Foundry","forge"],
+  Sector1:["6×6 · Северный док","6×6 · North Dock","frost"],
+  Sector2:["6×6 · Янтарный карьер","6×6 · Amber Quarry","dune"],
+  Sector3:["6×6 · Нулевая орбита","6×6 · Zero Orbit","orbit"],
+  Level1:["Полигон 1","Range 1","day"],
+  Level2:["Полигон 2","Range 2","day"]
+ };
+ const looks39={
+  rail:  ['contrast(1.105) saturate(1.13) brightness(1.025)','#62ccff30','#ffad5218','snow'],
+  frost: ['contrast(1.085) saturate(1.09)','#65dfff26','#22568d22','snow'],
+  urban: ['contrast(1.06) saturate(1.21) brightness(1.07)','#8d6aff25','#21cfff25','mist'],
+  forge: ['contrast(1.085) saturate(1.15) brightness(1.04)','#5e539d20','#ff641727','ember'],
+  dune:  ['contrast(1.09) saturate(1.07) sepia(.08)','#558ed422','#ffb44424','dust'],
+  river: ['contrast(1.085) saturate(1.13)','#80eff522','#2d628d22','mist'],
+  forest:['contrast(1.08) saturate(1.12) sepia(.05)','#d6ee8421','#16635c24','pollen'],
+  day:   ['contrast(1.095) saturate(1.12)','#58b7ff20','#ffc46c1c','dust'],
+  orbit: ['contrast(1.06) saturate(1.2) brightness(1.09)','#7354ed29','#51fdd71a','stars']
+ };
+ const reduced39=matchMedia('(prefers-reduced-motion: reduce)');
+ const film39=el('div',null,'sw39-air sw39-live');
+ film39.setAttribute('aria-hidden','true');film39.hidden=true;
+ document.body.append(film39);
+ // Sparse, seamless 224px tiles. One compositor animation, no polling loop or second WebGL context.
+ const tiles39=new Map();
+ function particles39(kind){
+  if(tiles39.has(kind))return tiles39.get(kind);
+  const [color,count,rise]={
+   snow:['#e5f7ff',13,false],mist:['#a5e4ff',6,true],ember:['#ffb75d',8,true],
+   dust:['#ffdf9b',8,true],pollen:['#fcffa6',7,true],stars:['#baeeff',9,false]
+  }[kind];
+  let svg='<svg xmlns="http://www.w3.org/2000/svg" width="224" height="224" fill="'+color+'">';
+  for(let i=0;i<count;i++){
+   const x=8+(i*71+i*i*13)%205,y=8+(i*117+i*i*7)%204,r=kind==='mist'?2:.7+(i%4)*.27;
+   svg+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" opacity="'+(.25+(i%3)*.22)+'"/>';
+   if(kind==='ember'||kind==='stars')svg+='<circle cx="'+x+'" cy="'+y+'" r="4" opacity=".1"/>';
+  }
+  const tile=['url("data:image/svg+xml,'+encodeURIComponent(svg+'</svg>')+'")',rise?'reverse':'normal',
+   kind==='snow'?'5s':kind==='stars'?'32s':kind==='mist'?'20s':'12s'];
+  tiles39.set(kind,tile);return tile;
+ }
+ function grade39(surface,air,key,tier,moving,night=false){
+  if(!tier){
+   surface.style.removeProperty('--sw39-grade');surface.removeAttribute('data-grade');
+   air.hidden=true;air.removeAttribute('data-wind');return;
+  }
+  const [grade,sky,ground,kind]=looks39[views39[key][2]];
+  surface.dataset.grade=key;
+  surface.style.setProperty('--sw39-grade',night?'brightness(1.06) saturate(1.12)':grade);
+  air.hidden=tier<2;
+  if(air.hidden||!moving)air.removeAttribute('data-wind');
+  if(air.hidden)return;
+  air.style.setProperty('--zenith',sky);air.style.setProperty('--bounce',ground);
+  if(moving){
+   const [tile,flow,duration]=particles39(kind);
+   air.style.setProperty('--motes',tile);air.style.setProperty('--flow',flow);
+   air.style.setProperty('--period',duration);air.dataset.wind=kind;
+  }
+ }
+ let scene39='',view39='',isNight39=false,running39=false,pressure39=0,slow39=0,fast39=0,last39;
+ function apply39(){
+  const active=running39&&!document.hidden&&view39&&!pref.thermal&&!pref.night;
+  const tier=active?Math.max(0,pref.cinema-pressure39):0;
+  grade39(canvas(),film39,view39,tier,!reduced39.matches&&pref.motion>0&&!pref.focus,isNight39);
+ }
+ function reset39(){
+  pressure39=slow39=fast39=0;last39=window.wardenMetrics;
+  apply39();
+ }
+ function sample39(on){
+  const playing=!!on,stats=window.wardenMetrics;
+  if(playing!==running39){running39=playing;apply39();}
+  if(!playing||stats===last39||!stats||!pref.adaptive||!pref.cinema||document.hidden)return;
+  last39=stats;
+  const ratio=stats.fps/Math.min(60,pref.fps);
+  if(!Number.isFinite(ratio)||ratio<=0)return;
+  slow39=ratio<.84?slow39+1:0;fast39=ratio>=.96?fast39+1:0;
+  if(slow39>=2||ratio<.55){
+   const next=Math.min(pref.cinema,pressure39+(ratio<.55?2:1));slow39=0;
+   if(next!==pressure39){pressure39=next;apply39();}
+  }else if(fast39>=6&&pressure39){
+   pressure39--;fast39=0;apply39();
+  }
+ }
+ function match39(cup){
+  if(!cup||!scene39)return;
+  let key=scene39;
+  if(scene39==='HeliosBattle'&&cup.atlas)key=cup.atlas===8?'Sector'+(cup.sector||0):'Atlas'+cup.atlas;
+  const night=!!cup.night||cup.operation===4;
+  if(!Object.hasOwn(views39,key)||view39===key&&isNight39===night)return;
+  isNight39=night;view39=key;apply39();
+ }
+ window.addEventListener('tanki-scene',()=>{
+  const key=(document.body.dataset.tankiScene||'').replace(/^Level ([12])$/,'Level$1');
+  scene39=Object.hasOwn(views39,key)?key:'';
+  view39=scene39;isNight39=false;
+  // Legacy ranges have no WardenDials feed. Other maps wait for the first live HUD.
+  running39=key==='Level1'||key==='Level2';
+  reset39();
+ });
+ window.addEventListener('pilot-settings',reset39);
+ document.addEventListener('visibilitychange',apply39);
+ reduced39.addEventListener?.('change',apply39);
+ function names39(){
+  return [tr('Эко','Eco'),tr('Цвет','Color'),tr('Кино','Cinema')];
+ }
+ function controls39(current,change){
+  const group=el('div',null,'sw39-options');
+  group.setAttribute('role','group');group.setAttribute('aria-label',tr('Эффекты боя','Battle effects'));
+  const paint=value=>Array.from(group.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===value)));
+  names39().forEach((name,i)=>group.append(btn(name,()=>{paint(i);change(i);})));
+  paint(current);return group;
+ }
+ function setTier39(value){
+  pref.cinema=value;save();
+  if(modal.open&&tab===2){
+   body.querySelectorAll('.sw39-options button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===value)));
+   body.querySelectorAll('.pilot-presets button').forEach(b=>b.refreshPreset());
+  }
+ }
+ function preview39(initial){
+  if(document.querySelector('.sw39-gallery'))return;
+  const panel=el('dialog',null,'sw39-gallery'),top=el('header'),heading=el('h2',tr('Кинематографическая графика','Cinematic graphics'));
+  const exit=btn('×',()=>panel.close());
+  panel.setAttribute('aria-labelledby','sw39-title');heading.id='sw39-title';
+  exit.setAttribute('aria-label',tr('Закрыть','Close'));
+  const choose=el('select'),stage=el('div',null,'sw39-stage'),base=el('img'),effect=el('div',null,'sw39-effect');
+  const photo=el('img'),air=el('div',null,'sw39-air'),line=el('span',null,'sw39-line');
+  const before=el('b',tr('Исходный кадр','Original')),after=el('b'),split=el('input');
+  const help=el('small',tr('Потяните разделитель, чтобы сравнить обработку кадра.','Drag the divider to compare the two looks.'));
+  choose.setAttribute('aria-label',tr('Локация','Location'));
+  for(const [key,[ru,en]] of Object.entries(views39))choose.add(new Option(tr(ru,en),key));
+  choose.value=Object.hasOwn(views39,initial)?initial:'StationBattle';
+  base.alt=photo.alt='';effect.setAttribute('aria-hidden','true');
+  let tier=2;
+  function paint(){
+   after.textContent=names39()[tier];
+   grade39(photo,air,choose.value,tier,!reduced39.matches&&pref.motion>0);
+  }
+  function show(){
+   const url='media/fronts/'+choose.value+'.webp';
+   base.src=photo.src=url;paint();
+  }
+  Object.assign(split,{type:'range',min:0,max:100,value:44});
+  split.setAttribute('aria-label',tr('Доля исходного кадра','Original image share'));
+  split.oninput=()=>stage.style.setProperty('--split',split.value+'%');
+  split.oninput();choose.onchange=show;
+  const controls=controls39(tier,value=>{tier=value;paint();});
+  const apply=btn(tr('Применить в боях','Apply in battle'),()=>{setTier39(tier);panel.close();});
+  apply.className='sw39-apply';
+  const bottom=el('footer');bottom.append(controls,apply);
+  top.append(heading,exit);effect.append(photo,air);stage.append(base,effect,line,before,after,split);
+  panel.append(top,choose,stage,help,bottom);
+  panel.onclose=()=>panel.remove();
+  document.body.append(panel);show();panel.showModal();
+ }
+ function graphics39(){
+  const box=el('div',null,'sw39-tools'),label=el('strong',tr('Эффекты боя','Battle effects'));
+  const preview=btn(tr('Сравнить на карте','Compare on a map'),()=>preview39(view39));
+  box.append(label,preview,controls39(pref.cinema,setTier39),
+   el('small',tr('Эко отключает обработку. Цвет меняет палитру карты. Кино добавляет подсветку краёв и частицы. С оптикой эффекты отключены.',
+    'Eco turns processing off. Color grades the scene. Cinema adds edge lighting and particles. Vision modes bypass these effects.')));
+  body.append(box);
+ }
  function paintOptics(){
   heat.textContent=tr('ИК','IR');night.textContent=tr('Ночь','Night');
   heat.setAttribute('aria-label',tr('Тепловизор','Thermal vision'));
@@ -64,26 +254,44 @@
   if(overlay.hidden){net.hidden=true;clear();}
  }
  window.addEventListener('tanki-scene',touchLayout);
+ // Stick geometry is stable during a drag until the viewport or controls change.
+ let layoutEpoch=0;
+ const invalidateSticks=()=>layoutEpoch++;
+ window.addEventListener('resize',invalidateSticks);
+ window.addEventListener('pilot-settings',invalidateSticks);
+ window.addEventListener('tanki-scene',invalidateSticks);
+ const axis=(n,dead=pref.dead/100)=>Math.abs(n)<dead?0:Math.sign(n)*Math.min(1,(Math.abs(n)-dead)/(1-dead));
  function pad(label,cls,move,end){
   const b=el('button',label,cls);overlay.append(b);
-  let id=null;
+  let id=null,rect,epoch=-1,lastX,lastY;
+  const stick=cls==='drive'||cls==='aim';
   const labelPair={drive:['Движение','Drive'],aim:['Прицел','Aim'],shoot:['Огонь','Fire']}[cls];
   if(labelPair)b.setAttribute('aria-label',tr(...labelPair));
-  b.onpointerdown=e=>{e.preventDefault();if(id!==null)return;id=e.pointerId;b.setPointerCapture(id);canvas()?.focus();move(e,b);};
-  b.onpointermove=e=>{if(id===e.pointerId)move(e,b);};
-  b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{if(id===e.pointerId){id=null;b.style.removeProperty('--stick-x');b.style.removeProperty('--stick-y');end();}};
+  function update(e){
+   if(id!==e.pointerId)return;
+   if(!rect||epoch!==layoutEpoch){rect=b.getBoundingClientRect();epoch=layoutEpoch;}
+   if(!rect.width||!rect.height)return;
+   const x=axis((e.clientX-rect.left)*2/rect.width-1),y=axis(1-(e.clientY-rect.top)*2/rect.height);
+   move(x,y);
+   const scale=72/Math.max(1,Math.hypot(x,y)),px=Math.round(scale*x),py=Math.round(-scale*y);
+   if(px!==lastX){b.style.setProperty('--stick-x',px+'%');lastX=px;}
+   if(py!==lastY){b.style.setProperty('--stick-y',py+'%');lastY=py;}
+  }
+  b.onpointerdown=e=>{
+   e.preventDefault();if(id!==null)return;
+   id=e.pointerId;b.setPointerCapture(id);canvas()?.focus();
+   if(stick)update(e);else move();
+  };
+  if(stick)b.onpointermove=update;
+  b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{
+   if(id!==e.pointerId)return;
+   id=null;rect=lastX=lastY=undefined;
+   if(stick){b.style.removeProperty('--stick-x');b.style.removeProperty('--stick-y');}
+   end();
+  };
  }
- const axis=(n,dead=pref.dead/100)=>Math.abs(n)<dead?0:Math.sign(n)*Math.min(1,(Math.abs(n)-dead)/(1-dead));
- function stick(e,b){
-  const r=b.getBoundingClientRect();
-  const x=axis((e.clientX-r.left)*2/r.width-1),y=axis(1-(e.clientY-r.top)*2/r.height);
-  const scale=72/Math.max(1,Math.hypot(x,y));
-  b.style.setProperty('--stick-x',Math.round(scale*x)+'%');
-  b.style.setProperty('--stick-y',Math.round(-scale*y)+'%');
-  return [x,y];
- }
- pad('↕ ↔','drive',(e,b)=>{[touch.turn,touch.drive]=stick(e,b);},()=>{touch.drive=touch.turn=0;});
- pad('◎','aim',(e,b)=>{[touch.x,touch.y]=stick(e,b);touch.aim=true;},()=>{});
+ pad('↕ ↔','drive',(x,y)=>{touch.turn=x;touch.drive=y;},()=>{touch.drive=touch.turn=0;});
+ pad('◎','aim',(x,y)=>{touch.x=x;touch.y=y;touch.aim=true;},()=>{});
  pad('✦','shoot',()=>touch.fire=true,()=>touch.fire=false);
  for(let i=0;i<4;i++)pad(String(i+1),'mod mod'+i,()=>tapped|=1<<i,()=>{});
  // Instruments stay at screen resolution regardless of the 3D render scale.
@@ -141,39 +349,60 @@
  let captureTask='',sector38='',pilot38='';
  const pointer38=el('i');pointer38.hidden=true;pointer38.className='target38';
  pointer38.setAttribute('aria-hidden','true');objective.append(pointer38);
- function task38(p){
+ // Read existing match snapshots. The server remains authoritative for
+ // scoring, carrier location, reset deadlines and the visibility of tanks.
+ const sectorsRu=['Литейный цех','Северный док','Янтарный карьер','Нулевая орбита'];
+ const sectorsEn=['Foundry','North Dock','Amber Quarry','Zero Orbit'];
+ function navigateTo(me,pos,label){
+  if(!Number.isFinite(pos?.x)||!Number.isFinite(pos?.z)||!Number.isFinite(me.aim)||
+     !Number.isFinite(me.x)||!Number.isFinite(me.z)){
+   if(!pointer38.hidden)pointer38.hidden=true;
+   return label;
+  }
+  const x=pos.x-me.x,z=pos.z-me.z;
+  const distance=Math.round(Math.hypot(x,z));
+  if(distance){
+   const angle=Math.round((Math.atan2(x,z)-me.aim)*18/Math.PI)*10;
+   if(angle!==pointer38.angle){pointer38.angle=angle;pointer38.style.transform='rotate('+angle+'deg)';}
+   if(pointer38.hidden)pointer38.hidden=false;
+  }else if(!pointer38.hidden)pointer38.hidden=true;
+  return label+' · '+distance+tr(' м',' m');
+ }
+ function task38(p,me){
   const c=p.cup;
   sector38='';
-  if(!c||c.operation||p.scores?.length!==2)return '';
+  if(!c||c.operation||p.scores?.length!==2||observer||!me||me.hp<=0||p.finished||
+     p.warming||p.started===false||!(me.team===0||me.team===1)){
+   if(!pointer38.hidden)pointer38.hidden=true;
+   return '';
+  }
   const score=p.scores[0]+' – '+p.scores[1];
-  if(c.atlas!==8)return tr('Захват флага','Capture the flag')+'   '+score+tr('   /   до 3','   /   first to 3');
-  const me=p.players?.find(t=>t.id===pilot38);
-  sector38=tr(['Литейный цех','Северный док','Янтарный карьер','Нулевая орбита'],['Foundry','North Dock','Amber Quarry','Zero Orbit'])[c.sector||0]+'    '+score;
-  if(!me){pointer38.hidden=true;return c.title||'';}
-  const arrow=pos=>{
-   if(!pos){pointer38.hidden=true;return '';}
-   const x=pos.x-me.x,z=pos.z-me.z;
-   const a=Math.atan2(x,z)-me.aim;
-   if(pointer38.hidden)pointer38.hidden=false;
-   const angle=Math.round(a*18/Math.PI)*10;
-   if(angle!==pointer38.angle){pointer38.angle=angle;pointer38.style.transform='rotate('+angle+'deg)';}
-   return ' · '+Math.round(Math.hypot(x,z))+tr(' м',' m');
-  };
-  if(c.sport===1){
+  sector38=(c.atlas===8?tr(sectorsRu,sectorsEn)[c.sector||0]:tr('Флаги','CTF'))+'   '+score;
+  const team=me.team,home=c.flags?.[team],foe=c.flags?.[1-team];
+  if(c.sport===1&&c.ball){
    const mine=c.ball.bearer===me.id;
    const ally=p.players.find(a=>a.id===c.ball.bearer);
-   return (mine?tr('Мяч на базу врага','Score at enemy base'):ally?.team===me.team?tr('Прикройте мяч','Escort carrier'):tr('Заберите мяч','Get the ball'))+arrow(mine?c.flags[1-me.team].home:ally||c.ball.pos);
+   return navigateTo(me,mine?foe?.home:c.ball.pos,mine?tr('К воротам','Score'):ally?.team===team?tr('Прикройте','Escort'):tr('Мяч','Ball'));
   }
-  if(c.sport===2){
-   const pct=Math.round(Math.abs(c.progress)*100);
-   return (c.contested?tr('Спор за точку','Contested'):c.owner===me.team?tr('Удерживайте','Hold'):tr('Захватите','Capture'))+' '+pct+'%'+arrow(c.zone);
+  if(c.sport===2&&c.zone){
+   const pct=Math.round(Math.abs(c.progress||0)*100);
+   return navigateTo(me,c.zone,(c.contested?tr('Спор','Contested'):c.owner===team?tr('Держите','Hold'):tr('Захват','Capture'))+' '+pct+'%');
   }
-  if(c.sport===3){
-   const rival=p.players.find(a=>a.id===c.champions[1-me.team]);
-   return (c.champions[me.team]===me.id?tr('Вы джаггернаут','You are champion'):tr('Уничтожьте лидера','Hunt champion'))+arrow(rival);
+  if(c.sport===3&&c.champions){
+   const rival=p.players.find(a=>a.id===c.champions[1-team]);
+   if(!rival)pointer38.hidden=true;
+   return navigateTo(me,rival,c.champions[team]===me.id?tr('Вы лидер','Lead'):tr('К лидеру','Hunt'));
   }
-  const goal=c.flags[1-me.team],held=goal.bearer===me.id;
-  return (held?tr('На свою базу','Return home'):tr('Захват флага','Capture the flag'))+arrow(held?c.flags[me.team].home:goal.pos);
+  if(c.sport||!home||!foe){pointer38.hidden=true;return c.title||'';}
+  const carrying=foe.bearer===me.id;
+  if(home.bearer||home.reset>0){
+   if(carrying)sector38=tr('Сдача закрыта','Base locked')+'   '+score;
+   return navigateTo(me,home.pos,home.bearer?tr('Перехват','Intercept'):
+    tr('Верните ','Return ')+Math.ceil(home.reset)+tr('с','s'));
+  }
+  if(carrying)return navigateTo(me,home.home,tr('На базу','Home'));
+  if(foe.bearer)return navigateTo(me,foe.pos,tr('Прикройте','Escort'));
+  return navigateTo(me,foe.pos,foe.reset>0?tr('Подберите','Recover'):tr('За флагом','Get flag'));
  }
  function hideDials(){
   if(cockpit.hidden)return;
@@ -186,6 +415,7 @@
  }
  window.addEventListener('tanki-scene',()=>{captureTask=sector38='';pointer38.hidden=true;hideDials();});
  window.wardenDials=(on,hp,max,shield,cap,reload,weapon,state,map,task,time,modules)=>{
+  sample39(on);
   if(!on){hideDials();return;}
   if(cockpit.hidden)cockpit.hidden=false;
   cockpit.classList.toggle('touch',pref.touch);
@@ -200,6 +430,13 @@
    const [pad,tile]=moduleDials[i],id=value>>9,seconds=value&255,active=value>=0&&!!(value&256);
    const key=pref.keys[5+i],locale=document.documentElement.lang;
    if(tile.lastValue===value&&tile.lastKey===key&&tile.lastLocale===locale)return;
+   const old=tile.lastValue;
+   if(pref.signals&&old>=0&&value>=0&&(old>>9)===id&&(old&511)&&!(value&511)&&
+      pref.flash>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const target=pref.touch?pad:tile;
+    target.animate?.([{boxShadow:'inset 0 0 0 3px rgba(100,242,208,'+(pref.flash/100)+')'},
+     {boxShadow:'inset 0 0 0 0 transparent'}],{duration:460,easing:'ease-out'});
+   }
    tile.lastValue=value;tile.lastKey=key;tile.lastLocale=locale;
    const name=tr(...(slotNames[id]||['—','—']));
    const status=seconds?seconds+tr('с','s'):'';
@@ -254,19 +491,25 @@
  function gamepad(){
   try{return navigator.getGamepads?.()?.[0];}catch{return null;}
  }
+ // Avoid transient arrays and closures in the Unity input poll. The public
+ // read() result remains an independent 18-number snapshot for callers.
+ const padActions=[0,1,2,3,9],idleAxes=[];
+ const down=(n,key)=>Number(held.has(pref.keys[n])||held.has(key));
  function read(){
-  const pad=active()?gamepad():null,a=pad?.axes||[],pressed=i=>!!pad?.buttons[i]?.pressed;
-  let bits=0;[0,1,2,3,9].forEach((b,i)=>{if(pressed(b))bits|=1<<i;});
+  const pad=active()?gamepad():null,a=pad?.axes||idleAxes,buttons=pad?.buttons;
+  let bits=0;
+  if(buttons)for(let i=0;i<padActions.length;i++){
+   if(buttons[padActions[i]]?.pressed)bits|=1<<i;
+  }
   const clicks=(bits&~gamepadButtons)|tapped;gamepadButtons=bits;tapped=0;
-  const down=(n,key)=>Number(held.has(pref.keys[n])||held.has(key));
   const x=axis(a[2]||0),y=axis(-(a[3]||0));
-  if(x||y)Object.assign(touch,{aim:true,x,y});
-  const precision=held.has('ShiftLeft')||held.has('ShiftRight')||pressed(6);
+  if(x||y){touch.aim=true;touch.x=x;touch.y=y;}
+  const precision=held.has('ShiftLeft')||held.has('ShiftRight')||buttons?.[6]?.pressed;
   const speed=precision?Math.min(80,Math.max(20,Number(pref.precision)||45))/100:1;
   const drive=speed*(down(0,'ArrowUp')-down(1,'ArrowDown')||touch.drive||axis(-(a[1]||0)));
   const turn=speed*(down(3,'ArrowRight')-down(2,'ArrowLeft')||touch.turn||axis(a[0]||0));
   return [drive,pref.reverseTurn&&drive<0&&turn?-turn:turn,
-   Number(held.has(pref.keys[4])||touch.fire||pressed(7)),clicks|(pref.focus?64:0)|(pref.centerDot?128:0)|(pref.thermal?256:0)|(pref.night?512:0),Number(touch.aim),touch.x,touch.y,
+   Number(held.has(pref.keys[4])||touch.fire||!!buttons?.[7]?.pressed),clicks|(pref.focus?64:0)|(pref.centerDot?128:0)|(pref.thermal?256:0)|(pref.night?512:0),Number(touch.aim),touch.x,touch.y,
    pref.sensitivity/100,pref.invert?-1:1,pref.flash/100,pref.motion/100,pref.text/100,pref.fps,
    Number(pref.adaptive),pref.shadows,pref.range,Number(pref.low),jitter];
  }
@@ -298,6 +541,8 @@
    const b=btn(label,()=>{tab=i;render();nav.children[i].focus();});b.setAttribute('aria-pressed',String(tab===i));nav.append(b);
   });
   if(tab===0){
+   body.append(debrief());
+   body.append(el('p',tr('Shift + K — снимок PNG  ·  K — запись до 30 с','Shift + K for a PNG  ·  K for a clip up to 30 s')));
    labels().forEach((name,i)=>{
     const b=btn(keyNames()[i],()=>{focusKey=i;notice.textContent=tr('Нажмите клавишу или Esc для отмены','Press a key or Esc to cancel');});
     b.className='bind';row(i>=5&&i<=8?tr('Модуль ','Module ')+name:name,b);
@@ -324,17 +569,18 @@
     [tr('Детализация','Detail'),2,360,60,true,false],
     [tr('Ультра','Ultra'),2,440,90,true,false]
    ]){
-    const values={shadows,range,fps,adaptive,low};
+    const values={shadows,range,fps,adaptive,low,cinema:low?0:shadows};
     const preset=btn(label,()=>{Object.assign(pref,values);save();render();});
     preset.refreshPreset=()=>preset.setAttribute('aria-pressed',String(Object.entries(values).every(([k,v])=>pref[k]===v)));
     preset.refreshPreset();
     presets.append(preset);
    }
-   body.append(presets);
+   body.append(presets);graphics39();
    setting('focus',tr('Фокус в бою · F2','Battle focus · F2'));
    setting('thermal',tr('Тепловизор · V','Thermal vision · V'));
    setting('night',tr('Ночной режим · N','Night mode · N'));
    setting('centerDot',tr('Точка в прицеле','Reticle dot'));
+   setting('signals',tr('Серии и готовность модулей','Streaks and module cues'));
    setting('diagnostics',tr('Частота кадров и задержка','Frame rate and latency'));
    setting('flash',tr('Вспышки, %','Flashes, %'),0,100,5);
    setting('motion',tr('Отдача, %','Recoil, %'),0,100,5);
@@ -488,16 +734,18 @@
  let previous=0,jitter=0,rtt=0,last=0;
  const radial=el('details',null,'pilot-comms'),caption=el('summary'),tools=el('div');
  radial.hidden=true;radial.append(caption,tools);document.body.append(radial);
- let menuKey='',observer=false;
+ let menuKind,menuMatch,menuStep,menuDrill,menuLanguage,observer=false;
+ const isLocalTank=t=>t.id===pilot38;
  const send=data=>{
   if(window.tankiArena?.readyState===1)window.tankiArena.send(JSON.stringify(data));
   radial.open=false;canvas()?.focus();
  };
  function commands(p){
   const kind=p.finished&&p.captureLog?.length?'log':p.finished||observer?'':p.trainingStep>=0?'training':p.teamBattle&&p.points?.length?'team':'';
-  const key=[kind,p.match,p.trainingStep,p.drill,document.documentElement.lang].join('/');
-  if(key===menuKey)return;
-  menuKey=key;radial.hidden=!kind;tools.replaceChildren();radial.open=false;
+  const language=document.documentElement.lang;
+  if(kind===menuKind&&p.match===menuMatch&&p.trainingStep===menuStep&&p.drill===menuDrill&&language===menuLanguage)return;
+  menuKind=kind;menuMatch=p.match;menuStep=p.trainingStep;menuDrill=p.drill;menuLanguage=language;
+  radial.hidden=!kind;tools.replaceChildren();radial.open=false;
   if(kind==='log'){
    caption.textContent=tr('Ход захвата','Capture replay');
    const replay=el('output'),slider=el('input');
@@ -532,9 +780,101 @@
    });
   }
  }
- window.addEventListener('tanki-scene',()=>{radial.hidden=true;menuKey='';alert.hidden=true;net.hidden=true;window.wardenMetrics=null;});
+ window.addEventListener('tanki-scene',()=>{radial.hidden=true;menuKind=undefined;alert.hidden=true;net.hidden=true;window.wardenMetrics=null;});
 
 
+ // Personal debrief. Only final counters are kept on this device. Never
+ // write back to the match, inventory, league or account services.
+ let run=null;
+ const numberOf=n=>Number.isSafeInteger(n)&&n>=0?n:0;
+ const journalKey=()=> 'warden.debrief.1.'+(window.wardenProfile?.id||'local');
+ function pastGames(){
+  try{
+   const list=JSON.parse(localStorage.getItem(journalKey())||'[]');
+   if(Array.isArray(list))return list.filter(g=>typeof g?.match==='string'&&
+    [g.at,g.k,g.d,g.a,g.c,g.best].every(n=>Number.isSafeInteger(n)&&n>=0)&&g.at<=8640000000000000).slice(0,8);
+  }catch{}
+  return [];
+ }
+ function ratio(g){return ((g.k+g.a)/Math.max(1,g.d)).toFixed(2);}
+ function roundStats(p,me){
+  if(!me||observer||!p.match||p.warming||(!p.started&&!p.finished))return;
+  const k=numberOf(me.kills),d=numberOf(me.deaths),a=numberOf(me.assists),c=numberOf(me.captures);
+  if(!run||run.match!==p.match||run.me!==me.id||run.k>k||run.d>d){
+   run={match:p.match,me:me.id,k,d,chain:0,best:0,saved:false};
+  }
+  if(run.saved)return;
+  if(d!==run.d||me.hp<=0)run.chain=0;
+  else if(k>run.k){
+   run.chain+=k-run.k;
+   run.best=Math.max(run.best,run.chain);
+   if(pref.signals&&!p.finished&&run.chain>=2&&alert.hidden)
+    announce(tr('Серия · ','Streak · ')+run.chain);
+  }
+  run.k=k;run.d=d;
+  if(!p.finished)return;
+  run.saved=true;
+  const row={match:p.match,at:Date.now(),k,d,a,c,best:run.best};
+  const list=pastGames();
+  if(list.some(g=>g.match===p.match))return;
+  advanceGoals(row);
+  try{localStorage.setItem(journalKey(),JSON.stringify([row,...list].slice(0,8)));}catch{}
+ }
+ // Take the best single-round value for each objective. Retransmission
+ // and reconnect cannot award duplicate credit. No ranked rewards.
+ const dailyKey=()=>journalKey()+'.goals';
+ const dayAt=time=>new Date(time).toISOString().slice(0,10);
+ function today(time){
+  const day=dayAt(time);
+  try{
+   const item=JSON.parse(localStorage.getItem(dailyKey()));
+   if(item?.day===day)return {day,k:numberOf(item.k),a:numberOf(item.a),c:numberOf(item.c)};
+  }catch{}
+  return {day,k:0,a:0,c:0};
+ }
+ function advanceGoals(game){
+  const best=today(game.at);
+  for(const field of ['k','a','c'])best[field]=Math.max(best[field],game[field]);
+  try{localStorage.setItem(dailyKey(),JSON.stringify(best));}catch{}
+ }
+ function missionCard(){
+  const scores=today(Date.now()),card=el('section',null,'pilot-goals');
+  const tasks=[
+   ['k',3,tr('Уничтожить три машины','Destroy three vehicles')],
+   ['a',2,tr('Дважды помочь союзникам','Assist twice')],
+   ['c',1,tr('Выполнить захват','Score a capture')]
+  ];
+  const count=tasks.filter(([key,limit])=>scores[key]>=limit).length;
+  card.append(el('b',tr('Задачи дня','Daily goals')+'   ·   '+count+' / 3'),
+   el('small',tr('Каждая цель за один бой. Обновление в 00:00 UTC. Личный зачёт без наград.',
+   'Each goal in a single match. Resets at 00:00 UTC. Personal goals without rewards.')));
+  for(const [key,limit,label] of tasks){
+   const value=Math.min(scores[key],limit),line=el('div'),meter=el('progress');
+   meter.max=limit;meter.value=value;meter.setAttribute('aria-label',label);
+   line.append(el('span',label),el('strong',value===limit?'✓':value+' / '+limit),meter);
+   card.append(line);
+  }
+  return card;
+ }
+ function debrief(){
+  const details=el('details',null,'pilot-debrief'),games=pastGames();
+  const head=el('summary',tr('Журнал и задачи дня','Battle log & goals')+(games.length?'   ·   KDA '+ratio(games[0]):''));
+  details.append(head,missionCard());
+  details.append(el('p',tr('8 последних боёв на этом устройстве. KDA — сумма уничтожений и помощи, делённая на число потерь (минимум 1).','Last 8 battles on this device. KDA is kills plus assists divided by deaths, with a minimum divisor of 1.')));
+  if(!games.length)details.append(el('p',tr('Завершите первый бой.','Finish a battle to start your log.')));
+  for(const g of games){
+   const card=el('article');
+   card.append(el('b',new Date(g.at).toLocaleString(tr('ru-RU','en-GB'),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · KDA '+ratio(g)),
+    el('span',tr('Уничтожения / потери / помощь','Kills / deaths / assists')+'   '+g.k+' / '+g.d+' / '+g.a),
+    el('span',tr('Захваты ','Captures ')+g.c+tr('   ·   Лучшая серия ','   ·   Best streak ')+g.best));
+   details.append(card);
+  }
+  if(games.length)details.append(btn(tr('Очистить журнал и прогресс дня','Clear log and daily progress'),()=>{
+   try{localStorage.removeItem(journalKey());localStorage.removeItem(dailyKey());details.replaceWith(debrief());}catch{}
+  }));
+  return details;
+ }
+ const detailedPerf=new URLSearchParams(location.search).get('perf')==='1';
  function packet(p){
   window.wardenSkills38?.packet(p);
   const now=performance.now();
@@ -543,39 +883,109 @@
   if(p.type==='welcome'){pilot38=p.id;observer=!!p.observer;previous=jitter=rtt=last=0;window.wardenLastMap=p.map;}
   if(p.type==='pong')rtt=Math.round(now-p.sent);
   if(p.type!=='state')return;
-  captureTask=task38(p);
+  const me=observer?null:p.players?.find(isLocalTank);
+  match39(p.cup);
+  captureTask=task38(p,me);
+  roundStats(p,me);
   commands(p);
   if(previous&&now-previous<1000)jitter=.9*jitter+.1*Math.abs(now-previous-50);
   previous=now;
   if(!pref.diagnostics){net.hidden=true;return;}
   if(!last||now-last>=500){
-   net.hidden=false;last=now;
+   last=now;
    const fps=Math.round(window.wardenMetrics?.fps||0);
    if(typeof guestPilot!=='undefined'){
-    net.hidden=!fps||new URLSearchParams(location.search).get('perf')==='1';
-    net.textContent=fps+' FPS';
+    const hide=!fps||detailedPerf;
+    if(net.hidden!==hide)net.hidden=hide;
+    if(hide)return;
+    write(net,fps+' FPS');
     net.classList.toggle('unstable',fps>0&&fps<pref.fps*.75);
     net.title=tr('Кадры в секунду','Frames per second');
     return;
    }
+   if(net.hidden)net.hidden=false;
    net.textContent=(fps?fps+' FPS  ·  ':'')+'RTT '+(rtt||'—')+' ms  ±'+Math.round(jitter)+' · #'+p.tick;
    net.classList.toggle('unstable',rtt>=180||jitter>=55||fps>0&&fps<pref.fps*.75);
    net.title=tr('Кадры в секунду, задержка и разброс интервалов','Frame rate, round trip and jitter');
   }
  }
- window.wardenPilot={moduleNames:slotNames,skins(pairs){
+ window.wardenPilot={debrief,moduleNames:slotNames,skins(pairs){
   skins38=pairs;
   for(const [,tile] of moduleDials)tile.lastValue=undefined;
  },focus(enabled){
-  pref.focus=enabled;
+  pref.focus=enabled;apply39();
   try{localStorage.setItem('warden.pilot.3',JSON.stringify(pref));}catch{}
- },read,open,keyNames,packet,pref};
+ },cinemaFlags(){
+  const tier=Math.max(0,pref.cinema-pressure39);
+  return tier | (!reduced39.matches && pref.motion>0 && !pref.focus ? 4 : 0);
+ },read,open,keyNames,packet,pref,preview39};
 })();
 // Opt-in recording of the game canvas only. No microphone or screen permissions.
 (()=>{
  'use strict';
  let session=null,clipUrl='',timer;
  const bar=document.createElement('div');
+ // Canvas-only capture. Wait for a newly presented frame so that a
+ // WebGL buffer cleared after compositing cannot turn into a black PNG.
+ const ru=()=>document.documentElement.lang!=='en';
+ const barText=(a,b)=>ru()?a:b;
+ const optics=document.querySelector('.pilot-optics');
+ let snapshot=null;
+ const camera=document.createElement('button');
+ camera.type='button';camera.className='pilot-camera';
+ camera.setAttribute('aria-label',barText('Снимок боя','Take screenshot'));
+ camera.innerHTML='<svg width="22" height="20" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 5h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="11" r="4"/></svg>';
+ camera.onclick=()=>{photo();document.getElementById('unity-canvas')?.focus();};
+ optics?.append(camera);
+ function photo(){
+  if(session||clipUrl||snapshot||!/Battle$/.test(document.body.dataset.tankiScene||''))return;
+  const video=document.createElement('video');
+  const ticket={video};snapshot=ticket;camera.disabled=true;
+  function release(){
+   clearTimeout(ticket.timeout);
+   video.onloadeddata=video.onerror=null;
+   video.srcObject?.getTracks().forEach(track=>track.stop());
+   video.srcObject=null;
+   camera.disabled=false;snapshot=null;
+  }
+  function failed(){
+   if(snapshot!==ticket)return;
+   release();show(barText('Снимок недоступен в этом браузере','Screenshot unavailable in this browser'));
+   timer=setTimeout(clear,2800);
+  }
+  ticket.cancel=release;
+  try{
+   video.muted=true;video.playsInline=true;
+   video.srcObject=document.getElementById('unity-canvas').captureStream(12);
+   video.onerror=failed;
+   ticket.timeout=setTimeout(failed,4000);
+   video.onloadeddata=()=>{
+    if(snapshot!==ticket)return;
+    try{
+     const frame=document.createElement('canvas');
+     frame.width=video.videoWidth;frame.height=video.videoHeight;
+     if(!frame.width||!frame.height)return failed();
+     frame.getContext('2d').drawImage(video,0,0);
+     video.srcObject.getTracks().forEach(track=>track.stop());
+     frame.toBlob(blob=>{
+      if(snapshot!==ticket)return;
+      if(!blob)return failed();
+      release();
+      const link=document.createElement('a');
+      clipUrl=URL.createObjectURL(blob);
+      link.href=clipUrl;link.download='Steel-Warden-'+Date.now()+'.png';
+      link.textContent=barText('Сохранить снимок PNG','Save PNG');link.style.color='#83ffe7';
+      const dismiss=document.createElement('button');dismiss.type='button';
+      dismiss.textContent='×';dismiss.setAttribute('aria-label',barText('Закрыть','Close'));
+      dismiss.onclick=clear;dismiss.style.cssText='margin-left:12px;min-width:40px;min-height:38px';
+      show('');bar.append(link,dismiss);
+     },'image/png');
+    }catch{failed();}
+   };
+   video.play().catch(failed);
+  }catch{failed();}
+ }
+
  bar.id='warden-clip';
  bar.style.cssText='position:fixed;left:50%;bottom:14%;transform:translateX(-50%);background:#10232df5;border:1px solid #68dacf;border-radius:6px;padding:9px 15px;color:white;z-index:2147483600;font:600 14px system-ui';
  bar.hidden=true;document.body.appendChild(bar);
@@ -621,9 +1031,14 @@
   if(e.code!=='KeyK'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||
     e.target.closest?.('input,textarea,[contenteditable=true]')||document.querySelector('dialog[open]'))return;
   if(!/Battle$/.test(document.body.dataset.tankiScene||''))return;
-  if(session)stop();else if(!clipUrl)start();
+  if(e.shiftKey){photo();return;}
+  if(session)stop();else if(!clipUrl&&!snapshot)start();
  });
- window.addEventListener('tanki-scene',()=>{if(!/Battle$/.test(document.body.dataset.tankiScene||''))stop();});
+ window.addEventListener('tanki-scene',()=>{
+  snapshot?.cancel();
+  if(!/Battle$/.test(document.body.dataset.tankiScene||''))stop();
+ });
+ window.addEventListener('pagehide',()=>{snapshot?.cancel();stop();clear();});
 })();
 
 // Local, opt-in diagnostic. Unity reports actual game FPS. RAF deltas

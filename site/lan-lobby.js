@@ -4,13 +4,14 @@
   const maps={AuroraBattle:()=>text('Радар «Аврора»','Aurora Array'),GlacierBattle:()=>text('Ледовая переправа','Glacier Crossing'),StationBattle:()=>text('Северная станция','North Station'),BreakwaterBattle:()=>text('Ледовый порт','Ice Harbor'),MesaBattle:()=>text('Медный каньон','Copper Canyon'),SandboxBattle:'Sandbox',FoundryBattle:()=>text('Литейная','Foundry'),QuarryBattle:()=>text('Карьер','Quarry'),HeliosBattle:()=>text('Гелиос','Helios'),LockBattle:()=>text('Шлюз','Lock'),PripyatBattle:()=>text('Припять','Pripyat'),ChernobylBattle:()=>text('Чернобыль','Chernobyl'),NeonBattle:()=>text('Неоновый мегаполис','Neon Metropolis'),PortBattle:()=>text('Порт','Port'),VolcanoBattle:()=>text('Вулкан','Volcano'),ForestBattle:()=>text('Лесной рубеж','Forest Line'),RuinsBattle:()=>text('Мёртвый город','Dead City'),PolarBattle:()=>text('Полярная база','Polar Base')};
   function roomArt(id){
     const image=el('img',null,'sw-room-art');
+    image.loading='lazy';image.decoding='async';
     image.alt='';image.width=102;image.height=62;
     image.src='media/fronts/'+(Object.hasOwn(maps,id)?id:'SandboxBattle')+'.webp';
     return image;
   }
   const mapName=id=>typeof maps[id]==='function'?maps[id]():maps[id]||id;
   const errors={login_required:['Войдите в аккаунт.','Sign in first.'],already_in_battle:['Сначала вернитесь из боя в ангар.','Return to the garage first.'],room_unavailable:['Комната заполнена или бой заканчивается. Обновите список.','The room is full or the battle is ending. Refresh the list.'],friend_required:['Приглашать можно только взаимных друзей.','Only mutual friends can be invited.'],friend_busy:['Друг уже в бою или выбрал другую комнату.','Your friend is in a battle or has selected another room.'],invitation_expired:['Приглашение истекло. Попросите друга отправить новое.','The invitation expired. Ask your friend to send another one.'],unknown_map:['Карта недоступна.','Map unavailable.'],server_busy:['Сервер занят. Повторите позже.','The server is busy. Try again later.'],server_unavailable:['Игровой сервер недоступен.','Game server unavailable.']};
-  const css=document.createElement('link');css.rel='stylesheet';css.href='lobby.css';document.head.append(css);
+  const css=document.createElement('link');css.rel='stylesheet';css.href='lobby.css?v=39.0.1';document.head.append(css);
   const tab=document.createElement('button');tab.className='sw-lobby-launcher';tab.hidden=true;
   const dialog=document.createElement('dialog');dialog.className='sw-lobby';dialog.setAttribute('aria-labelledby','sw-lobby-title');
   const el=(tag,value,cls)=>{const e=document.createElement(tag);if(value)e.textContent=value;if(cls)e.className=cls;return e;};
@@ -153,7 +154,7 @@
     [[0,0,16,16,0,1,-1,-1],[0,-26,16,14,0,1,-1,-1],[0,-26,26,14,5,1,7,-1],[0,26,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,26,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,20,3,3,2,4,0,3],[-34,-8,3,8,2,4,0,5],[-9,-33,5,2,8,7,0,-1],[-9,-19,5,2,8,7,0,-1],[-14,-11,6,5,1,8,0,-1],[-28,-16,8,5,1,4,0,-1],[-35,23,6,12,1,10,0,-1],[-47,10,11,4,1,4,0,-1],[-53,-16,6,14,1,8,0,-1],[-19,40,11,5,1,5,0,-1],[36,0,56,96,0,1,-1,-1],[18,26,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,20,3,3,2,4,0,4],[34,-8,3,8,2,4,0,6],[9,-33,5,2,8,7,0,-1],[9,-19,5,2,8,7,0,-1],[14,-11,6,5,1,8,0,-1],[28,-16,8,5,1,4,0,-1],[35,23,6,12,1,10,0,-1],[47,10,11,4,1,4,0,-1],[53,-16,6,14,1,8,0,-1],[19,40,11,5,1,5,0,-1]],
     [[0,0,16,20,0,1,-1,-1],[0,-30,16,14,0,1,-1,-1],[0,-30,26,14,5,1,7,-1],[0,30,16,12,3,1,5,0],[-36,0,56,96,0,1,-1,-1],[-18,30,20,12,4,6,0,-1],[-27,0,2,8,2,3,0,1],[-16,12,6,5,6,0,0,-1],[-49,-41,6,6,7,0,0,-1],[-10,24,3,3,2,4,0,3],[-34,-8,3,8,2,4,0,5],[-9,-37,5,2,8,7,0,-1],[-9,-23,5,2,8,7,0,-1],[-18,-15,5,7,1,11,0,-1],[-29,14,5,8,1,10,0,-1],[-40,31,12,5,1,6,0,-1],[-42,-16,6,5,1,14,0,-1],[-53,14,6,5,1,14,0,-1],[-58,-33,5,12,1,6,0,-1],[36,0,56,96,0,1,-1,-1],[18,30,20,12,4,6,0,-1],[27,0,2,8,2,3,0,2],[16,12,6,5,6,0,0,-1],[49,-41,6,6,7,0,0,-1],[10,24,3,3,2,4,0,4],[34,-8,3,8,2,4,0,6],[9,-37,5,2,8,7,0,-1],[9,-23,5,2,8,7,0,-1],[18,-15,5,7,1,11,0,-1],[29,14,5,8,1,10,0,-1],[40,31,12,5,1,6,0,-1],[42,-16,6,5,1,14,0,-1],[53,14,6,5,1,14,0,-1],[58,-33,5,12,1,6,0,-1]]
   ];
-  const atlasNames=['',text('Песчаный рубеж','Sand line'),text('Промзона','Industrial park'),text('Цитадель','Citadel'),text('Арктика','Arctic'),text('Мегаполис','Metropolis'),text('Припять','Pripyat'),text('Вулкан','Volcano'),text('Литейный цех','Foundry')];
+  const atlasLabel=i=>['',text('Песчаный рубеж','Sand line'),text('Промзона','Industrial park'),text('Цитадель','Citadel'),text('Арктика','Arctic'),text('Мегаполис','Metropolis'),text('Припять','Pripyat'),text('Вулкан','Volcano'),text('Литейный цех','Foundry')][i];
   const accents=['','#ffd38a','#ff944c','#d3b282','#9ceaff','#cb9bff','#a8d68c','#ff7553','#ffb868'];
   const atlasHead=el('div',null,'iron-head'),atlasGrid=el('div',null,'atlas-grid');
   const clock26=el('select');clock26.setAttribute('aria-label',text('Освещение','Lighting'));
@@ -191,46 +192,86 @@
     ['При слабой гравитации прыжок длится дольше.','Low gravity keeps you airborne longer.']
   ];
   const titanName=r=>text(...sectorNames[r.sector||0])+' · '+text(...modeNames[r.sport||0]);
-  const roomName=r=>(r.atlas===8?titanName(r):atlasNames[r.atlas])+' · '+timeName(r.night);
+  const roomName=r=>(r.atlas===8?titanName(r):atlasLabel(r.atlas))+' · '+timeName(r.night);
   const terrainColors=['#ffbb76','#88e9ff','#e6a248','#c6adff'];
   function landscape(n,sector=0,sport=0){
     const frame=el('div',null,'arena-view');
     const img=el('img');
-    img.src='media/fronts/'+(n===8?'Sector'+sector:'Atlas'+n)+'.webp';
     img.alt='';img.loading='lazy';img.decoding='async';
+    img.src='media/fronts/'+(n===8?'Sector'+sector:'Atlas'+n)+'.webp';
     frame.append(img,plan26(n,sector,sport));
     return frame;
   }
-  function plan26(n,sector=0,sport=0){
-    const canvas=el('canvas',null,'atlas-map');canvas.width=320;canvas.height=240;
-    canvas.setAttribute('aria-label',n===8?titanName({sector,sport}):atlasNames[n]);
+  // One world projection for room thumbnails and the large briefing.
+  function plan26(n,sector=0,sport=0,scale=1){
+    const canvas=el('canvas',null,'atlas-map');
+    canvas.width=320*scale;canvas.height=240*scale;
+    canvas.setAttribute('role','img');
+    canvas.setAttribute('aria-label',n===8?titanName({sector,sport}):atlasLabel(n));
     const pen=canvas.getContext('2d');if(!pen)return canvas;
+    const tiles=n===8?titanLayouts[sector]:atlasLayouts[n-1];
+    const accent=n===8?terrainColors[sector]:accents[n];
+    const floor=n===8?['#503e35','#204557','#504126','#373457'][sector]:
+      ['','#5a4935','#394044','#484134','#294858','#393753','#324538','#4f3433'][n];
+    pen.scale(scale,scale);
+    pen.fillStyle='#08131c';pen.fillRect(0,0,320,240);
     pen.translate(160,120);pen.scale(2.4,-2.4);
-    const floor=n===8?['#493b35','#22495c','#4f4024','#3f3854'][sector]:'#284048';
-    const colors=[floor,n===8?terrainColors[sector]:accents[n],'#ff764d','#adbcb7','#729d99','#16282e','#ffc24c','#3bede4','#829996'];
-    for(const [x,z,w,d,k] of n===8?titanLayouts[sector]:atlasLayouts[n-1]){
-      pen.fillStyle=colors[k];
-      pen.fillRect(x-w/2,z-d/2,w,d);
+    for(const [x,z,w,d,k] of tiles){
+      if(k!==0)continue;
+      pen.fillStyle=floor;pen.fillRect(x-w/2,z-d/2,w,d);
+    }
+    // 10 metre reference grid. Draw roof and ramps before their supports.
+    pen.fillStyle='rgba(200,234,255,.10)';
+    for(let m=-60;m<=60;m+=10)pen.fillRect(m-.09,-48,.18,96);
+    for(let m=-40;m<=40;m+=10)pen.fillRect(-64,m-.09,128,.18);
+    const colors=['',accent,'#ff7547','#b4c9ca','#769898','#263b44','#ffcf57','#39ebd7','#a2b7bc'];
+    for(const [x,z,w,d,k,h] of tiles){
+      if(k===0)continue;
+      const left=x-w/2,low=z-d/2;
+      if(k===1||k===8||k===2){
+        const shift=Math.min(2.2,h*.21);
+        pen.fillStyle='#09151ca8';pen.fillRect(left+shift,low-shift,w,d);
+      }
+      pen.fillStyle=colors[k];pen.fillRect(left,low,w,d);
+      pen.lineWidth=.38;pen.strokeStyle='#081820';pen.strokeRect(left,low,w,d);
+      if(k===1||k===8){
+        pen.fillStyle='#ffffff88';pen.fillRect(left,low+d-.56,w,.48);
+      }else if(k===5||k===4){
+        // A covered route stays open in the X direction.
+        pen.fillStyle=k===5?'#b8d6dc':'#d1e7d9';
+        for(const side of [-1,1])pen.fillRect(left,z+side*(d/2-.65)-.2,w,.4);
+        if(k===4)for(let i=-2;i<=2;i++)pen.fillRect(x+3*i-.22,low+2,.44,d-4);
+      }else if(k===6||k===7){
+        pen.beginPath();
+        if(k===7)pen.arc(x,z,1.85,0,Math.PI*2);
+        else{
+          const dir=x<0?1:-1;
+          pen.moveTo(x-dir,z-1.35);pen.lineTo(x+dir,z);pen.lineTo(x-dir,z+1.35);
+        }
+        pen.lineWidth=.8;pen.strokeStyle='#122c30';pen.stroke();
+      }
     }
     for(const s of [-1,1]){
-      pen.beginPath();
-      if(sport===3){
-        const x=s*46;
-        pen.moveTo(x-6,5);pen.lineTo(x+6,5);pen.lineTo(x+5,-2);pen.lineTo(x,-6);pen.lineTo(x-5,-2);pen.closePath();
-      }else pen.arc(s*46,0,4,0,2*Math.PI);
-      pen.fillStyle=s<0?'#43afff':'#ff5345';pen.fill();
-      pen.lineWidth=.8;pen.strokeStyle='white';pen.stroke();
+      const x=s*46;
+      pen.beginPath();pen.arc(x,0,4,0,2*Math.PI);
+      pen.fillStyle=s<0?'#1984e8':'#e2384e';pen.fill();
+      pen.lineWidth=.72;pen.strokeStyle='white';pen.stroke();
+      if(scale>1){
+        pen.save();pen.translate(x,0);pen.scale(1,-1);
+        pen.fillStyle='white';pen.font='bold 4.8px sans-serif';pen.textAlign='center';
+        pen.fillText(s<0?'A':'B',0,1.62);pen.restore();
+      }
     }
     if(sport===1||sport===2){
       pen.beginPath();pen.arc(0,0,sport===1?4:8,0,2*Math.PI);
       pen.fillStyle=sport===1?'#ffe59b':'#ffba4844';pen.fill();
-      pen.lineWidth=1.2;pen.strokeStyle='#fff3ba';pen.stroke();
+      pen.lineWidth=1.05;pen.strokeStyle='#fff3ba';pen.stroke();
     }
     return canvas;
   }
   for(let n=1;n<=7;n++){
     const b=el('button');b.type='button';b.dataset.atlas=n;b.style.setProperty('--mark',accents[n]);
-    b.append(el('small','0'+n+'  /  '+text('ФЛАГИ','CTF')),landscape(n),el('strong',atlasNames[n]));
+    b.append(el('small','0'+n+'  /  '+text('ФЛАГИ','CTF')),landscape(n),el('strong',atlasLabel(n)));
     b.onclick=()=>call({action:'atlas',atlas:n,night:clock26.selectedIndex===1});atlasGrid.append(b);
   }
   const rigName=id=>id===2?text('Бастион','Bastion'):text('Шагоход','Walker');
@@ -270,7 +311,123 @@
     b.onclick=()=>call({action:'atlas',atlas:8,rig,sport,sector,night:titanClock.selectedIndex===1});
     rigs.append(b);
   }
+  // Monday 00:00 UTC. All clients see the same rotation. Each block of
+  // four weeks visits every sector, all 16 pairings occur before a repeat.
+  function weeklyOperation(now){
+    const cycle=Math.floor((now-Date.UTC(2024,0,1))/604800000);
+    const week=((cycle%16)+16)%16;
+    return {sector:week%4,sport:(week+Math.floor(week/4))%4};
+  }
+  const scoutBar=el('div',null,'sw-scout-bar');
+  const scoutOpen=button(scoutBar,'',()=>openRecon(sector));
+  const weekly=button(scoutBar,'',()=>{
+    ({sector,sport}=weeklyOperation(Date.now()));
+    updateTitans();
+    openRecon(sector);
+  });
+  scoutOpen.setAttribute('aria-haspopup','dialog');
+  weekly.setAttribute('aria-haspopup','dialog');
+  function updateRecon(){
+    const op=weeklyOperation(Date.now());
+    scoutOpen.textContent=text('Разведка карт','Map recon')+'  ·  31';
+    weekly.textContent=text('Операция недели','Weekly operation')+'  /  '+titanName(op);
+    for(const [i,b] of [...atlasGrid.children].entries()){
+      b.lastChild.textContent=atlasLabel(i+1);
+      b.querySelector('canvas').setAttribute('aria-label',atlasLabel(i+1));
+    }
+  }
+  cupStyle.textContent+=`
+    .sw-lobby .sw-scout-bar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+    .sw-lobby .sw-scout-bar button{min-height:44px;max-width:100%;padding:8px 12px;white-space:normal;line-height:1.3;border:1px solid #518987;color:#ccfff6;background:#102428;border-radius:6px}
+    .sw-lobby .sw-scout-bar button:first-child{background:#82ead0;color:#102428;font-weight:800}
+    .sw-scout{box-sizing:border-box;width:min(94vw,840px);max-width:94vw;max-height:92vh;max-height:92dvh;padding:clamp(12px,2vw,22px);overflow:auto;overscroll-behavior:contain;border-radius:14px;border:1px solid #4c6c75;background:#0e1e26;color:#eef9f6;font:15px/1.4 system-ui,sans-serif;color-scheme:dark}
+    .sw-scout::backdrop{background:#030b12d9}
+    .sw-scout header,.sw-scout nav,.sw-scout footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .sw-scout header{justify-content:space-between;color:#8cead1;font-size:12px;letter-spacing:.12em;font-weight:750}
+    .sw-scout nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;margin:12px 0}
+    .sw-scout button,.sw-scout select{min-width:0;max-width:100%;min-height:44px;background:#1b3540;color:#fff;border:1px solid #43616b;border-radius:7px;font:inherit;padding:6px;cursor:pointer}
+    .sw-scout select{font-weight:650;text-overflow:ellipsis}
+    .sw-scout button:hover,.sw-scout button:focus-visible,.sw-scout select:focus-visible{outline:2px solid #83ebd4;outline-offset:1px}
+    .sw-scout figure{display:grid;place-items:center;background:#08131c;margin:0;border-radius:8px;overflow:hidden}
+    .sw-scout figure img,.sw-scout figure canvas{display:block;width:100%;height:auto;max-height:50vh;object-fit:contain}
+    .sw-scout p{margin:10px 0;color:#c4d9df}
+    .sw-scout .sw-key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;margin-top:8px}
+    .sw-scout footer button{flex:1 1 auto;padding:7px 12px}
+    .sw-scout .use-sector{background:#82ead0;color:#102428;font-weight:750}
+    @media(max-height:480px) and (orientation:landscape){
+      .sw-scout{width:min(96vw,920px)}
+      .sw-scout article{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;align-items:start}
+      .sw-scout figure canvas,.sw-scout figure img{max-height:64vh}
+    }
+  `;
+  function openRecon(start){
+    const entries=[
+      ...sectorNames.map((names,i)=>({id:'Sector'+i,name:text(...names),n:8,zone:i})),
+      ...Array.from({length:7},(_,i)=>({id:'Atlas'+(i+1),name:atlasLabel(i+1),n:i+1,zone:0})),
+      ...Object.keys(maps).map(id=>({id,name:mapName(id)})),
+      {id:'Level1',name:text('Полигон 1','Range 1')},
+      {id:'Level2',name:text('Полигон 2','Range 2')}
+    ];
+    let current=start,preferPlan=true;
+    const panel=el('dialog',null,'sw-scout'),head=el('header'),title=el('span');
+    panel.setAttribute('aria-label',text('Разведка карт','Map recon'));
+    title.setAttribute('aria-live','polite');head.append(title);
+    const exit=button(head,text('Закрыть','Close'),()=>panel.close());
+    exit.autofocus=true;
+    const nav=el('nav'),picker=el('select'),body=el('article'),view=el('figure'),info=el('div');
+    picker.setAttribute('aria-label',text('Локация','Location'));
+    entries.forEach((entry,i)=>picker.append(el('option',String(i+1).padStart(2,'0')+'   '+entry.name)));
+    picker.onchange=()=>show(picker.selectedIndex);
+    const prev=button(nav,'←',()=>show(current-1));nav.append(picker);
+    const next=button(nav,'→',()=>show(current+1));
+    prev.setAttribute('aria-label',text('Предыдущая карта','Previous map'));
+    next.setAttribute('aria-label',text('Следующая карта','Next map'));
+    body.append(view,info);panel.append(head,nav,body);
+    function show(i){
+      current=(i+entries.length)%entries.length;
+      const entry=entries[current],mode=entry.n===8?sport:0;
+      picker.selectedIndex=current;
+      title.textContent=text('РАЗВЕДКА','RECON')+'   /   '+(current+1)+' · '+entries.length;
+      view.replaceChildren();info.replaceChildren();
+      const tools=el('footer');
+      if(entry.n&&preferPlan){
+        view.append(plan26(entry.n,entry.zone,mode,2));
+        const legend=el('div',null,'sw-key');
+        for(const [color,ru,en] of [
+          ['#ff946e','▥  Разрушаемая опора / ворота','▥  Breakable support / gate'],
+          ['#ffcf57','▶  Трамплин','▶  Jump pad'],['#39ebd7','◎  Телепорт','◎  Teleporter'],
+          ['#c4d9df','═  Крытый проезд внизу','═  Covered lane at bottom']
+        ]){
+          const label=el('span',text(ru,en));label.style.color=color;legend.append(label);
+        }
+        info.append(legend,el('p',text('Сетка 10 м. A и B — базы команд.','10 m grid. A and B mark team bases.')));
+      }else{
+        const photo=el('img');photo.alt=entry.name;photo.decoding='async';
+        photo.onerror=()=>photo.replaceWith(el('p',text('Снимок недоступен','View unavailable')));
+        photo.src='media/fronts/'+entry.id+'.webp';view.append(photo);
+      }
+      if(entry.n){
+        info.append(el('strong',text(...modeNames[mode])),el('p',text(...objectives[mode])));
+        if(entry.n===8)info.append(el('p',text(...terrainHints[entry.zone])));
+        const swap=button(tools,preferPlan?text('Посмотреть арену','Arena view'):text('Открыть схему','Tactical plan'),()=>{
+          preferPlan=!preferPlan;show(current);info.querySelector('button').focus();
+        });
+        swap.className='swap';
+        if(entry.n===8)button(tools,text('Выбрать сектор','Select sector'),()=>{
+          sector=entry.zone;updateTitans();panel.close();
+        }).className='use-sector';
+        info.append(tools);
+      }else{
+        info.append(el('strong',entry.name),el('p',text('Вид на местность','Landscape view')));
+      }
+    }
+    const dismiss=()=>panel.close();
+    dialog.addEventListener('close',dismiss);
+    panel.addEventListener('close',()=>{dialog.removeEventListener('close',dismiss);panel.remove();},{once:true});
+    document.body.append(panel);show(start);panel.showModal();
+  }
   function updateTitans(){
+    updateRecon();
     titanHeading.textContent=text('Титаны  ·  6 × 6','Titans  ·  6 vs 6');
     titanClock.setAttribute('aria-label',text('Освещение арены','Arena lighting'));
     titanClock.options[0].textContent=timeName(false);titanClock.options[1].textContent=timeName(true);
@@ -281,8 +438,14 @@
       b.setAttribute('aria-pressed',String(sport===i));
     });
     [...arenas.children].forEach((b,i)=>{
-      const map=landscape(8,i,sport);map.setAttribute('aria-hidden','true');
-      b.replaceChildren(map,el('span',text(...sectorNames[i])));
+      if(!b.firstChild){
+        const map=landscape(8,i,sport);map.setAttribute('aria-hidden','true');
+        b.replaceChildren(map,el('span'));
+      }else if(b.dataset.planMode!==String(sport)){
+        b.firstChild.lastChild.replaceWith(plan26(8,i,sport));
+      }
+      b.dataset.planMode=String(sport);
+      b.lastChild.textContent=text(...sectorNames[i]);
       b.setAttribute('aria-pressed',String(sector===i));
     });
     objective.textContent=text(...objectives[sport]);
@@ -296,7 +459,7 @@
       el('strong',rigName(i+1)),el('span',i===0?text('+12% к скорости','+12% speed'):text('+55% брони  ·  −20% скорости','+55% armour  ·  −20% speed'))));
   }
   updateTitans();
-  titanPanel.append(titanTitle,modes,objective,arenas,terrain,chooseRig,rigs,repair);
+  titanPanel.append(titanTitle,scoutBar,modes,objective,arenas,terrain,chooseRig,rigs,repair);
   cupBox.append(titanPanel);
   const fronts=el('div',null,'flag-grid');
   for(const [id,ru,en] of [
@@ -487,7 +650,7 @@
     try{window.unityInstance.SendMessage(window.tankiGarageTarget,'OnLobbyJoin',JSON.stringify(r));}catch{window.tankiLobbyResult(false,text('Не удалось открыть бой.','Could not open the battle.'));}
   }
   window.tankiLobbyResult=(success,message)=>{clearTimeout(launchTimer);setBusy(false);if(success){dialog.close();document.getElementById('unity-canvas')?.focus();}else{window.wardenFront=null;status.textContent=message;}};
-  function open(){if(!ready())return;lastFocus=document.activeElement;if(!dialog.open)dialog.showModal();pauseGarage();clearInterval(ticker);ticker=setInterval(tick,500);call({action:'list'});clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(dialog.open&&!document.hidden)call({action:'list'},{silent:true});},5000);}
+  function open(){if(!ready())return;updateRecon();lastFocus=document.activeElement;if(!dialog.open)dialog.showModal();pauseGarage();clearInterval(ticker);ticker=setInterval(tick,500);call({action:'list'});clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(dialog.open&&!document.hidden)call({action:'list'},{silent:true});},5000);}
   window.openTankiLobby=open;tab.onclick=open;
   dialog.addEventListener('close',()=>{resumeGarage();clearInterval(refreshTimer);clearInterval(ticker);sequence++;clearTimeout(launchTimer);setBusy(false);if(lastFocus?.isConnected)lastFocus.focus();});
   window.addEventListener('tanki-garage-ready',visibility);window.addEventListener('tanki-scene',visibility);
