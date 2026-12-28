@@ -1,0 +1,395 @@
+{
+  "before": [
+    {
+      "scene": "Station",
+      "emulated": true,
+      "preset": "default",
+      "deviceScaleFactor": 3,
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "warmup": 5000,
+      "duration": 15000,
+      "client": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "webgl2": true,
+        "width": 844,
+        "height": 390,
+        "coarse": true,
+        "cores": 4,
+        "memory": 4,
+        "version": "38.1"
+      },
+      "pass": true,
+      "errors": [],
+      "warnings": [
+        "WebGL: INVALID_ENUM: getInternalformatParameter: invalid internalformat",
+        "warning: 2 FS.syncfs operations in flight at once, probably just doing extra work",
+        "warning: 3 FS.syncfs operations in flight at once, probably just doing extra work"
+      ],
+      "windows": [
+        {
+          "frames": 267,
+          "elapsedMs": 15021.5,
+          "gameFps": 17.77,
+          "gameFrameMs": {
+            "n": 267,
+            "min": 8.6,
+            "median": 49.4,
+            "mean": 56.26,
+            "p95": 65.3,
+            "max": 992.1
+          },
+          "unityFps": {
+            "n": 7,
+            "min": 11.98,
+            "median": 18.94,
+            "mean": 17.66,
+            "p95": 20.26,
+            "max": 20.26
+          },
+          "rafFps": 17.77,
+          "reached30": false,
+          "within33msP95": false,
+          "startClock": "02:49",
+          "endClock": "02:34",
+          "buffer": [
+            433,
+            200
+          ],
+          "playersVisible": 20,
+          "fpsCap": 60
+        },
+        {
+          "frames": 272,
+          "elapsedMs": 15051.8,
+          "gameFps": 18.07,
+          "gameFrameMs": {
+            "n": 272,
+            "min": 35.2,
+            "median": 52.3,
+            "mean": 55.34,
+            "p95": 71.5,
+            "max": 170.9
+          },
+          "unityFps": {
+            "n": 8,
+            "min": 15.97,
+            "median": 18.12,
+            "mean": 18.16,
+            "p95": 19.94,
+            "max": 19.94
+          },
+          "rafFps": 18.08,
+          "reached30": false,
+          "within33msP95": false,
+          "startClock": "02:34",
+          "endClock": "02:19",
+          "buffer": [
+            433,
+            200
+          ],
+          "playersVisible": 20,
+          "fpsCap": 60
+        }
+      ],
+      "lighting": [],
+      "updatesPerSecond": 17.92
+    },
+    {
+      "scene": "Sector1",
+      "emulated": true,
+      "preset": "default",
+      "deviceScaleFactor": 3,
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "warmup": 5000,
+      "duration": 15000,
+      "client": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "webgl2": true,
+        "width": 844,
+        "height": 390,
+        "coarse": true,
+        "cores": 4,
+        "memory": 4,
+        "version": "38.1"
+      },
+      "pass": true,
+      "errors": [],
+      "warnings": [
+        "WebGL: INVALID_ENUM: getInternalformatParameter: invalid internalformat",
+        "warning: 2 FS.syncfs operations in flight at once, probably just doing extra work"
+      ],
+      "windows": [
+        {
+          "frames": 534,
+          "elapsedMs": 15025,
+          "gameFps": 35.54,
+          "gameFrameMs": {
+            "n": 534,
+            "min": 17.4,
+            "median": 25,
+            "mean": 28.14,
+            "p95": 38.9,
+            "max": 233.7
+          },
+          "unityFps": {
+            "n": 8,
+            "min": 27.63,
+            "median": 35.64,
+            "mean": 35.16,
+            "p95": 38.55,
+            "max": 38.55
+          },
+          "rafFps": 35.55,
+          "reached30": true,
+          "within33msP95": false,
+          "startClock": "02:54",
+          "endClock": "02:39",
+          "buffer": [
+            433,
+            200
+          ],
+          "playersVisible": 12,
+          "fpsCap": 60
+        },
+        {
+          "frames": 552,
+          "elapsedMs": 15022.6,
+          "gameFps": 36.74,
+          "gameFrameMs": {
+            "n": 552,
+            "min": 9.1,
+            "median": 24.2,
+            "mean": 27.21,
+            "p95": 42.6,
+            "max": 220.7
+          },
+          "unityFps": {
+            "n": 7,
+            "min": 32.36,
+            "median": 38.75,
+            "mean": 37.15,
+            "p95": 40.53,
+            "max": 40.53
+          },
+          "rafFps": 36.71,
+          "reached30": true,
+          "within33msP95": false,
+          "startClock": "02:39",
+          "endClock": "02:24",
+          "buffer": [
+            433,
+            200
+          ],
+          "playersVisible": 12,
+          "fpsCap": 60
+        }
+      ],
+      "lighting": [],
+      "updatesPerSecond": 36.14
+    }
+  ],
+  "release": [
+    {
+      "scene": "Station",
+      "emulated": true,
+      "preset": "default",
+      "deviceScaleFactor": 3,
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "warmup": 5000,
+      "duration": 15000,
+      "client": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "webgl2": true,
+        "width": 844,
+        "height": 390,
+        "coarse": true,
+        "cores": 4,
+        "memory": 4,
+        "version": "39.0.1"
+      },
+      "pass": true,
+      "errors": [],
+      "warnings": [
+        "WebGL: INVALID_ENUM: getInternalformatParameter: invalid internalformat",
+        "warning: 2 FS.syncfs operations in flight at once, probably just doing extra work"
+      ],
+      "windows": [
+        {
+          "frames": 258,
+          "elapsedMs": 15042.4,
+          "gameFps": 17.15,
+          "gameFrameMs": {
+            "n": 258,
+            "min": 11.2,
+            "median": 49.7,
+            "mean": 58.3,
+            "p95": 69.1,
+            "max": 1100.1
+          },
+          "unityFps": {
+            "n": 7,
+            "min": 4.43,
+            "median": 18.42,
+            "mean": 17.15,
+            "p95": 21.54,
+            "max": 21.54
+          },
+          "rafFps": 17.22,
+          "reached30": false,
+          "within33msP95": false,
+          "startClock": "02:49",
+          "endClock": "02:34",
+          "buffer": [
+            432,
+            200
+          ],
+          "playersVisible": 20,
+          "fpsCap": 60
+        },
+        {
+          "frames": 293,
+          "elapsedMs": 15001.1,
+          "gameFps": 19.53,
+          "gameFrameMs": {
+            "n": 293,
+            "min": 37.4,
+            "median": 48.6,
+            "mean": 51.2,
+            "p95": 64.7,
+            "max": 131.7
+          },
+          "unityFps": {
+            "n": 7,
+            "min": 18.29,
+            "median": 19.35,
+            "mean": 19.7,
+            "p95": 21.22,
+            "max": 21.22
+          },
+          "rafFps": 19.53,
+          "reached30": false,
+          "within33msP95": false,
+          "startClock": "02:34",
+          "endClock": "02:19",
+          "buffer": [
+            432,
+            200
+          ],
+          "playersVisible": 20,
+          "fpsCap": 60
+        }
+      ],
+      "lighting": [
+        2,
+        1,
+        0
+      ],
+      "updatesPerSecond": 18.34
+    },
+    {
+      "scene": "Sector1",
+      "emulated": true,
+      "preset": "default",
+      "deviceScaleFactor": 3,
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "warmup": 5000,
+      "duration": 15000,
+      "client": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "webgl2": true,
+        "width": 844,
+        "height": 390,
+        "coarse": true,
+        "cores": 4,
+        "memory": 4,
+        "version": "39.0.1"
+      },
+      "pass": true,
+      "errors": [],
+      "warnings": [
+        "WebGL: INVALID_ENUM: getInternalformatParameter: invalid internalformat",
+        "warning: 2 FS.syncfs operations in flight at once, probably just doing extra work"
+      ],
+      "windows": [
+        {
+          "frames": 542,
+          "elapsedMs": 15018.3,
+          "gameFps": 36.09,
+          "gameFrameMs": {
+            "n": 542,
+            "min": 9.9,
+            "median": 24.5,
+            "mean": 27.71,
+            "p95": 42,
+            "max": 231.2
+          },
+          "unityFps": {
+            "n": 8,
+            "min": 29.88,
+            "median": 35,
+            "mean": 36.06,
+            "p95": 43.06,
+            "max": 43.06
+          },
+          "rafFps": 36.41,
+          "reached30": true,
+          "within33msP95": false,
+          "startClock": "02:54",
+          "endClock": "02:39",
+          "buffer": [
+            432,
+            200
+          ],
+          "playersVisible": 12,
+          "fpsCap": 60
+        },
+        {
+          "frames": 606,
+          "elapsedMs": 15027.6,
+          "gameFps": 40.33,
+          "gameFrameMs": {
+            "n": 606,
+            "min": 10.5,
+            "median": 23.1,
+            "mean": 24.8,
+            "p95": 33.1,
+            "max": 140.8
+          },
+          "unityFps": {
+            "n": 7,
+            "min": 35.12,
+            "median": 40.84,
+            "mean": 39.84,
+            "p95": 43.78,
+            "max": 43.78
+          },
+          "rafFps": 40.36,
+          "reached30": true,
+          "within33msP95": true,
+          "startClock": "02:39",
+          "endClock": "02:24",
+          "buffer": [
+            432,
+            200
+          ],
+          "playersVisible": 12,
+          "fpsCap": 60
+        }
+      ],
+      "lighting": [],
+      "updatesPerSecond": 38.21
+    }
+  ]
+}
