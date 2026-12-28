@@ -518,6 +518,7 @@ namespace TankiIntegration
             leaving=true;Time.timeScale=1;SceneManager.LoadScene("Garage");
         }
         void OnApplicationFocus(bool focus){if(!focus && Running)state=State.Paused;}
+        void OnApplicationPause(bool pause){if(pause && Running)state=State.Paused;}
         void OnDestroy()
         {
             HideDials();
