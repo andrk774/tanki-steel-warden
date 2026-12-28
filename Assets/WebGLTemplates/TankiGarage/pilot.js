@@ -241,7 +241,8 @@
  }
  paintOptics();
  const active=()=>document.activeElement===canvas()&&!document.hidden&&!modal.open;
- function clear(){held.clear();tapped=gamepadButtons=0;Object.assign(touch,{drive:0,turn:0,fire:false,aim:false});}
+ const padResets=[];
+ function clear(){padResets.forEach(reset=>reset());held.clear();tapped=gamepadButtons=0;Object.assign(touch,{drive:0,turn:0,fire:false,aim:false});}
  window.addEventListener('blur',clear);
  document.addEventListener('visibilitychange',clear);
  document.addEventListener('focusin',()=>{if(!active())clear();});
@@ -265,6 +266,13 @@
   const b=el('button',label,cls);overlay.append(b);
   let id=null,rect,epoch=-1,lastX,lastY;
   const stick=cls==='drive'||cls==='aim';
+  function reset(){
+   const previous=id;id=null;rect=lastX=lastY=undefined;
+   if(previous!==null&&b.hasPointerCapture?.(previous))b.releasePointerCapture(previous);
+   if(stick){b.style.removeProperty('--stick-x');b.style.removeProperty('--stick-y');}
+   end();
+  }
+  padResets.push(reset);
   const labelPair={drive:['Движение','Drive'],aim:['Прицел','Aim'],shoot:['Огонь','Fire']}[cls];
   if(labelPair)b.setAttribute('aria-label',tr(...labelPair));
   function update(e){
@@ -285,9 +293,7 @@
   if(stick)b.onpointermove=update;
   b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{
    if(id!==e.pointerId)return;
-   id=null;rect=lastX=lastY=undefined;
-   if(stick){b.style.removeProperty('--stick-x');b.style.removeProperty('--stick-y');}
-   end();
+   reset();
   };
  }
  pad('↕ ↔','drive',(x,y)=>{touch.turn=x;touch.drive=y;},()=>{touch.drive=touch.turn=0;});
