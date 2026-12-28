@@ -82,10 +82,11 @@ Shader "Steel Warden/Arena atmosphere"
                     float2 wind=_Time.y*float2(.0017,.00063);
                     float2 uv=d.xz*(.23/(h+.14))+_Front.xy+wind;
                     half3 bank=tex2D(_Field,uv).rgb;
-                    half3 curls=tex2D(_Field,uv.yx*3.37+wind).rgb;
-                    half density=bank.r+.18*(bank.g-.64)+.22*(curls.b-.5);
+                    half density=bank.r+.18*(bank.g-.64);
                     half diffuse=bank.b;
                     #if !defined(LOW_SKY)
+                        half3 curls=tex2D(_Field,uv.yx*3.37+wind).rgb;
+                        density+=.22*(curls.b-.5);
                         half3 detail=tex2D(_Field,uv*9.81+wind*2).rgb;
                         density+=(detail.g-.64)*.096;
                         // Density in the direction of the sun shades the

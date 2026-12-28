@@ -1,22 +1,55 @@
-import json,re,shutil,os
+import hashlib,json,re,shutil,os,subprocess
 from pathlib import Path
 import sys
 root=Path(__file__).resolve().parents[2]
 os.chdir(Path(__file__).parent)
 s=Path(sys.argv[1]);b=root/'Builds';w=b/'WebGL';n=root/'network'
 if not s.is_absolute() or any(p.name!='.git' for p in s.iterdir()):raise RuntimeError('Expected empty isolated checkout')
-active=re.search('release-[a-f0-9]{16}',(w/'index.html').read_text())[0]
+html=(w/'index.html').read_text()
+active=re.search('release-[a-f0-9]{16}',html)[0]
+# The generated player defines its own version. Never relabel a cached binary.
+version=re.search(r'productVersion:\s*"([0-9]+[.][0-9]+(?:[.][0-9]+)?)"',html)[1]
+
+def source_commit():
+ marker=root/'VERIFIED.txt'
+ revision=os.getenv('WARDEN_SOURCE_COMMIT')
+ if marker.is_file():
+  stamp=re.search(r'^Source commit ([a-f0-9]{40})$',marker.read_text(),re.M)
+  if stamp:
+   if revision and revision!=stamp[1]:raise RuntimeError('Source commit conflicts with VERIFIED.txt')
+   revision=stamp[1]
+ elif not revision and (root/'.git').exists():
+  def git(*args):return subprocess.check_output(['git',*args],cwd=root,text=True).strip()
+  if not git('status','--porcelain'):revision=git('rev-parse','HEAD')
+ if revision and not re.fullmatch('[a-f0-9]{40}',revision):raise RuntimeError('Expected full source commit SHA')
+ return revision
+
+revision=source_commit()
+verified=(b/'build-result.json').exists() or (b/'mode-validation.json').exists()
+if verified:
+ # Apply the same report and stage checks as the licensed runner.
+ subprocess.run(['node','-e',"require('./scripts/verify-player.cjs')(process.cwd())"],cwd=root,check=True)
+
 for p in w.rglob('*'):
  if p.is_dir() or p.relative_to(w).parts[0]=='landing' or p.suffix in ['.meta','.br','.gz','.gif'] or p.name in ['friends.js','chat.js','support.js','squad.js','referrals.js','tankcoins.js']:continue
- q=s/p.relative_to(w);q.parent.mkdir(exist_ok=True,parents=True)
+ q=s/p.relative_to(w)
  if q.relative_to(s).parts[0].startswith('release-') and q.relative_to(s).parts[0]!=active:continue
+ q.parent.mkdir(exist_ok=True,parents=True)
  shutil.copyfile(p,q)
 for f in ['LICENSE','THIRD_PARTY_NOTICES.md']:shutil.copyfile(root/f,s/f)
 (s/'.nojekyll').touch()
-def edit(f,fun):(s/f).write_text(fun((w/f).read_text()))
-edit('index.html',lambda t:t.replace('interface.css"','interface.css?v=38.1"').replace('pilot.css"','pilot.css?v=39.0-cinema"').replace('<script src="pilot.js">','<script src="guest.js?v=38.1"></script><script src="pilot.js?v=39.0-cinema">').replace('briefing.js"','briefing.js?v=38.1"').replace('productVersion:"0.3.0"','productVersion:"38.1"').replace('landing.js"','landing.js?v=39.0-cinema"').replace('loading.css"','loading.css?v=38.1"').replace('productName:"Tanki Unity"','productName:"Steel Warden"'))
-edit('landing.js',lambda t:re.sub("    const script = document.createElement.*?script.src = 'auth.js';","""    const script = document.createElement('script'); script.src = 'auth.js?v=38.1';""",t).replace('ТАНКОВЫЕ БОИ · БРАУЗЕРНЫЙ ПРОТОТИП','STEEL WARDEN · V38.1 · WEBGL').replace('Собери свой танк. Освой полигон. Выходи на арену вместе с другом.','В комнатах выбери арену в разделе «Семь рубежей» или сразись с боссом в операции «Железный гигант».').replace('Для игры нужен аккаунт.','Гостевой режим без регистрации.').replace('0.3 ·','v38.1 ·').replace('Online battles for 2–8 players. Browse rooms, find a quick match or send a friend an invitation.','Open Rooms to choose an arena and time of day.').replace('You need an account to play.','Guest mode.'))
-auth=(w/'auth.js').read_text().replace("hangar.css'","hangar.css?v=38.1'").replace("lobby.css'","lobby.css?v=38.1'").replace("hangar.src='hangar.js'","hangar.src='hangar.js?v=38.1'").replace("lobby.src='lobby.js'","lobby.src='lobby.js?v=38.1'").splitlines()
+def edit(f,fun):(s/f).write_text(cache_tags(fun((w/f).read_text())))
+def cache_tags(text):
+ return re.sub(r"""(?<=['"])([a-zA-Z0-9_-]+[.](?:css|js))(?:[?]v=[a-zA-Z0-9._-]+)?(?=['"])""",
+               lambda m:m[1]+'?v='+version,text)
+
+# Invalidate every top-level script and stylesheet, including existing ?v= tags.
+# Unity loader/framework files already use an immutable release-<digest>/Build path.
+html=cache_tags(html)
+pilot_tag=f'<script src="pilot.js?v={version}">'
+html=html.replace(pilot_tag,f'<script src="guest.js?v={version}"></script>'+pilot_tag)
+(s/'index.html').write_text(html)
+auth=cache_tags((w/'auth.js').read_text()).splitlines()
 (s/'auth.js').write_text('\n'.join(l for l in auth[:17] if 'src=' not in l or 'hangar.js' in l or 'lobby.js' in l)+"""
 document.body.classList.add('in-game');
 window.wardenProfile=guestPilot;
@@ -42,9 +75,7 @@ add('league38.cjs')
 shutil.copyfile(b/'arena-SandboxBattle.json',s/'sandbox.json')
 edit('briefing.js',lambda t:t.replace("if(map!==name){","if(map!==name){if(name==='SandboxBattle')window.dispatchEvent(new Event('warden-sandbox'));"))
 p=s/'landing.js'
-t=p.read_text()
-t=t.replace("landing.css'","landing.css?v=38.1'")
-t=t.replace("script.src = 'auth.js'","script.src = 'auth.js?v=38.1'")
+t=cache_tags(p.read_text()).replace('Для игры нужен аккаунт.','Гостевой режим без регистрации.').replace('You need an account to play.','Guest mode.')
 t=t.replace("update:'v39 · Кинематографическая графика'", "catalog:'3D-каталог · 63',update:'v39 · Кинематографическая графика'").replace("update:'v39 · Cinematic graphics'", "catalog:'3D gallery · 63',update:'v39 · Cinematic graphics'")
 t=t.replace('<a class="sw-text-button" href="#sw-footage">','<a class="sw-text-button" href="catalog/" data-copy="catalog"></a></div><div><a class="sw-text-button" href="#sw-footage">')
 for key,values in [('balance',['Играйте без регистрации. В этой версии доступны одиночные операции и бои с ботами. Общий рейтинг, покупки и сохранение прогресса на сервере отключены.','Guest sessions support solo missions and bot battles. Online rankings, purchases and cloud saves are disabled.']),('networkText',['В «Комнатах» открой «Титаны». Выбери захват флага, регби, осаду или охоту на джаггернаута. В мастерской есть девять серий для пушек, корпусов и модулей.','Open Rooms, then Titans. Pick Capture the Flag, Rugby, Siege or Juggernaut. Find nine finishes for guns, hulls and modules in the workshop.'])]:
@@ -54,7 +85,7 @@ for key,values in [('balance',['Играйте без регистрации. В
 p.write_text(t.replace('An account is required.','No account required.').replace('Build your tank. Learn the ropes. Enter the arena with a friend.','Choose Titans in Rooms to join a 6 vs 6 battle.').replace('Вместе на одной арене','Титаны · 6 на 6').replace('Собрать свой танк','Войти в ангар'))
 # The network launcher serves these two entry points only on the dedicated origin.
 # Remove social/account tabs. Keep actual room lists and reservations.
-lobby=(w/'lobby.js').read_text()
+lobby=cache_tags((w/'lobby.js').read_text())
 lobby=lobby[:lobby.index('    if(data.privateMatch)content')]+lobby[lobby.index('    if(!data.reservation||data.rooms'):]
 lobby=lobby[:lobby.index("    content.append(el('h3',text('Пригласить друга")]+lobby[lobby.index("    selected.dataset.key='seat'"):]
 lobby=lobby.replace("text('Сетевой бой','Online battle')","text('Сетевая игра','Network')+' · '+guestPilot.name")
@@ -74,4 +105,19 @@ for suffix in ('data','wasm','framework.js','loader.js'):
 if 'guest.js' not in (s/'index.html').read_text():raise RuntimeError('Missing guest adapter')
 for f in s.rglob('*'):
  if f.is_file() and '.git' not in f.parts and (f.stat().st_size>=100*1024**2 or f.suffix in ['.env','.key','.pem','.log']):raise RuntimeError(f)
+def checksum(path):
+ digest=hashlib.sha256()
+ with path.open('rb') as stream:
+  for chunk in iter(lambda:stream.read(1024*1024),b''):digest.update(chunk)
+ return digest.hexdigest()
+
+hashes={f.relative_to(s).as_posix():checksum(f) for f in sorted(s.rglob('*'))
+        if f.is_file() and '.git' not in f.parts and f!=s/'version.json'}
+if verified:
+ for name,digest in hashes.items():
+  if name.startswith(active+'/Build/') and checksum(b/'WebGLStaging'/'Build'/Path(name).name)!=digest:
+   raise RuntimeError('Player differs from verified Unity output: '+name)
+manifest=dict(version=version,release=active,sourceCommit=revision,webUiSourceCommit=revision,
+              unitySourceCommit=revision if verified else None,sha256=hashes)
+(s/'version.json').write_text(json.dumps(manifest,indent=2)+'\n')
 print(active,flush=True)

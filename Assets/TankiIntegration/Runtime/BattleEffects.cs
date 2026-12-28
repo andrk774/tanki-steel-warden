@@ -80,6 +80,7 @@ namespace TankiIntegration
         readonly bool[] generated=new bool[6];
         BattleAudioBank audioBank;float nextImpactSound,nextHitMarker;
         bool soundsStopped;
+        float lastWeapons=-1;
         readonly MaterialPropertyBlock block=new MaterialPropertyBlock();
         Material material,beamMaterial,rollingSmoke,fireCore;Texture2D softParticle;int nextPuff,nextBeam,nextVoice;SandboxBattle battle;
         static readonly string[] guns={"Smoky","Twins","Railgun","Firebird","M65 Vulcan","Explosion"};
@@ -445,7 +446,7 @@ namespace TankiIntegration
 
             var blast=blasts[nextBlast++%blasts.Length];blast.age=0;blast.p=p;blast.ring.enabled=true;blast.light.transform.position=p;blast.light.enabled=BrowserGraphics.Level>0;
             blast.plume.enabled=false;
-            float detail=PilotControls.Busy?19:PilotControls.Target==30||BrowserGraphics.Level==0?30:59;
+            float detail=PilotControls.Busy?19:PilotControls.Compact||BrowserGraphics.Level==0?30:59;
             blast.cheap=view&&rel.sqrMagnitude>detail*detail;
             if(blast.cheap){
                 blast.ring.enabled=blast.light.enabled=false;
@@ -460,7 +461,7 @@ namespace TankiIntegration
             Eject(p);
             blast.floor=floor.collider?floor.point.y+.08f:p.y-.3f;
             // Tangent-plane dust shock on sloped ground, with a directional fan of embers.
-            if(floor.collider&&BrowserGraphics.Level>0&&!PilotControls.Busy){
+            if(floor.collider&&BrowserGraphics.Level>0&&!PilotControls.Busy&&!PilotControls.Lean){
                 Vector3 axis=Vector3.Cross(floor.normal,Vector3.forward).normalized;
                 if(axis.sqrMagnitude<.01f)axis=Vector3.right;
                 for(int i=0;i<12;i++){
@@ -472,7 +473,7 @@ namespace TankiIntegration
                             new Color(1,.57f,.14f,.95f),.89f,.12f,-.06f,false,9.81f);
                 }
             }
-            int n=PilotControls.Pressure==3?4:PilotControls.Busy||BrowserGraphics.Level==0?8:PilotControls.Pressure==1?12:18;
+            int n=PilotControls.Pressure==3?4:PilotControls.Busy||PilotControls.Lean||BrowserGraphics.Level==0?8:PilotControls.Pressure==1?12:18;
             if(PilotControls.Flash>0){
                 Particle(p,Vector3.up*2,new Color(1,.89f,.54f,.91f),.17f,2.2f*PilotControls.Flash,6);
                 for(int i=0;i<4;i++){
@@ -555,7 +556,8 @@ namespace TankiIntegration
             if(!view)view=Camera.main;
             foreach(var p in puffs)
             {
-                if(!p.t.gameObject.activeSelf)continue;p.age+=dt;
+                if(p.age>=p.life)continue;
+                p.age+=dt;
                 if(p.age>=p.life){p.t.gameObject.SetActive(false);continue;}
                 if(p.smoke){
                     float rise=p.age/p.life;
@@ -601,7 +603,8 @@ namespace TankiIntegration
             }
             foreach(var b in beams)
             {
-                if(!b.line.enabled)continue;b.age+=dt;if(b.age>=b.life){b.line.enabled=false;continue;}
+                if(b.age>=b.life)continue;
+                b.age+=dt;if(b.age>=b.life){b.line.enabled=false;continue;}
                 float u=b.age/b.life;
                 if(!b.rail){
                     b.line.SetPosition(0,Vector3.Lerp(b.start,b.end,Mathf.Clamp01(1.25f*u-.3f)));
@@ -633,7 +636,7 @@ namespace TankiIntegration
                     for(int j=0;j<count;j++)
                         Particle(blast.p,Random.insideUnitSphere*5+Vector3.up*6,new Color(1,.49f,.09f),.9f,.12f,-.08f,false,12);
                 }
-                bool lingering=BrowserGraphics.Level>0&&!PilotControls.Busy;
+                bool lingering=BrowserGraphics.Level>0&&!PilotControls.Busy&&!PilotControls.Lean;
                 if(lingering && blast.age<2.5f && (int)(previous*7)!=(int)(blast.age*7))
                 {
                     float strength=1-blast.age/2.5f;
@@ -658,7 +661,11 @@ namespace TankiIntegration
             }
             if(battle.EffectsPaused && !soundsStopped)foreach(var voice in voices)voice.Stop();
             soundsStopped=battle.EffectsPaused;
-            for(int i=0;i<voices.Length;i++)voices[i].volume=voiceVolumes[i]*BattleSoundSettings.Weapons;
+            float gain=BattleSoundSettings.Weapons;
+            if(gain!=lastWeapons){
+                for(int i=0;i<voices.Length;i++)voices[i].volume=voiceVolumes[i]*gain;
+                lastWeapons=gain;
+            }
         }
         static AudioClip MakeSound(int kind)
         {

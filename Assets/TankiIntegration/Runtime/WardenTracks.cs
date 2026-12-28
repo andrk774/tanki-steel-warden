@@ -159,7 +159,8 @@ namespace TankiIntegration
    if(Application.isPlaying&&Time.time<nextPoseAt)return;
    if(!view)view=Camera.main;
    float distanceSquared=view?(view.transform.position-transform.position).sqrMagnitude:0;
-   nextPoseAt=Time.time+(distanceSquared>65*65?.125f:distanceSquared>35*35||BrowserGraphics.Level==0?.05f:PilotControls.Busy?.033f:0);distance=pendingDistance;pendingDistance=0;dirty=false;Pose();
+   nextPoseAt=Time.time+(distanceSquared>65*65?.125f:distanceSquared>35*35||BrowserGraphics.Level==0?.05f:PilotControls.Busy||PilotControls.Lean?.032f:0);
+   distance=pendingDistance;pendingDistance=0;dirty=false;Pose();
    float spin=RunningGear.Degrees(distance,wheelRadius);
    if(wheels!=null)for(int i=0;i<wheels.Length;i++){
     var wheel=wheels[i];if(!wheel)continue;

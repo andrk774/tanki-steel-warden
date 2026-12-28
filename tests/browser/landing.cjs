@@ -2,9 +2,60 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
 const {fixture}=require('../helpers/server.cjs');
+
+async function touchRendering(browser,url,cores){
+  const phone=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true,deviceScaleFactor:3});
+  await phone.addInitScript(count=>{
+    for(const field of ['hardwareConcurrency','deviceMemory'])
+      Object.defineProperty(navigator,field,{value:count});
+  },cores);
+  await phone.goto(url);
+  const size=()=>phone.locator('#unity-canvas').evaluate(c=>[c.width,c.height,innerWidth,innerHeight]);
+  const ratio=cores<=4?.82:.9;
+  const expected=[Math.round(844*ratio),Math.round(390*ratio)];
+  assert.deepEqual(await size(),[...expected,844,390]);
+  assert.deepEqual(await phone.evaluate(()=>wardenPilot.read().slice(12,17)),[60,1,0,140,1]);
+  await phone.evaluate(()=>{
+    const c=document.querySelector('#unity-canvas');
+    c.width=440;c.height=205; // stand in for Unity's adaptive framebuffer
+    for(let i=0;i<8;i++)window.dispatchEvent(new Event('resize'));
+  });
+  await phone.waitForTimeout(260);
+  assert.deepEqual(await size(),[440,205,844,390]);
+  await phone.setViewportSize({width:390,height:844});
+  await phone.waitForFunction(w=>document.querySelector('#unity-canvas').width===w,expected[1],{timeout:4000});
+  assert.deepEqual(await size(),[expected[1],expected[0],390,844]);
+  await phone.setViewportSize({width:844,height:390});
+  await phone.waitForFunction(w=>document.querySelector('#unity-canvas').width===w,expected[0],{timeout:4000});
+  await phone.evaluate(()=>{
+    document.querySelector('#tanki-landing').remove();
+    document.querySelector('#unity-canvas').inert=false;
+    document.body.classList.add('in-game');
+    document.body.dataset.tankiScene='StationBattle';
+    window.dispatchEvent(new Event('tanki-scene'));
+  });
+  const rect=await phone.locator('.pilot-touch .drive').boundingBox();
+  const mouse=phone.mouse;
+  await mouse.move(rect.x+rect.width*.5,rect.y+rect.height*.5);
+  await mouse.down();
+  await mouse.move(rect.x+rect.width*.5,rect.y+rect.height*.1,{steps:8});
+  assert(await phone.evaluate(()=>wardenPilot.read()[0]>.65));
+  await mouse.up();
+  assert.equal(await phone.evaluate(()=>wardenPilot.read()[0]),0);
+  const mod=await phone.locator('.pilot-touch .mod0').boundingBox();
+  await mouse.move(mod.x+mod.width*.5,mod.y+mod.height*.5);
+  await mouse.down();
+  assert.equal(await phone.evaluate(()=>wardenPilot.read()[3]&1),1);
+  await mouse.move(mod.x+mod.width*.6,mod.y+mod.height*.5,{steps:4});
+  assert.equal(await phone.evaluate(()=>wardenPilot.read()[3]&1),0);
+  await mouse.up();
+  await phone.close();
+  console.log('PASS adaptive canvas, rotation, drive and single module tap',cores,expected);
+}
 (async()=>{
   const f=await fixture({web:true});const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||undefined});
   try {
+    for(const cores of [4,8])await touchRendering(browser,f.url,cores);
     for(const width of [390,768,844,1280]) {
       const page=await browser.newPage({viewport:{width,height:width===844?390:900},reducedMotion:'reduce'});const errors=[],buildRequests=[];
       page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(r.url().includes('/Build/'))buildRequests.push(r.url());});

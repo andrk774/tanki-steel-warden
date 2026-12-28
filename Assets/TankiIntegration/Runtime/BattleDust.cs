@@ -64,7 +64,7 @@ namespace TankiIntegration
         {
             if(tank.player)return;
             var p=transform.position;
-            bool active=!tank.dead && BrowserGraphics.Level>0 && !PilotControls.Busy &&
+            bool active=!tank.dead && BrowserGraphics.Level>0 && !PilotControls.Busy && !PilotControls.Lean &&
                 (p-tank.battle.playerTank.transform.position).sqrMagnitude<42*42;
             if(active && prints==null && tank.battle.TrackInk){
                 prints=new TrailRenderer[2];

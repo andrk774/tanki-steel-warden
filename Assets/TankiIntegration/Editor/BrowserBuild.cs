@@ -22,6 +22,8 @@ namespace TankiIntegration.Editor
             string output = Path.GetFullPath("Builds/WebGLStaging");
             Directory.CreateDirectory(output);
             // Uncompressed files also work with a simple local HTTP server.
+            PlayerSettings.productName = "Steel Warden";
+            PlayerSettings.bundleVersion = "39.0.1";
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
             PlayerSettings.WebGL.decompressionFallback = false;
             // The source project uses linear lighting, which requires WebGL 2.

@@ -34,7 +34,7 @@ namespace TankiIntegration
             var data=Resources.Load<TextAsset>("ZoneWeather");
             weather.SetPixelData(data.bytes,0);
             weather.Apply(true,true);
-            weather.filterMode=FilterMode.Trilinear;
+            weather.filterMode=CompactFront?FilterMode.Bilinear:FilterMode.Trilinear;
             atmosphereAssets.Add(contact);
             atmosphereAssets.Add(weather);
             var mat=new Material(Resources.Load<Shader>(frontier==8||frontier==9?"ZoneSurface":"FrontierSurface"));

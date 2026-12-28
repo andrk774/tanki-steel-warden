@@ -143,7 +143,8 @@
   if(!Number.isFinite(ratio)||ratio<=0)return;
   slow39=ratio<.84?slow39+1:0;fast39=ratio>=.96?fast39+1:0;
   if(slow39>=2||ratio<.55){
-   pressure39=Math.min(pref.cinema,pressure39+(ratio<.55?2:1));slow39=0;apply39();
+   const next=Math.min(pref.cinema,pressure39+(ratio<.55?2:1));slow39=0;
+   if(next!==pressure39){pressure39=next;apply39();}
   }else if(fast39>=6&&pressure39){
    pressure39--;fast39=0;apply39();
   }
@@ -253,26 +254,44 @@
   if(overlay.hidden){net.hidden=true;clear();}
  }
  window.addEventListener('tanki-scene',touchLayout);
+ // Stick geometry is stable during a drag until the viewport or controls change.
+ let layoutEpoch=0;
+ const invalidateSticks=()=>layoutEpoch++;
+ window.addEventListener('resize',invalidateSticks);
+ window.addEventListener('pilot-settings',invalidateSticks);
+ window.addEventListener('tanki-scene',invalidateSticks);
+ const axis=(n,dead=pref.dead/100)=>Math.abs(n)<dead?0:Math.sign(n)*Math.min(1,(Math.abs(n)-dead)/(1-dead));
  function pad(label,cls,move,end){
   const b=el('button',label,cls);overlay.append(b);
-  let id=null;
+  let id=null,rect,epoch=-1,lastX,lastY;
+  const stick=cls==='drive'||cls==='aim';
   const labelPair={drive:['Движение','Drive'],aim:['Прицел','Aim'],shoot:['Огонь','Fire']}[cls];
   if(labelPair)b.setAttribute('aria-label',tr(...labelPair));
-  b.onpointerdown=e=>{e.preventDefault();if(id!==null)return;id=e.pointerId;b.setPointerCapture(id);canvas()?.focus();move(e,b);};
-  b.onpointermove=e=>{if(id===e.pointerId)move(e,b);};
-  b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{if(id===e.pointerId){id=null;b.style.removeProperty('--stick-x');b.style.removeProperty('--stick-y');end();}};
+  function update(e){
+   if(id!==e.pointerId)return;
+   if(!rect||epoch!==layoutEpoch){rect=b.getBoundingClientRect();epoch=layoutEpoch;}
+   if(!rect.width||!rect.height)return;
+   const x=axis((e.clientX-rect.left)*2/rect.width-1),y=axis(1-(e.clientY-rect.top)*2/rect.height);
+   move(x,y);
+   const scale=72/Math.max(1,Math.hypot(x,y)),px=Math.round(scale*x),py=Math.round(-scale*y);
+   if(px!==lastX){b.style.setProperty('--stick-x',px+'%');lastX=px;}
+   if(py!==lastY){b.style.setProperty('--stick-y',py+'%');lastY=py;}
+  }
+  b.onpointerdown=e=>{
+   e.preventDefault();if(id!==null)return;
+   id=e.pointerId;b.setPointerCapture(id);canvas()?.focus();
+   if(stick)update(e);else move();
+  };
+  if(stick)b.onpointermove=update;
+  b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{
+   if(id!==e.pointerId)return;
+   id=null;rect=lastX=lastY=undefined;
+   if(stick){b.style.removeProperty('--stick-x');b.style.removeProperty('--stick-y');}
+   end();
+  };
  }
- const axis=(n,dead=pref.dead/100)=>Math.abs(n)<dead?0:Math.sign(n)*Math.min(1,(Math.abs(n)-dead)/(1-dead));
- function stick(e,b){
-  const r=b.getBoundingClientRect();
-  const x=axis((e.clientX-r.left)*2/r.width-1),y=axis(1-(e.clientY-r.top)*2/r.height);
-  const scale=72/Math.max(1,Math.hypot(x,y));
-  b.style.setProperty('--stick-x',Math.round(scale*x)+'%');
-  b.style.setProperty('--stick-y',Math.round(-scale*y)+'%');
-  return [x,y];
- }
- pad('↕ ↔','drive',(e,b)=>{[touch.turn,touch.drive]=stick(e,b);},()=>{touch.drive=touch.turn=0;});
- pad('◎','aim',(e,b)=>{[touch.x,touch.y]=stick(e,b);touch.aim=true;},()=>{});
+ pad('↕ ↔','drive',(x,y)=>{touch.turn=x;touch.drive=y;},()=>{touch.drive=touch.turn=0;});
+ pad('◎','aim',(x,y)=>{touch.x=x;touch.y=y;touch.aim=true;},()=>{});
  pad('✦','shoot',()=>touch.fire=true,()=>touch.fire=false);
  for(let i=0;i<4;i++)pad(String(i+1),'mod mod'+i,()=>tapped|=1<<i,()=>{});
  // Instruments stay at screen resolution regardless of the 3D render scale.
@@ -855,6 +874,7 @@
   }));
   return details;
  }
+ const detailedPerf=new URLSearchParams(location.search).get('perf')==='1';
  function packet(p){
   window.wardenSkills38?.packet(p);
   const now=performance.now();
@@ -872,15 +892,18 @@
   previous=now;
   if(!pref.diagnostics){net.hidden=true;return;}
   if(!last||now-last>=500){
-   net.hidden=false;last=now;
+   last=now;
    const fps=Math.round(window.wardenMetrics?.fps||0);
    if(typeof guestPilot!=='undefined'){
-    net.hidden=!fps||new URLSearchParams(location.search).get('perf')==='1';
-    net.textContent=fps+' FPS';
+    const hide=!fps||detailedPerf;
+    if(net.hidden!==hide)net.hidden=hide;
+    if(hide)return;
+    write(net,fps+' FPS');
     net.classList.toggle('unstable',fps>0&&fps<pref.fps*.75);
     net.title=tr('Кадры в секунду','Frames per second');
     return;
    }
+   if(net.hidden)net.hidden=false;
    net.textContent=(fps?fps+' FPS  ·  ':'')+'RTT '+(rtt||'—')+' ms  ±'+Math.round(jitter)+' · #'+p.tick;
    net.classList.toggle('unstable',rtt>=180||jitter>=55||fps>0&&fps<pref.fps*.75);
    net.title=tr('Кадры в секунду, задержка и разброс интервалов','Frame rate, round trip and jitter');

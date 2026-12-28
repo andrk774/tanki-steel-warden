@@ -33,14 +33,15 @@ await p.addInitScript(()=>{
  }
  requestAnimationFrame(measure);
 });
-const atlas=Number(process.env.ATLAS||0);let atlasReady=false;const operation=Number(process.env.OPERATION||0);let ironReady=false;let economy=false,convoy=false,shells=false;
+const atlas=Number(process.env.ATLAS||0);let atlasReady=false;const operation=Number(process.env.OPERATION||0);let ironReady=false;let mobileTarget,convoy=false,shells=false;
 p.setDefaultTimeout(360000);let effects=false,errors=[];const forge=new Set();
 p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{const loaded=m.text().match(/FORGE27 loaded (\d+)/);if(loaded)forge.add(Number(loaded[1]));
 if(m.text().includes('WARDEN_V18:'))effects=true;
 if(/Exception:|shader error|shader is not supported/i.test(m.text()))errors.push(m.text().slice(0,120));
 const count=m.text().match(/WARDEN_V25 shells (\d+) -> (\d+)/);
 if(count&&Number(count[1])>Number(count[2])&&Number(count[2])>0)shells=true;
-if(/WARDEN_V25: replay=False target=30/i.test(m.text()))economy=true;
+const target=m.text().match(/WARDEN_V25: replay=False target=(\d+)/i);
+if(target)mobileTarget=Number(target[1]);
 if(m.text().includes('WARDEN_V25 escort route'))convoy=true;
 if(m.text().includes("IRON25 mode "+operation+" strips "))ironReady=true;
 if(m.text().includes("ATLAS26 "+atlas+" "))atlasReady=true;
@@ -94,7 +95,9 @@ if(atlas)required.push(78,80,82,84);
 if(atlas===6)required.push(38,62,104,105);
 console.log('Forge parts',JSON.stringify([...forge]));
 for(const id of required)if(!forge.has(id))throw Error('Missing Forge part '+id);
-if(!ironReady||!economy||(atlas?!atlasReady:(!shells||(!operation&&!convoy))))throw Error('Economy or escort not detected '+[economy,convoy]);
+const expectedTarget=await p.evaluate(()=>matchMedia('(pointer:coarse)').matches?60:30);
+if(mobileTarget!==expectedTarget)throw Error('Unexpected mobile FPS target '+mobileTarget+', expected '+expectedTarget);
+if(!ironReady||(atlas?!atlasReady:(!shells||(!operation&&!convoy))))throw Error('Mission or escort not detected '+[ironReady,convoy]);
 await p.waitForFunction(()=>document.querySelector('output:not([hidden])')?.textContent.includes('RAF p95')||Array.from(document.querySelectorAll('output')).some(el=>el.textContent.includes('RAF p95')));
 
 async function toggle(key,expected){

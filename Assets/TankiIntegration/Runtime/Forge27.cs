@@ -25,7 +25,7 @@ namespace TankiIntegration {
         bool foliage29;
         internal void Range29(float distanceSquared,float range){
             if(foliage29){
-                float limit=PilotControls.Busy?32:PilotControls.Target<=45?50:138;
+                float limit=PilotControls.Busy?32:PilotControls.Compact?50:138;
                 limit+=display29.enabled?5:-5;
                 bool show=distanceSquared<limit*limit;
                 if(display29.enabled!=show)display29.enabled=show;
@@ -65,7 +65,7 @@ namespace TankiIntegration {
                 int count=r.ReadInt32();
                 var tex=new Texture2D(2,2,TextureFormat.RGB24,true){name=path};
                 if(!ImageConversion.LoadImage(tex,r.ReadBytes(count),true))throw new InvalidDataException(path+" albedo");
-                tex.anisoLevel=PilotControls.Target<=45?1:2;
+                tex.anisoLevel=PilotControls.Compact?1:2;
                 var mat=new Material(finish){name=path,mainTexture=tex};
                 if(id<=18)mat.EnableKeyword("STEEL_ARMOR");
                 mat.SetFloat("_CullMode",id>=53&&id<=58||id==52||id==47?0:2);

@@ -23,9 +23,12 @@ with tempfile.TemporaryDirectory(dir=root/'Builds') as tmp:
     site=Path(tmp)/'site'
     site.mkdir()
     run("python3",here/"build.py",site)
+    manifest=json.loads((site/'version.json').read_text())
+    if opt.publish and not manifest['unitySourceCommit']:
+        raise RuntimeError('Publish requires verified Unity output and a source revision')
     run("node",here/"test-guest.cjs",site)
-    for script in ('guest','auth','lobby','landing'):
-        run('node','--check',site/(script+'.js'))
+    for script in sorted(site.glob('*.js')):
+        run('node','--check',script)
     with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=tmp)) as httpd:
         threading.Thread(target=httpd.serve_forever,daemon=True).start()
         try:
@@ -42,17 +45,19 @@ with tempfile.TemporaryDirectory(dir=root/'Builds') as tmp:
     if head!=capture('git','ls-remote',url,'refs/heads/gh-pages').split()[0]:raise RuntimeError('Refresh your reference clone')
     files={p.relative_to(site) for p in site.rglob('*') if p.is_file()}
     previous=set(map(Path,capture('git','ls-tree','-r','--name-only','HEAD',cwd=checkout).splitlines()))
-    # The model catalogue is published separately and stays on Pages across WebGL releases.
-    retained={f for f in previous if f.parts[0]=='catalog'}
-    if Path('catalog/index.html') not in retained:raise RuntimeError('Missing 3D catalogue')
+    # Keep older release trees in the Git index without copying their large files to disk.
+    if Path('catalog/index.html') not in previous:raise RuntimeError('Missing 3D catalogue')
+    git('read-tree','HEAD')
     git('checkout','HEAD','--','catalog')
     run('python3',here/'catalog.py',checkout/'catalog/index.html')
-    files.update(f.relative_to(checkout) for f in (checkout/"catalog").rglob("*") if f.is_file())
-    for f in previous-files:
-        if f.parts[0]!='landing' and not str(f).startswith('release-'):raise RuntimeError('Review unexpected removal: '+str(f))
+    incoming={f.parts[0] for f in files}
+    retained={f for f in previous if f.parts[0] not in incoming and
+              (f.parts[0]=='landing' or f.parts[0].startswith('release-'))}
+    expected=files|retained|{f.relative_to(checkout) for f in (checkout/"catalog").rglob("*") if f.is_file()}
+    if previous-expected:raise RuntimeError('Review unexpected removal: '+str(sorted(previous-expected)))
     for f in site.iterdir():f.rename(checkout/f.name)
-    git('add','-A')
-    if set(map(Path,capture('git','ls-files',cwd=checkout).splitlines()))!=files:raise RuntimeError("Unexpected Git index")
+    git('add','--','catalog',*sorted(incoming))
+    if set(map(Path,capture('git','ls-files',cwd=checkout).splitlines()))!=expected:raise RuntimeError("Unexpected Git index")
     if capture('git','diff','--cached','--name-only',cwd=checkout):
         uid=capture('gh','api','users/andrk774','--jq','.id')
         git('-c','user.name=andrk774','-c',f'user.email={uid}+andrk774@users.noreply.github.com','commit','-qm','Publish tested Steel Warden WebGL build')
@@ -67,7 +72,7 @@ with tempfile.TemporaryDirectory(dir=root/'Builds') as tmp:
         time.sleep(8)
     else:raise TimeoutError('Pages build')
     for path in sorted(files):
-        if path.name not in ['index.html','auth.js','guest.js','hangar.js','landing.js','lobby.js','maps.json','sandbox.json','pilot.js','pilot.css','briefing.js'] and '/Build/' not in str(path):continue
+        if path.name not in ['index.html','version.json','auth.js','guest.js','hangar.js','landing.js','lobby.js','maps.json','sandbox.json','pilot.js','pilot.css','briefing.js'] and '/Build/' not in str(path):continue
         local=sha(checkout/path)
         for attempt in range(6):
             try:
