@@ -180,3 +180,15 @@ test('Two WebSocket pilots and a spectator follow the same announced spot and re
  const moved=await all(c=>c.stage===2);
  for(const m of moved)assert.deepEqual(m.cup.zone,notice[0].cup.nextZone);
 });
+
+test('Caravan neutral repair is announced to both sides and claimed once per slot',()=>{
+ const {r,ctx,tick,a,c,snap}=match(true);tick();
+ const s=snap().station;assert(s.wait>0);assert.deepEqual(snap(c).station,s);
+ Object.assign(a,s.pos);Object.assign(c,s.pos);a.hp=c.hp=1;
+ tick();assert(a.hp<2&&c.hp<2);r.elapsed=6;tick();
+ // Ordinary passive regeneration still runs on each simulation tick.
+ assert(a.hp>=Math.ceil(.35*a.maxHP));assert(c.hp<2);assert(!snap().station);
+ a.disconnectedUntil=20;cup.advance(r,ctx,.05);tick();assert(c.hp<3);
+ r.elapsed=45;tick();assert.notEqual(snap().station.id,s.id);
+ const plain=match(false);plain.tick();assert(!plain.snap().station);
+});

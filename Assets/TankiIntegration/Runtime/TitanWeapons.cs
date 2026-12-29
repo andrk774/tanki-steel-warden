@@ -58,18 +58,56 @@ namespace TankiIntegration
             }
             return first;
         }
+        int blockedPorts,lastTarget=-1;
+        float nextCheck;
+        public static Vector3 LaunchVelocity(Vector3 offset,Vector3 right,int index)
+            =>offset.normalized*16+Vector3.up*(14+index)+right*((index%2==0?-1:1)*(3+index));
+        const float GuidanceDelay=.13f;
+        static Vector3 Guide(Vector3 p,Vector3 v,Vector3 aim,Vector3 targetSpeed,float dt)
+        {
+            Vector3 dest=aim+Vector3.up*2.21f+targetSpeed*Min(.2f,Vector3.Distance(aim,p)*.019f);
+            return Vector3.RotateTowards(v,(dest-p).normalized*43,dt*5.1f,dt*56);
+        }
+        // A 0.6 s projection, using the current target velocity. It never authorises or cancels fire.
+        public static bool LaunchBlocked(Vector3 body,Vector3 port,Vector3 velocity,Vector3 aim,Vector3 targetSpeed)
+        {
+            if(Blocked(body,port))return true;
+            float age=0;
+            for(int i=0;i<18;i++){
+                age+=StepTime;
+                if(age>GuidanceDelay)velocity=Guide(port,velocity,aim,targetSpeed,StepTime);
+                Vector3 next=port+velocity*StepTime;
+                if(Blocked(port,next))return true;
+                if((next-aim-Vector3.up*1.65f).sqrMagnitude<2.36f)break;
+                aim+=targetSpeed*StepTime;
+                port=next;
+            }
+            return false;
+        }
+        void CheckPorts()
+        {
+            if(Me.suit.Down||Me.suit.pod<=0||Me.target<0||Me.rack>0||Me.lockTime<1||crew[Me.target].suit.Down){
+                blockedPorts=0;lastTarget=-1;return;
+            }
+            if(lastTarget==Me.target && clock<nextCheck)return;
+            lastTarget=Me.target;nextCheck=clock+.1f;blockedPorts=0;
+            var target=crew[Me.target];
+            for(int i=0;i<6;i++){
+                var velocity=LaunchVelocity(target.p-Me.p,Me.tank.turret.right,i);
+                if(LaunchBlocked(Me.Body,TitanRig.RocketPort(Me.tank,i),velocity,target.p,target.v))blockedPorts++;
+            }
+        }
         void Rocket(Pilot b,Pilot aim,int index)
         {
             if(index==0)launches++;
             b.suit.protect=0;
             b.salvoGeneration=aim.suit.generation;
             Vector3 port=TitanRig.RocketPort(b.tank,index);
-            Vector3 side=b.tank.turret.right*((index%2==0?-1:1)*(3+index));
             if(Blocked(b.Body,port)){Burst(port,.46f);return;}
             for(int i=0;i<missiles.Length;i++){
                 if(missiles[i].active)continue;
                 missiles[i]=new Flight {active=true,owner=b.id,enemy=aim.id,life=aim.suit.generation,
-                    p=port,v=(aim.p-b.p).normalized*16+Vector3.up*(14+index)+side};
+                    p=port,v=LaunchVelocity(aim.p-b.p,b.tank.turret.right,index)};
                 return;
             }
         }
@@ -78,11 +116,10 @@ namespace TankiIntegration
             for(int i=0;i<missiles.Length;i++){
                 ref Flight f=ref missiles[i];
                 if(!f.active)continue;
-                f.age+=dt;
+                rocketFrame=true;f.age+=dt;
                 Pilot aim=crew[f.enemy],launcher=crew[f.owner];
-                if(f.age>.13f && !aim.suit.Down && aim.suit.generation==f.life){
-                    Vector3 dest=aim.p+Vector3.up*2.21f+aim.v*Min(.2f,Vector3.Distance(aim.p,f.p)*.019f);
-                    f.v=Vector3.RotateTowards(f.v,(dest-f.p).normalized*43,dt*5.1f,dt*56);
+                if(f.age>GuidanceDelay && !aim.suit.Down && aim.suit.generation==f.life){
+                    f.v=Guide(f.p,f.v,aim.p,aim.v,dt);
                 }
                 Vector3 dir=f.v.normalized;
                 float length=f.v.magnitude*dt;

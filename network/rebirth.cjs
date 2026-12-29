@@ -6,6 +6,44 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),pos=({x,y,z})=>({x,y,z});
 const grounded=p=>p.hp>0&&!p.disconnectedUntil&&!p.jump&&!p.falling&&!p.flight&&!p.flipped;
 const reveal=p=>{if(p.moduleEnds)p.moduleEnds[1]=0;};
 
+// Only the server can append an objective or credit time. Network retries
+// transmit absolute totals, never deltas or player-submitted events.
+function objective(r,kind,team,p,role){
+ const e={id:r.objectiveSeq=(r.objectiveSeq||0)+1,kind,team,at:r.elapsed};
+ if(role&&p)(p.roleEvents??={})[role]??=e;
+ if(kind){
+  const list=r.objectiveEvents??=[];
+  list.push(e);if(list.length>32)list.shift();
+ }
+}
+function escort(r,live,dt){
+ for(const p of live){
+  if(p.escortAt===r.elapsed)continue;
+  p.escortAt=r.elapsed;
+  if(!p.carrier&&live.some(q=>q!==p&&q.carrier&&q.team===p.team&&dist(p,q)<=12&&Math.abs(q.y-p.y)<2))
+    p.escortTime=(p.escortTime||0)+Math.max(0,Math.min(dt,.05));
+ }
+}
+// The caravan is excluded from ranking. Each 45-second slot owns one
+// neutral station, opening after 6 s and expiring after another 12.
+function station(r,ctx,live,near){
+ if(!r.caravan||!r.siege||r.atlas!==ATLAS||!ctx.drops?.length)return;
+ const id=Math.floor(r.elapsed/45),age=r.elapsed-45*id;
+ if(r.station?.id!==id){
+  const point=ctx.drops[(id+1)%ctx.drops.length].p;
+  r.station={id,pos:pos(point),used:false};
+ }
+ const s=r.station;
+ if(s.used||age>=18)return;
+ if(ctx.map.floor(s.pos.x,s.pos.z)==null){s.used=true;return;}
+ s.wait=Math.max(0,6-age);
+ if(s.wait>0)return;
+ const winner=live.filter(p=>p.hp<p.maxHP&&near(p,s.pos))
+   .sort((a,b)=>dist(a,s.pos)-dist(b,s.pos)||String(a.id).localeCompare(String(b.id)))[0];
+ if(!winner)return;
+ s.used=true;
+ winner.hp=Math.min(winner.maxHP,winner.hp+Math.ceil(winner.maxHP*.35));
+}
 function setup(r,ctx){
  const home=ctx.drops[0].p;
  if(r.sport===RUGBY)r.ball={home,pos:home,bearer:'',reset:0};
@@ -23,6 +61,12 @@ function setup(r,ctx){
 function packet(r,p){
  const out={passTo:p?.carrier&&!r.finished?p.passTo||'':''};
  out.relayAssist=p?.relayAssist&&p.relayAssist===r.scores[p.team]?p.relayAssist:0;
+ if(r.objectiveEvents)out.events=r.objectiveEvents.filter(e=>r.elapsed-e.at<=30).map(e=>({...e,age:r.elapsed-e.at}));
+ if(p){
+  out.escortMs=Math.round((p.escortTime||0)*1000);
+  out.roles={...p.roleEvents};
+ }
+ if(r.caravan&&r.station&&!r.station.used&&r.elapsed%45<18)out.station={...r.station,live:true};
  if(r.atlas===ATLAS)Object.assign(out,{sport:r.sport??0,sector:r.sector??0});
  if(r.ball)out.ball=r.ball;
  if(r.siege){
@@ -77,6 +121,7 @@ function transfer(r,p,q){
  const f=r.ball||r.flags[1-p.team];
  progress(f,q);
  relays.get(f).ready=r.elapsed+1;
+ if(!r.ball)objective(r,null,p.team,p,'pass');
  p.carrier=p.onObjective=false;p.passTo=q.passTo='';
  carry(f,q);
 }
@@ -93,6 +138,7 @@ function possession(r,ctx,dt,live,near){
   if(f.bearer){
    const p=r.players.get(f.bearer);
    if(!p||p.hp<=0||p.disconnectedUntil||p.falling){
+    if(!r.ball)objective(r,'drop',i);
     if(r.atlas&&ctx.map.floor(f.pos.x,f.pos.z)==null){reset(f);continue;}
     progress(f,f.pos);
     f.bearer='';f.reset=r.atlas?5:8;continue;
@@ -102,12 +148,17 @@ function possession(r,ctx,dt,live,near){
   }
   if(f.reset>0){
    f.reset-=dt;
-   if(f.reset<=1e-7||!r.ball&&live.some(t=>t.team===i&&near(t,f.pos))){reset(f);continue;}
+   const saved=!r.ball&&live.find(t=>t.team===i&&near(t,f.pos));
+   if(f.reset<=1e-7||saved){
+    if(!r.ball)objective(r,'return',i,saved,'defense');
+    reset(f);continue;
+   }
   }
   const thief=live.find(t=>(r.ball||t.team!==i)&&near(t,f.pos));
   if(!thief)continue;
   const goal=destination(r,thief);
   if(relays.get(f)?.target!==goal)relays.set(f,{target:goal,best:dist(f.pos,goal),contributors:new Set()});
+  if(!r.ball)objective(r,'take',i);
   carry(f,thief);
   if(thief.relayAt==null||r.elapsed-thief.relayAt>24){
    thief.relayAt=r.elapsed;thief.protectedUntil=Math.max(thief.protectedUntil||0,r.elapsed+3);
@@ -126,6 +177,7 @@ function possession(r,ctx,dt,live,near){
     if(helper&&helper!==p&&helper.team===p.team){
      helper.assists=(helper.assists||0)+1;
      helper.relayAssist=r.scores[p.team];
+     objective(r,null,p.team,helper,'assist');
      award(r,helper,7,'assistXP');
     }
    }
@@ -225,9 +277,10 @@ function juggernaut(r,live){
 }
 function advance(r,ctx,dt,live,near){
  for(const p of r.players.values()){p.onObjective=p.carrier=false;p.passTo='';}
- if(r.siege)return siege(r,ctx,dt);
+ if(r.siege){station(r,ctx,live,near);return siege(r,ctx,dt);}
  if(r.champions)return juggernaut(r,live);
  possession(r,ctx,dt,live,near);
+ if(!r.ball)escort(r,live,dt);
 }
 
 function goal(r,bot,seen){

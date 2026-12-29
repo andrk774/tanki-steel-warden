@@ -14,6 +14,8 @@ namespace TankiIntegration
         sealed class Pilot
         {
             internal int id,goal,target=-1,salvoTarget,salvoGeneration,kills,claims,volley;
+            internal TitanMatch.Duty duty;
+            internal float rethink,lastSwitch,traceAt;
             internal int Team=>id<6?0:1;
             internal float gun,rack,repair,lockTime,think,burst,routeAt;
             internal readonly TitanMatch.Suit suit=new TitanMatch.Suit();
@@ -37,6 +39,25 @@ namespace TankiIntegration
         Vector2 stick;
         bool firing,triggerPressed,launch,repair;
         int autoTicks;
+        readonly int[] assigned=new int[3];
+        readonly float[] metres=new float[3];
+        float cameraRange=9.6f;
+        void AssignRole(Pilot b){
+            for(int i=0;i<flags.Length;i++){
+                assigned[i]=0;
+                metres[i]=TitanRoutes.Cost(routes.Metres(b.p,i,flags[i]),b.suit.Speed,b.goal!=i,clock-b.lastSwitch);
+            }
+            foreach(var mate in crew){
+                if(mate==b||mate.Team!=b.Team||mate.suit.Down)continue;
+                if(mate==Me&&!Auto){
+                    for(int i=0;i<3;i++)if((mate.p-flags[i]).sqrMagnitude<TitanMatch.Radius*TitanMatch.Radius)assigned[i]++;
+                }else assigned[mate.goal]++;
+            }
+            int previous=b.goal;
+            b.goal=match.Assign(b.Team,b.goal,assigned,metres,out b.duty);
+            if(previous!=b.goal){b.lastSwitch=clock;objectiveChanges++;}
+            b.rethink=.75f+.07f*(b.id%4);
+        }
         bool Auto=>autoTicks>0;
         void Start()
         {
@@ -94,7 +115,7 @@ namespace TankiIntegration
         void Begin()
         {
             match=new TitanMatch();clock=0;accumulator=0;heading=0;tilt=13;
-            hitPulse=hitMark=shake=feedTimer=0;page=Page.Live;
+            hitPulse=hitMark=shake=feedTimer=0;page=Page.Live;blockedPorts=0;lastTarget=-1;ResetSamples();
             ClearFx();ResetInput();
             foreach(var b in crew){
                 b.tank.gameObject.SetActive(true);
@@ -106,13 +127,20 @@ namespace TankiIntegration
         void Spawn(Pilot b)
         {
             b.suit.Reset();
-            b.think=b.id*.014f;b.routeAt=b.gun=b.lockTime=b.repair=0;
+            // In this profiling fixture only, run three pilots per side.
+            if(profile && sixTracks && b.id%6>=3){
+                b.suit.hp=0;b.suit.wait=float.PositiveInfinity;
+                b.tr.gameObject.SetActive(false);
+                return;
+            }
+            b.lastSwitch=-10;b.traceAt=0;
+            b.rethink=0;b.think=b.id*.014f;b.routeAt=b.gun=b.lockTime=b.repair=0;
             b.target=-1;b.rack=b.id==0?0:1.8f+b.id*.39f;b.volley=0;
             b.p=spawns[b.id];b.v=Vector3.zero;
             b.tr.SetPositionAndRotation(b.p,Quaternion.Euler(0,b.Team*180,0));
             b.tank.turret.rotation=b.tr.rotation;
             TitanRig.Stride(b.tank,0,0);Sync(b);
-            if(b==Me){heading=0;ResetInput();}
+            if(b==Me){heading=0;cameraRange=9.6f;ResetInput();}
         }
         void Sync(Pilot b)
         {
@@ -159,13 +187,32 @@ namespace TankiIntegration
             Quaternion q=Quaternion.Euler(tilt,heading,0);
             Vector3 focus=Me.p+Vector3.up*(Me.suit.Down?4.7f:3.12f);
             Vector3 ray=-(q*Vector3.forward);
-            float dist=9.6f;
-            if(Physics.SphereCast(focus,.28f,ray,out var hit,dist,Wall,QueryTriggerInteraction.Ignore))
-                dist=Max(.2f,hit.distance-.15f);
-            if(dist<3.5f)focus+=Vector3.up*(3.5f-dist)*.46f;
-            cam.transform.SetPositionAndRotation(focus+ray*dist+Vector3.up*(shake*Sin(clock*77)),q);
+            float half=cam.nearClipPlane*Tan(cam.fieldOfView*.5f*Deg2Rad);
+            float radius=Max(.28f,Sqrt(half*half*(1+cam.aspect*cam.aspect)+cam.nearClipPlane*cam.nearClipPlane));
+            float clear=BattleCamera.ClearDistance(focus,focus+ray*9.6f,radius,Wall);
+            if(clear<3.5f){
+                float lift=BattleCamera.ClearDistance(focus,focus+Vector3.up*((3.5f-clear)*.46f),radius,Wall);
+                focus+=Vector3.up*lift;
+            }
+            // Recheck after lifting. Snap inward, recover smoothly on leaving cover.
+            var desired=focus+ray*9.6f+Vector3.up*(shake*Sin(clock*77));
+            clear=BattleCamera.ClearDistance(focus,desired,radius,Wall);
+            cameraRange=Min(clear,MoveTowards(cameraRange,9.6f,8*Time.unscaledDeltaTime));
+            cam.transform.SetPositionAndRotation(focus+(desired-focus).normalized*cameraRange,q);
         }
 
+        int objectiveChanges;
+        bool TakeCover(Pilot b,Pilot enemy){
+            Vector3 away=(b.p-enemy.p).normalized;
+            Vector3 side=Vector3.Cross(Vector3.up,away);
+            for(int n=0;n<6;n++){
+                Vector3 shelter=b.p+away*(2+n/2)+side*((n%2==0?1:-1)*(4+n/2));
+                if(!TitanCity.Free(map,shelter,Radius)||!Blocked(enemy.Body,shelter+Vector3.up*1.7f))continue;
+                if(Blocked(b.Body,shelter+Vector3.up*1.7f))continue;
+                b.destination=shelter;return true;
+            }
+            return false;
+        }
         void Tick(float dt)
         {
             clock+=dt;feedTimer-=dt;hitPulse=Max(0,hitPulse-dt);hitMark=Max(0,hitMark-dt);shake=Max(0,shake-dt);
@@ -185,26 +232,29 @@ namespace TankiIntegration
                 Vector3 look=aim!=null?aim.p-b.p:human?Quaternion.Euler(0,heading,0)*Vector3.forward:b.tr.forward;
                 if(look.sqrMagnitude>.001f)
                     b.tank.turret.rotation=Quaternion.RotateTowards(b.tank.turret.rotation,Quaternion.LookRotation(look),230*dt);
-                bool on=aim!=null && Vector3.Dot(b.tank.turret.forward,look.normalized)>.98f;
+                if(b.suit.pod<=0)b.volley=0;
+                bool sight=aim!=null&&!Blocked(b.Body,aim.Body);
+                bool on=sight && Vector3.Dot(b.tank.turret.forward,look.normalized)>.98f;
                 b.lockTime=on?Min(1,b.lockTime+dt*1.85f):0;
-                if(b.repair<=0 && (b.suit.hp<TitanMatch.Suit.Hull || b.suit.armour<TitanMatch.Suit.Plate) && (human?repair:b.suit.hp<310 || b.suit.legs==0 || b.suit.pod==0)){
+                if(b.repair<=0 && (b.suit.hp<TitanMatch.Suit.Hull || b.suit.armour<TitanMatch.Suit.Plate || b.suit.pod<=0 || b.suit.legs<=0) && (human?repair:b.suit.hp<310 || b.suit.legs==0 || b.suit.pod==0)){
                     int before=b.suit.hp;b.repair=24;b.suit.Repair();Sync(b);if(b==Me)Notice("РЕМОНТ  +"+(b.suit.hp-before));
                 }
-                if(b.gun<=0 && (human?firing||triggerPressed:on))Cannon(b,aim,human);
+                if(b.gun<=0 && (human?firing||triggerPressed:on&&!Blocked(b.Body,b.tank.Muzzle)&&!Blocked(b.tank.Muzzle,aim.Body)))Cannon(b,aim,human);
                 if(b.rack<=0 && b.suit.pod>0 && b.lockTime>=1 && (human?launch:true) &&
                    !Blocked(b.Body,aim.Body)){
                     b.volley=6;b.burst=0;b.rack=human?7:10+b.id%4;
                     if(b==Me)Sound(1);
                 }
                 if(b.volley>0 && (b.burst-=dt)<=0){
-                    if(b.suit.pod<=0 || aim==null || (b.target!=b.salvoTarget || b.salvoGeneration!=aim.suit.generation) && b.volley<6)b.volley=0;
+                    if(b.suit.pod<=0 || !sight || !human&&LaunchBlocked(b.Body,TitanRig.RocketPort(b.tank,6-b.volley),
+                        LaunchVelocity(aim.p-b.p,b.tank.turret.right,6-b.volley),aim.p,aim.v) || (b.target!=b.salvoTarget || b.salvoGeneration!=aim.suit.generation) && b.volley<6)b.volley=0;
                     else {b.salvoTarget=b.target;Rocket(b,aim,6-b.volley);b.volley--;b.burst=.115f;}
                 }
             }
             if(Auto && Me.target>=0)heading=Me.tank.turret.eulerAngles.y;
             repair=launch=triggerPressed=false;
-            Fly(dt);Capture(dt);match.Step(dt);
-            if(match.Finished){page=Page.Result;ResetInput();}
+            Fly(dt);Capture(dt);match.Step(dt);CheckPorts();
+            if(match.Finished){page=Page.Result;ResetInput();ReportSamples();}
         }
         static bool Blocked(Vector3 a,Vector3 b)=>Physics.Linecast(a,b,Wall,QueryTriggerInteraction.Ignore);
         int Pick(Pilot b,bool human)
@@ -228,16 +278,16 @@ namespace TankiIntegration
             Vector3 direction;
             if(human)direction=Quaternion.Euler(0,heading,0)*new Vector3(stick.x,0,stick.y);
             else {
+                if((b.rethink-=dt)<=0){AssignRole(b);b.routeAt=0;}
                 if((b.routeAt-=dt)<=0){
                     b.routeAt=.18f+b.id*.004f;
-                    if(match.points[b.goal].owner==b.Team && !match.points[b.goal].contested && b.id%6>=3){
-                        int a=(b.goal+1)%3,c=(b.goal+2)%3;
-                        if(match.points[a].owner!=b.Team)b.goal=a;
-                        else if(match.points[c].owner!=b.Team)b.goal=c;
-                    }
                     Vector3 flag=flags[b.goal];
-                    Vector3 offset=new Vector3(b.id%2==0?2:-2,0,b.Team==0?-1.5f:1.5f);
+                    float reach=b.duty==TitanMatch.Duty.Flank?3.5f:1.7f;
+                    float depth=b.duty==TitanMatch.Duty.Intercept?2.4f:-1.5f;
+                    Vector3 offset=new Vector3(b.id%2==0?reach:-reach,0,b.Team==0?depth:-depth);
+                    if(!TitanCity.Free(map,flag+offset,1.68f))offset=Vector3.zero;
                     b.destination=(flag-b.p).sqrMagnitude<38?flag+offset:routes.Steer(b.p,b.goal,flag);
+                    if(enemy!=null&&b.suit.pod==0&&b.repair>0&&b.suit.hp<310)TakeCover(b,enemy);
                 }
                 direction=Vector3.ClampMagnitude(b.destination-b.p,1);
                 if(enemy!=null && (flags[b.goal]-b.p).sqrMagnitude<24)
@@ -255,6 +305,7 @@ namespace TankiIntegration
             step=b.p+Vector3.forward*delta.z;
             if(TitanCity.Free(map,step,Radius))b.p=step;
             b.tr.position=b.p;
+            TrackDust(b,prev);
             Vector3 face=human?Quaternion.Euler(0,heading,0)*Vector3.forward:enemy!=null?enemy.p-b.p:b.v;
             float yaw=b.tr.eulerAngles.y;
             if(face.sqrMagnitude>.05f){

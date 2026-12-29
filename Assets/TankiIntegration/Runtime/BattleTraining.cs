@@ -62,7 +62,7 @@ namespace TankiIntegration
             }
             if(trainingStep==3 && !trainingDrill && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name=="SandboxBattle"){
                 if(Command(new Rect(951,165,289,46),WardenText("Прикрой носителя","Cover the carrier"))){
-                    if(networkActive)ArenaSend("{\"type\":\"repeat-step\",\"step\":5}");
+                    if(networkActive)ArenaSend("{\"type\":\"repeat-step\",\"step\":5,\"returnTrip\":true}");
                     else {
                         flanks=FindFlanks();
                         if(flanks!=null){flankResult=new FlankResult();flankMoving=false;}
@@ -74,7 +74,8 @@ namespace TankiIntegration
                 if(flankResult!=null&&flankResult.done){
                     string route=flankResult.side?WardenText("B · ОБХОД","B · FLANK"):WardenText("A · ПРЯМО","A · DIRECT");
                     Text(route+" · "+FlankTimes(flankResult),450,168,492,44,smallStyle);
-                    Text((GameLanguage.Current=="en"?en:ru)[3],450,219,460,38,smallStyle);
+                    Text(flankResult.returning?WardenText("Назад ","Return ")+flankResult.back.ToString("0.0")+" s  ·  "+
+                        (flankResult.tagged?WardenText("Перехват","Tagged"):WardenText("Ушёл","Clear")):(GameLanguage.Current=="en"?en:ru)[3],450,219,460,38,smallStyle);
                     return;
                 }
             }

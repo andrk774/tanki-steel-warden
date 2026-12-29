@@ -46,10 +46,63 @@ namespace TankiIntegration
             }
             sample=lagTime=goodTime=0;frames=0;
         }
+        // Per-match counters. The last bin includes intervals >= 500 ms.
+        public sealed class FrameStats
+        {
+            readonly int[] ms=new int[501];
+            int samples,slow;
+            public void Clear(){System.Array.Clear(ms,0,ms.Length);samples=slow=0;}
+            public void Add(double seconds)
+            {
+                if(!(seconds>0))return;
+                samples++;ms[Min(500,RoundToInt((float)(seconds*1000)))]++;
+                if(seconds>.05f)slow++;
+            }
+            public int Percentile(int percent)
+            {
+                int need=(samples*percent+99)/100;
+                for(int i=0;i<ms.Length;i++)if((need-=ms[i])<=0)return i;
+                return 500;
+            }
+            public override string ToString()=>samples==0?"n/a":
+                $"n={samples},p95={Percentile(95)},p99={Percentile(99)},>50ms={slow}";
+        }
+        readonly FrameStats liveFrames=new FrameStats(), rocketFrames=new FrameStats(), burstFrames=new FrameStats(),
+            combinedFrames=new FrameStats(), cpuTime=new FrameStats(), gpuTime=new FrameStats();
+        readonly FrameTiming[] timings=new FrameTiming[1];
+        bool burstFrame,rocketFrame,profileHardware;
+        void ResetSamples()
+        {
+            liveFrames.Clear();rocketFrames.Clear();burstFrames.Clear();combinedFrames.Clear();cpuTime.Clear();gpuTime.Clear();
+            burstFrame=rocketFrame=false;
+            profileHardware=Debug.isDebugBuild;
+#if UNITY_STANDALONE
+            profileHardware|=profile;
+#endif
+        }
+        void Measure(float dt)
+        {
+            // Interval belongs to the preceding frame. Skip warmup and suspended frames.
+            if(page==Page.Live&&clock>=3&&dt>0){
+                liveFrames.Add(dt);
+                if(rocketFrame)rocketFrames.Add(dt);
+                if(burstFrame)burstFrames.Add(dt);
+                if(rocketFrame&&burstFrame)combinedFrames.Add(dt);
+                if(profileHardware){
+                    FrameTimingManager.CaptureFrameTimings();
+                    if(FrameTimingManager.GetLatestTimings(1,timings)>0){
+                        cpuTime.Add(timings[0].cpuFrameTime*.001);
+                        gpuTime.Add(timings[0].gpuFrameTime*.001);
+                    }
+                }
+            }
+            burstFrame=rocketFrame=false;
+        }
+        void ReportSamples()=>Debug.Log($"TITANS40 frames ms map={map} total[{liveFrames}] rockets[{rocketFrames}] bursts[{burstFrames}] both[{combinedFrames}] CPU[{cpuTime}] GPU[{gpuTime}]");
         void FrameBudget()
         {
             Layout();
-            float dt=Time.unscaledDeltaTime;
+            float dt=Time.unscaledDeltaTime;Measure(dt);
             if(dt>.35f || dt<=0 || page==Page.Pause)return;
             frames++;sample+=dt;
             if(sample<1)return;

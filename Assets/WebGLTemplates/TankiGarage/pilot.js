@@ -391,6 +391,11 @@
    return navigateTo(me,mine?foe?.home:c.ball.pos,mine?tr('К воротам','Score'):ally?.team===team?tr('Прикройте','Escort'):tr('Мяч','Ball'));
   }
   if(c.sport===2&&c.zone){
+   if(c.caravan && c.station){
+    const s=c.station;
+    sector38=tr('Ремонт','Repair')+' '+(s.pos.x<0?'W':'E')+(s.pos.z<0?'S':'N')+' · '+score;
+    if(s.wait>0||me.hp<me.maxHP)return navigateTo(me,s.pos,s.wait>0?tr('Открытие через ','Opens in ')+Math.ceil(s.wait)+tr(' с',' s'):tr('Ремонт +35%','Repair +35%'));
+   }
    if(c.caravan&&c.moveIn>0){
     sector38=tr('Караван','Caravan')+' '+(c.stage+1)+'   '+score;
     return navigateTo(me,c.nextZone,tr('Переезд ','Move in ')+Math.ceil(c.moveIn)+tr(' с',' s'));
@@ -762,6 +767,39 @@
  // Use only the positions delivered to this viewer. Retain the final 30 s in
  // memory, at four samples per second plus score and role changes.
  let replay40=null;
+ // Compute every sample once in game time. Seeking backwards must also
+ // rewind the camera hold and the set of intact cover objects.
+ function chase40(c,me,prev,tick){
+  if(!me||me.hp<=0||!Number.isFinite(me.x)||!Number.isFinite(me.z))return null;
+  const walls=[];
+  if(c.tiles)for(let k=0;k+7<c.tiles.length;k+=8){
+   const [x,z,w,d,type,,,bit]=c.tiles.slice(k,k+8);
+   if([1,2,8].includes(type)&&(bit<0||!(c.broken&(1<<bit))))walls.push({x,z,w,d});
+  }
+  for(const wall of c.walls||[]){
+   if(wall.p&&wall.size)walls.push({x:wall.p.x,z:wall.p.z,w:wall.size.x,d:wall.size.z});
+  }
+  const last=prev?.chase,angle=me.aim||0;
+  const continuous=last&&last.id===me.id&&last.warp===me.warp&&tick-prev.tick<=10&&
+    Math.hypot(me.x-last.x,me.z-last.z)<15;
+  let limit=10;
+  // Clip a ray behind the turret against the recorded horizontal boxes.
+  for(const wall of walls){
+   let enter=0,leave=limit;
+   for(const [offset,dir,size] of [[wall.x-me.x,-Math.sin(angle),wall.w],[wall.z-me.z,-Math.cos(angle),wall.d]]){
+    const radius=size/2+.4;
+    if(Math.abs(dir)<1e-6){if(Math.abs(offset)>radius)leave=-1;continue;}
+    const a=(offset-radius)/dir,b=(offset+radius)/dir;
+    enter=Math.max(enter,Math.min(a,b));leave=Math.min(leave,Math.max(a,b));
+   }
+   if(enter<=leave)limit=Math.max(2.5,enter);
+  }
+  const dt=continuous?(tick-prev.tick)/20:0;
+  const hold=limit<10?tick+8:continuous?last.hold:0;
+  const from=continuous?last.range:limit;
+  const range=limit<from?Math.max(limit,from-20*dt):tick<hold?from:Math.min(limit,from+6*dt);
+  return {id:me.id,warp:me.warp,x:me.x,z:me.z,range,hold,walls};
+ }
  function sample40(p,me){
   if(replay40&&replay40.match!==p.match)replay40=null;
   const c=p.cup;
@@ -769,6 +807,12 @@
   const r=replay40??={match:p.match,frames:[],labels:new Map(),breaks:new Set(),assisted:0};
   if(r.done)return;
   const prev=r.frames.at(-1);
+  r.moments??=new Map();
+  for(const e of c.events||[]){
+   if(r.moments.has(e.id)||!['take','drop','return'].includes(e.kind))continue;
+   r.moments.set(e.id,{...e,tick:p.tick-Math.round(e.age*20)});
+  }
+  for(const [key,e] of r.moments)if(e.tick<p.tick-600)r.moments.delete(key);
   if(prev&&p.tick<=prev.tick&&!p.finished)return;
   const score=p.scores.join(' – '),scored=prev&&score!==prev.score;
   if(me&&c.relayAssist>0&&r.assisted!==c.relayAssist){
@@ -792,7 +836,7 @@
   const losses=c.sport===3&&(scored||!prev&&p.finished)?c.leaderLosses||[]:[];
   const assists=!!me&&c.relayAssist>0&&c.relayAssist!==prev?.assistScore;
   const event=losses.some(Boolean)||assists||scored;
-  const frame={tick:p.tick,score,units,targets,leaders:[...leaders],stage:c.stage,
+  const frame={tick:p.tick,score,units,targets,chase:chase40(c,me,prev,p.tick),leaders:[...leaders],stage:c.stage,
    assistScore:c.relayAssist,event:event?{losses,old:c.lastLeaders||[],assists}:prev?.event};
   r.frames.push(frame);
   while(r.frames[0].tick<p.tick-600)r.frames.shift();
@@ -809,11 +853,18 @@
   const colors=['#68d6ff','#ff967e'];
   let extent=48,playing=false,timeout;
   for(const f of frames)for(const t of [...f.units,...f.targets])extent=Math.max(extent,Math.abs(t.x),Math.abs(t.z));
-  const x=t=>330+t.x*300/extent,y=t=>170-t.z*145/extent;
+  let follow=false;
+  const camera=btn(tr('За танком','Follow tank'),()=>{
+   follow=!follow;camera.setAttribute('aria-pressed',String(follow));render();
+  });
   function render(){
    const i=Number(slider.value),f=frames[i],e=f.event;
+   const view=follow&&f.chase,span=view?12+view.range:extent;
+   const x=t=>330+(t.x-(view?.x||0))*(view?145:300)/span,y=t=>170-(t.z-(view?.z||0))*145/span;
+   camera.textContent=follow?tr('Обзор','Overview'):tr('За танком','Follow tank');
    status.textContent=(i===last&&r.draw?tr('Ничья · ','Draw · '):'')+f.score+'   /   '+((f.tick-frames[last].tick)/20).toFixed(2)+tr(' с',' s');
    const notes=[];
+   if(view)notes.push(tr('Камера ','Camera ')+view.range.toFixed(1)+tr(' м',' m'));
    if(e?.losses.some(Boolean)){
     const lost=e.losses.map((yes,k)=>yes?label(e.old[k]):'').filter(Boolean);
     notes.push((lost.length===2?tr('Оба лидера выбыли ','Both leaders down '):tr('Выбыл лидер ','Leader down '))+lost.join(' + '));
@@ -825,6 +876,13 @@
    ctx.fillStyle='#071826';ctx.fillRect(0,0,map.width,map.height);
    ctx.strokeStyle='#1e3d4c';ctx.lineWidth=1;
    for(let j=0;j<660;j+=40){ctx.beginPath();ctx.moveTo(j,0);ctx.lineTo(j,340);ctx.moveTo(0,j);ctx.lineTo(660,j);ctx.stroke();}
+   if(view){
+    ctx.fillStyle='#324f63';
+    for(const w of view.walls){
+     const dx=w.w*145/span,dz=w.d*145/span;
+     ctx.fillRect(x(w)-dx/2,y(w)-dz/2,dx,dz);
+    }
+   }
    ctx.strokeStyle='#ffd477';ctx.lineWidth=4;
    for(const t of f.targets){ctx.beginPath();ctx.arc(x(t),y(t),17,0,Math.PI*2);ctx.stroke();}
    for(let j=i;j>0&&f.tick-frames[j-1].tick<=60;j--){
@@ -861,6 +919,20 @@
   }
   slider.oninput=()=>{stop();render();};stop();play.disabled=last===0;
   box.append(status,map,slider,play,event,el('span',tr('● Синие   ▲ Красные   ◯ Лидер   ◎ Цель','● Blue   ▲ Red   ◯ Leader   ◎ Target')));
+  const marks=el('div');
+  marks.style.cssText='display:flex;gap:5px;flex-wrap:wrap;grid-column:1/-1;max-height:90px;overflow:auto';
+  if(frames.some(f=>f.chase?.walls.length))marks.append(camera);
+  for(const e of [...(r.moments?.values()||[])].sort((a,b)=>a.tick-b.tick||a.id-b.id)){
+   if(e.tick<frames[0].tick)continue;
+   const label={take:tr('Перехват','Pickup'),drop:tr('Потеря','Drop'),return:tr('Возврат','Return')}[e.kind];
+   marks.append(btn((e.team===0?'● ':'▲ ')+label+' '+((e.tick-frames[0].tick)/20).toFixed(1),()=>{
+    stop();
+    let at=0;
+    while(at<last&&frames[at+1].tick<=e.tick-60)at++;
+    slider.value=at;render();
+   }));
+  }
+  if(marks.childElementCount)box.append(marks);
   render();return box;
  }
  function commands(p){
@@ -871,6 +943,7 @@
   radial.hidden=!kind;tools.replaceChildren();radial.open=false;
   if(kind==='replay'){
    caption.textContent=tr('Командный повтор','Team replay');
+   if(replay40.summary)tools.append(contributions(replay40.summary));
    tools.append(replayPanel40(replay40));
   }
   if(kind==='log'){
@@ -898,7 +971,7 @@
    caption.textContent=tr('Упражнения','Drills');
    if(p.drill)tools.append(btn(tr('Вернуться к уроку','Back to lesson'),()=>send({type:'repeat-step',step:-1})));
    if(p.map==='SandboxBattle' && p.trainingStep===3 && !p.drill){
-    tools.append(btn(tr('Прикрой носителя','Cover the carrier'),()=>send({type:'repeat-step',step:5})));
+    tools.append(btn(tr('Прикрой носителя','Cover the carrier'),()=>send({type:'repeat-step',step:5,returnTrip:true})));
    }
    [tr('Движение','Drive'),tr('Наведение','Aim'),tr('Выстрел','Fire'),tr('Модуль','Module'),tr('Смена укрытия','Change cover')].forEach((name,i)=>{
     if(i<=p.trainingStep||i===4){
@@ -941,7 +1014,8 @@
   run.k=k;run.d=d;
   if(!p.finished)return;
   run.saved=true;
-  const row={match:p.match,at:Date.now(),k,d,a,c,best:run.best};
+  const row={match:p.match,at:Date.now(),k,d,a,c,best:run.best,escort:p.cup?.escortMs||0,roles:p.cup?.roles||{}};
+  if(replay40?.match===p.match)replay40.summary=row;
   const list=pastGames();
   if(list.some(g=>g.match===p.match))return;
   advanceGoals(row);
@@ -983,6 +1057,18 @@
   }
   return card;
  }
+ function contributions(g){
+  const list=el('div');
+  if(g.escort>0)list.append(el('span',tr('Сопровождение ','Escort ')+(g.escort/1000).toFixed(2)+tr(' с   ',' s   ')));
+  const used=new Set();
+  for(const [role,title] of [['defense',tr('◆ Защита','◆ Defense')],['pass',tr('➜ Пас','➜ Pass')],['assist',tr('✚ Помощь','✚ Assist')]]){
+   const e=g.roles?.[role];
+   if(!Number.isFinite(e?.at)||used.has(e.id))continue;
+   list.append(el('span',title+' '+e.at.toFixed(1)+tr(' с   ',' s   ')));
+   used.add(e.id);
+  }
+  return list;
+ }
  function debrief(){
   const details=el('details',null,'pilot-debrief'),games=pastGames();
   const head=el('summary',tr('Журнал и задачи дня','Battle log & goals')+(games.length?'   ·   KDA '+ratio(games[0]):''));
@@ -995,6 +1081,7 @@
    card.append(el('b',new Date(g.at).toLocaleString(tr('ru-RU','en-GB'),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · KDA '+ratio(g)),
     el('span',tr('Уничтожения / потери / помощь','Kills / deaths / assists')+'   '+g.k+' / '+g.d+' / '+g.a),
     el('span',tr('Захваты ','Captures ')+g.c+tr('   ·   Лучшая серия ','   ·   Best streak ')+g.best));
+   card.append(contributions(g));
    details.append(card);
   }
   if(games.length)details.append(btn(tr('Очистить журнал и прогресс дня','Clear log and daily progress'),()=>{

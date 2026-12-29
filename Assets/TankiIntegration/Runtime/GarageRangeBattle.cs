@@ -2,14 +2,43 @@ using UnityEngine;
 
 namespace TankiIntegration
 {
+    public sealed class RangeTrace
+    {
+        public readonly int[] hits=new int[3];
+        public float first=-1;
+        public void Hit(float metres,float time){
+            if(first<0)first=time;
+            hits[metres<12?0:metres<25?1:2]++;
+        }
+        // Deterministic bench, without crew, modules or player inputs. Same
+        // suspension spring and mass response as BattleChassis at 120 Hz.
+        public static float Settle(string hull){
+            var pitch=new RideSpring();
+            float f=19/Mathf.Sqrt(BattleMotion.Mass(hull)),v=0,x=0;
+            const float dt=1f/120;
+            int flat=0,last=0;
+            for(int frame=1;frame<=960;frame++){
+                v=Mathf.Min(9,v+dt*4);x+=dt*v;
+                float slope=x<12?0:x<12.45f?4:x<17?0:x<25?-7:0;
+                pitch.Step(slope,f,dt);
+                if(x<25)continue;
+                if(flat==0)last=flat=frame;
+                if(Mathf.Abs(pitch.Position)>.15f||Mathf.Abs(pitch.Velocity)>1)last=frame;
+                if(frame-last>=24)return (last+1-flat)*dt;
+            }
+            return -1;
+        }
+    }
     public sealed partial class SandboxBattle
     {
         bool InRange=>trial!=null&&trial.range;
         readonly Vector3[] targetPads=new Vector3[RangeRules.TargetCount];
         readonly float[] resetAt=new float[RangeRules.TargetCount];
 
+        RangeTrace measurement;
         void StartRange()
         {
+            measurement=new RangeTrace();
             remaining=RangeRules.Duration;
             // Apply an in-memory snapshot to this tank only. No loadout action or profile write.
             playerTank.module.NetworkState(trial.second?trial.slotsB:trial.slotsA,
@@ -66,6 +95,9 @@ namespace TankiIntegration
         {
             if(lab.Used){Debug.Log("RANGE_LAB: NO_SCORE");return;}
             string score=hits+" / "+kills+"   ·   "+Mathf.CeilToInt(Mathf.Min(elapsed,RangeRules.Duration))+WardenText(" с"," s");
+            if(!relay.Active){
+                if(trial.second)trial.traceB=measurement;else trial.traceA=measurement;
+            }
             if(trial.second)trial.resultB=score;
             else trial.resultA=score;
         }

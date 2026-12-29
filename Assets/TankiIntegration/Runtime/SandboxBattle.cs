@@ -24,6 +24,8 @@ namespace TankiIntegration
         public int Mission {get;private set;}
         int wave=1;float nextWave,holdProgress;
         ReplayStrip replay;
+        BattleTank followed;
+        float boom,releaseDelay;
         BattleTank observerTarget;
         bool lastDeath;
         void Director(){
@@ -50,7 +52,13 @@ namespace TankiIntegration
             if(!observerTarget||observerTarget.dead)return;
             var focus=observerTarget.Target;
             var dir=Vector3.up*6-observerTarget.transform.forward*10;
-            cameraRig.transform.position=focus+dir.normalized*BattleCamera.ClearDistance(focus,focus+dir,.4f,1<<WorldLayer);
+            float limit=BattleCamera.ClearDistance(focus,focus+dir,.4f,1<<WorldLayer);
+            if(followed!=observerTarget){followed=observerTarget;boom=limit;releaseDelay=0;}
+            // Look ahead to soften the approach but never allow the boom past the current wall.
+            var probe=focus+observerTarget.transform.forward*.85f;
+            float predicted=BattleCamera.ClearDistance(probe,probe+dir,.4f,1<<WorldLayer);
+            boom=BattleCamera.ObserverDistance(boom,limit,predicted,Time.unscaledDeltaTime,ref releaseDelay);
+            cameraRig.transform.position=focus+dir.normalized*boom;
             cameraRig.transform.LookAt(focus);
         }
         void ReplayHud(){
@@ -396,6 +404,8 @@ namespace TankiIntegration
         void ApplyHit(BattleTank source,BattleTank victim,float damage,Vector3 direction,bool count)
         {
             if(source.player && count){
+                if(InRange && !lab.Used && !relay.Active && measurement!=null)
+                    measurement.Hit(Vector3.Distance(source.Target,victim.Target),elapsed);
                 hits++;flashUntil=Time.time+.16f;
                 if(lab.Used&&!labHitLogged){labHitLogged=true;Debug.Log("RANGE_LAB: HIT");}
             }

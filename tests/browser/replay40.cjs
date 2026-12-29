@@ -17,7 +17,7 @@ const root=path.resolve(__dirname,'../../Assets/WebGLTemplates/TankiGarage');
     window.join=(id,observer=false)=>wardenPilot.packet({type:'welcome',map:'arena',id,observer});
     window.frame=(tick,cup,scores=[1,0],finished=false,dead=false)=>{
      const players=['a','b','c','d'].map((id,i)=>({id,x:3*i+tick/30,z:i,team:i%2,aim:0,hp:dead&&i<2?0:100}));
-     wardenPilot.packet({type:'state',match:'test',started:true,teamBattle:true,remaining:150,players,tick,
+     wardenPilot.packet({type:'state',match:window.testMatch||'test',started:true,teamBattle:true,remaining:150,players,tick,
       cup:{atlas:8,sport:2,zone:{x:5,z:2},blueInside:2,redInside:1,owner:-1,...cup},scores,finished});
      wardenDials(1,100,100,50,50,0,'','','','','',[]);
      return document.querySelector('.sw-task').textContent;
@@ -65,6 +65,31 @@ const root=path.resolve(__dirname,'../../Assets/WebGLTemplates/TankiGarage');
    assert.equal(await page.evaluate(()=>wardenPilot.debrief().querySelectorAll('.replay40').length),1);
    await page.evaluate(()=>{join('b');frame(1,{sport:0});});
    assert.equal(await page.locator('.replay40').count(),0);
+   await page.evaluate(()=>{
+    join('a');window.testMatch='return-drill';
+    for(let t=0;t<=200;t+=5)frame(t,{sport:0,tiles:[0,-5,4,2,2,4,0,1],broken:t>10?2:0,
+     events:[{id:1,team:1,kind:'take',age:(t-5)/20},{id:2,team:1,kind:'drop',age:(t-160)/20},
+      {id:3,team:1,kind:'return',age:(t-160)/20}].filter(e=>e.age>=0),
+     roles:{pass:{id:4,at:3},assist:{id:5,at:4}},escortMs:1500},[1,0],t===200);
+   });
+   const result=page.locator('.pilot-comms'),replay=result.locator('.replay40');
+   await result.locator('summary').click();
+   assert.match(await result.innerText(),/Сопровождение 1\.50/);
+   assert.match(await result.innerText(),/Пас 3\.0/);
+   assert.match(await result.innerText(),/Помощь 4\.0/);
+   for(const [name,index] of [['Перехват','0'],['Возврат','20'],['Потеря','20']]){
+    const button=replay.locator('button').filter({hasText:name});
+    assert.equal(await button.count(),1);
+    await button.click();assert.equal(await replay.locator('input').inputValue(),index);
+   }
+   await replay.getByText('За танком',{exact:true}).click();
+   for(const [index,range] of [[2,'3.6'],[3,'3.6'],[4,'5.1'],[10,'10.0'],[2,'3.6']]){
+    await replay.locator('input').fill(String(index));
+    assert((await replay.locator('output').innerText()).includes('Камера '+range));
+   }
+   await replay.getByText('Обзор',{exact:true}).click();
+   assert.doesNotMatch(await replay.locator('output').innerText(),/Камера/);
+   assert(await replay.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    assert.deepEqual(errors,[]);
    await page.close();
    console.log('HUD, team replay, observer, assist, reset OK',width,height);

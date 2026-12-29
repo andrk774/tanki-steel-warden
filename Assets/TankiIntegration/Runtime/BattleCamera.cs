@@ -23,6 +23,12 @@ namespace TankiIntegration
             return safe;
         }
 
+        public static float ObserverDistance(float old,float limit,float ahead,float dt,ref float delay){
+            float wanted=Mathf.Min(limit,ahead);
+            if(wanted<old)delay=.28f;else delay=Mathf.Max(0,delay-dt);
+            float speed=wanted<old?18:delay>0?0:5;
+            return Mathf.Min(limit,Mathf.MoveTowards(old,wanted,dt*speed));
+        }
         public static float ClearDistance(Vector3 origin,Vector3 desired,float radius,int mask)
         {
             Vector3 delta=desired-origin;float length=delta.magnitude;

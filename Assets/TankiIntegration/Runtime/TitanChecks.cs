@@ -49,8 +49,9 @@ namespace TankiIntegration
                     float total=0;
                     for(int j=0;j<measures;j++)total+=intervals[j];
                     Debug.Log("TITANS40 PROFILE "+Screen.width+"x"+Screen.height+" frames="+measures+
-                        " seconds="+total+" avg="+(measures/total)+" p50ms="+intervals[measures/2]*1000+
-                        " p95ms="+intervals[measures*95/100]*1000+" gpu="+SystemInfo.graphicsDeviceName);
+                        " map="+map+" quality="+QualitySettings.names[QualitySettings.GetQualityLevel()]+" eco="+eco+" level="+level+" target="+Application.targetFrameRate+" pilots="+(sixTracks?6:crew.Length)+" changes="+objectiveChanges+" trails="+(trailsOff?0:sixTracks?6:crew.Length)+" seconds="+total+" avg="+(measures/total)+" p50ms="+intervals[measures/2]*1000+
+                        " p95ms="+intervals[measures*95/100]*1000+" p99ms="+intervals[measures*99/100]*1000+" gpu="+SystemInfo.graphicsDeviceName);
+                    ReportSamples();
                     Application.Quit();testDir=null;
                 }
                 return;

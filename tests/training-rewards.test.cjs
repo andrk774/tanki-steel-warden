@@ -127,3 +127,26 @@ for(const mode of [8,9])test('solo '+mode+' sends contract and settles the bonus
   assert.equal(profile.data.balance,result.reward.award);
  }finally{if(c)await c.close();await f.close();}
 });
+
+test('both flag return routes require the selected gate then base and restore the training step',()=>{
+ for(const side of [0,1])for(const intercept of [true,false]){
+  const map={move:(p,x,z)=>({x:p.x+x,y:p.y,z:p.z+z})};
+  const room={map:'SandboxBattle',projectiles:[],elapsed:0},p={x:0,y:0,z:0,yaw:0,aim:0};
+  training.install(room,p);
+  const move=point=>{room.elapsed+=1;Object.assign(p,point);training.advance(room,p,map);};
+  move({z:10});move({aim:1});move({shotsFired:1});
+  training.repeat(room,p,5,map,true);
+  const path=room.training.flanks[side];move(path.gate);move(path.gate);
+  assert.equal(room.training.flankResult.visible,!side);
+  move(path.ring);
+  assert(room.training.flankResult.returning);move(path.origin);assert(room.drill);
+  move(path.gate);
+  const {sentry}=room.training.flankResult;
+  if(intercept)move(sentry);
+  else move({x:sentry.x+4,y:sentry.y,z:sentry.z});
+  move(path.origin);
+  assert.equal(room.training.flankResult.tagged,intercept);
+  assert(!room.drill);assert.equal(room.training.step,3);
+  const result=room.training.flankResult;assert(result.done&&result.back>0);assert(result.sentry);
+ }
+});

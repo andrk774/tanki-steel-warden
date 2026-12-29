@@ -32,6 +32,7 @@ function track(room,victim,attacker,lost){
   const p=room.players.get(id);
   if(!p||p===attacker)continue;
   p.assists=(p.assists||0)+1;
+  if(room.front)(p.roleEvents??={}).assist??={at:room.elapsed,id:'help-'+victim.id+'-'+room.elapsed};
   award(room,p,Math.min(7,Math.ceil(7*hp/victim.maxHP)),'assistXP');
  }
  ledger.clear();

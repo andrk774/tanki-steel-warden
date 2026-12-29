@@ -82,6 +82,7 @@ namespace TankiIntegration
         }
         void Burst(Vector3 p,float size)
         {
+            burstFrame=true;
             Puff(p,size,Flame,.21f,Vector3.up);
             Puff(p,size*.64f,Color.white,.097f,Vector3.zero);
             if(size>1 || !eco)Puff(p,size*.63f,new Color(.13f,.135f,.16f,.92f),.68f,Vector3.up*2);
@@ -114,6 +115,19 @@ namespace TankiIntegration
         }
         void Billboard(Vector3 p,Vector3 r,Vector3 u,Color c)
         {Quad(p-r-u,p-r+u,p+r+u,p+r-u,c,true);}
+        readonly bool trailsOff=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-titans-no-trails")>=0;
+        readonly bool sixTracks=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-titans-six-tracks")>=0;
+        public static float TrailLife(bool reduced,float distance)=> (reduced?.22f:.44f)*Lerp(.32f,1,InverseLerp(3,9,distance));
+        void TrackDust(Pilot b,Vector3 previous){
+            if(trailsOff || sixTracks&&b.id%6>=3 || b.traceAt>clock || (b.p-previous).sqrMagnitude<.0004f)return;
+            b.traceAt=clock+(eco?.115f:.073f);
+            bool asphalt=Abs(Abs(b.p.x)-(map==1?33.5f:32))<4.5f||Abs(b.p.z)<4.25f;
+            var tone=asphalt?new Color(.39f,.52f,.65f,.40f):map==1?new Color(.6f,.83f,1,.46f):new Color(.91f,.66f,.38f,.43f);
+            float life=TrailLife(eco,Vector3.Distance(cam.transform.position,b.p));
+            var rear=b.p-b.v.normalized*1.9f+Vector3.up*.12f;
+            for(int i=-1;i<=1;i+=2)
+                Puff(rear+b.tr.right*(i*.98f),asphalt?.12f:.17f,tone,life,Vector3.up*.18f-b.v*.07f);
+        }
         void DrawFx()
         {
             verts.Clear();tint.Clear();tris.Clear();tex.Clear();

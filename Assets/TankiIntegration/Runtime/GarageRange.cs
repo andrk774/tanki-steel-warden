@@ -98,7 +98,7 @@ namespace TankiIntegration
                 kit.second=second;
                 BeginTrial(kit);
             }
-            Line(en?"FIRING RANGE   /   30 s   ·   2 TARGETS":"ПОЛИГОН   /   30 с   ·   2 МИШЕНИ",24,19,tall?525:1190,Color.white,32);
+            Line(en?"FIRING RANGE   /   30 s   ·   2 TARGETS":"ПОЛИГОН   /   30 с   ·   2 МИШЕНИ",24,19,tall?315:970,Color.white,32);
             var back=Btn(p,"Back to catalog",en?"BACK":"НАЗАД",tall?558:1260,14,tall?178:220,tall?76:62,ink,CloseModal);
             back.GetComponentInChildren<Text>().resizeTextMaxSize=26;
             Line(en?"Tap a module to cycle compatible options. No purchases, rewards or saved changes.":
@@ -147,7 +147,7 @@ namespace TankiIntegration
                 void Change(bool second)
                 {
                     if(!RangeRules.Next(second?kit.slotsB:kit.slotsA,slot,ModuleProgress.Compatible))return;
-                    if(second)kit.resultB=null;else kit.resultA=null;
+                    if(second){kit.resultB=null;kit.traceB=null;}else{kit.resultA=null;kit.traceA=null;}
                     Refresh();
                     Results();
                 }
@@ -160,6 +160,45 @@ namespace TankiIntegration
                 scoreB.text=kit.resultB??"—";
             }
             Results();
+            // Keep the gun and its measurements on the same card. The bench
+            // reruns both hulls from rest on every open, independent of A/B results.
+            var charts=Panel(p,"A/B data",0,tall?163:181,width,tall?1040:525,ink);
+            charts.raycastTarget=true;
+            charts.gameObject.SetActive(false);
+            void Plot(int x,RangeTrace data,string hull,string gun,Color color){
+                var parent=charts.transform;
+                void Caption(string value,int y,int font=22){
+                    var text=Label(parent,"Metric",value,x,y,col-8,56,font,color,FontStyle.Bold);
+                    text.resizeTextForBestFit=true;text.resizeTextMinSize=14;
+                    text.alignment=TextAnchor.MiddleLeft;
+                }
+                Caption(gun,8,27);
+                Caption((en?"First hit  ":"Первое попадание  ")+(data!=null&&data.first>=0?data.first.ToString("0.00")+unit:"—"),66);
+                int max=Mathf.Max(1,kit.traceA?.hits.Max()??0,kit.traceB?.hits.Max()??0);
+                for(int j=0;j<3;j++){
+                    int y=128+j*62,count=data?.hits[j]??0;
+                    Caption((j==0?"<12":j==1?"12–25":"≥25")+(en?" m   ":" м   ")+(data==null?"—":count.ToString()),y,20);
+                    Panel(parent,"Scale",x+146,y+23,col-165,11,new Color(1,1,1,.13f));
+                    if(count>0)Panel(parent,"Hits",x+146,y+23,(col-165)*count/max,11,color);
+                }
+                Caption(hull+"  ·  "+(en?"bench ×5":"стенд ×5"),325);
+                float total=0;
+                for(int k=0;k<5;k++)total+=RangeTrace.Settle(hull);
+                Caption((en?"Aim settles  ":"Стабилизация  ")+(total/5).ToString("0.000")+unit,383);
+                Caption(en?"Seam + ramp   ·   9 m/s":"Стык и спуск   ·   9 м/с",441,19);
+            }
+            void ToggleChart(){
+                if(charts.gameObject.activeSelf){charts.gameObject.SetActive(false);return;}
+                // A changed module invalidates that kit's hit data while the panel is closed.
+                foreach(Transform child in charts.transform){
+                    child.gameObject.SetActive(false);
+                    Destroy(child.gameObject);
+                }
+                Plot(left,kit.traceA,kit.hullA,kit.gunA,cyan);
+                Plot(right,kit.traceB,kit.hullB,kit.gunB,gold);
+                charts.gameObject.SetActive(true);
+            }
+            Btn(p,"A/B chart",en?"CHART":"ГРАФИК",tall?351:1030,14,tall?196:217,tall?76:62,ink,ToggleChart);
             var startA=Btn(p,"Start range A",en?"TEST A":"ИСПЫТАТЬ A",left,tall?1230:731,col,tall?102:80,ink,()=>LaunchRange(false));
             var startB=Btn(p,"Start range B",en?"TEST B":"ИСПЫТАТЬ B",right,tall?1230:731,col,tall?102:80,gold,()=>LaunchRange(true));
             startA.GetComponentInChildren<Text>().resizeTextMaxSize=28;

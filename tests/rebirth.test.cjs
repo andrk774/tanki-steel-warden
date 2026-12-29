@@ -56,7 +56,8 @@ for(const sport of [0,1])test((sport?'Rugby ball':'CTF flag')+' passes respect a
  Object.assign(a,{x:20,z:0,aim:Math.PI/2});
  Object.assign(b,{x:32,z:0});tick();
  assert(!send(a),'gate at x=27');
- a.x=0;b.x=25;assert(!send(a),'out of range');
+ a.x=0;b.x=23;tick();assert.equal(cup.packet(r,a).passTo,b.id,'23 m: show teammate');
+ b.x=25;tick();assert(!cup.packet(r,a).passTo,'25 m: hide marker');assert(!send(a),'out of range');
  b.x=-6;assert(!send(a),'behind turret');
  b.x=8;c.x=5;c.z=0;
  for(const key of ['jump','flipped','disconnectedUntil','flight','falling']){
@@ -101,6 +102,7 @@ test('Siege balances only grounded tanks, neutralizes before takeover and scores
  const {r,tick,a,b,c}=match(2,2);
  const snap=()=>cup.packet(r,a);
  for(const p of [a,b,c])Object.assign(p,snap().zone);
+ b.y+=3;tick();assert.equal(cup.packet(r,b).zoneBlock,'height');assert.equal(snap().blueInside,1);b.y-=3;
  b.jump={jet:true};tick(80);assert(snap().contested);assert.equal(snap().progress,0);
  b.jump=null;tick(80);assert.equal(snap().owner,0);assert.equal(snap().progress,-1);
  assert.equal(a.captures,1);assert(!c.captures);
@@ -162,4 +164,28 @@ test('Three WebSocket clients agree on rugby possession and cannot choose a targ
  a.link.send({type:'pass',target:b.id});
  await Promise.all(pilots.map(p=>p.link.wait(possession(c.id))));
  assert.equal(r.ball.bearer,c.id);
+});
+
+test('CTF counts each escort interval once and credits separate pass and assist events without kills',()=>{
+ const {r,ctx,tick,a,b,c}=match(0);
+ Object.assign(a,r.flags[1].home);Object.assign(c,ctx.bases[1],{z:24});tick();
+ Object.assign(a,{x:12,z:0,aim:-Math.PI/2});Object.assign(b,{x:0,z:0,y:a.y});tick();
+ const n=cup.packet(r,b).escortMs;assert(n>=50);
+ cup.advance(r,ctx,.05);assert.equal(cup.packet(r,b).escortMs,n);
+ b.x=-6;tick();assert.equal(cup.packet(r,b).escortMs,n);
+ b.x=0;tick();assert.equal(cup.packet(r,b).escortMs,n+50);
+ assert(pass(r,a,ctx));assert(!pass(r,a,ctx));Object.assign(b,r.flags[0].home);tick();
+ const snap=cup.packet(r,a);
+ assert(snap.roles.pass&&snap.roles.assist);
+ assert.notEqual(snap.roles.pass.id,snap.roles.assist.id);
+ assert.deepEqual(cup.packet(r,a).roles,snap.roles);assert.equal(a.kills,0);
+});
+test('CTF replays keep both the loss and the defender return',()=>{
+ const {r,tick,a,c}=match(0);
+ Object.assign(a,r.flags[1].home);tick();a.hp=0;tick();
+ Object.assign(c,r.flags[1].pos);tick();
+ const snap=cup.packet(r,c);
+ assert.deepEqual(snap.events.map(e=>e.kind),['take','drop','return']);
+ assert.equal(snap.roles.defense.id,snap.events[2].id);
+ r.elapsed+=31;assert.equal(cup.packet(r,c).events.length,0);
 });

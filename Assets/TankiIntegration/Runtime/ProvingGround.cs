@@ -16,6 +16,7 @@ namespace TankiIntegration
         public bool showPinned;
         public int[] slotsA,slotsB;
         [System.NonSerialized] public string resultA,resultB;
+        [System.NonSerialized] public RangeTrace traceA,traceB;
         public static TrialKit Returning;
         public SkinCard Paint(bool b)
         {

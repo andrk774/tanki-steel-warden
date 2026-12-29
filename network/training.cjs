@@ -45,7 +45,17 @@ function exposed(p,path,map){
  const {origin,fire}=path,dx=fire.x-origin.x,dz=fire.z-origin.z;
  const len=Math.hypot(dx,dz),x=p.x-origin.x,z=p.z-origin.z;
  const along=(x*dx+z*dz)/len;
- if(along<0||along>len+3||Math.abs(x*dz-z*dx)>3*len)return false;
+ if(along<0||along>len+3||(!path.side&&Math.abs(x*dz-z*dx)>3*len))return false;
+ // The house markers in BattleFlanks also screen the side lane here.
+ if(path.side){
+  const vx=p.x-fire.x,vz=p.z-fire.z;
+  for(let k=0;k<2;k++){
+   const hx=(path.gate.x-fire.x)*.5-k*3.6*dx/len;
+   const hz=(path.gate.z-fire.z)*.5-k*3.6*dz/len;
+   const t=(hx*vx+hz*vz)/Math.max(.001,vx*vx+vz*vz);
+   if(t>0&&t<1&&Math.hypot(hx-t*vx,hz-t*vz)<1.5)return false;
+  }
+ }
  const d={x:p.x-fire.x,y:p.y-fire.y,z:p.z-fire.z};
  const range=Math.hypot(d.x,d.y,d.z);
  return range<.01||!map?.wallDistance||map.wallDistance(
@@ -64,10 +74,31 @@ function advance(room,p,map){
     result.seconds+=dt;
     result.visible=t.moving&&exposed(p,path,map);
     if(result.visible)result.exposed+=dt;
+    if(result.returning){
+      result.back+=dt;
+      const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+      const u=Math.min(result.meet,6*result.back/Math.max(.1,dist(path.origin,path.gate)));
+      const {x,y,z}=path.origin;
+      result.sentry={x:x+(path.gate.x-x)*u,y:y+(path.gate.y-y)*u,z:z+(path.gate.z-z)*u};
+      if(!result.passed&&inside(path.gate))result.passed=true;
+      if(dist(p,result.sentry)<2.5)result.tagged=true;
+      if(result.passed&&inside(path.origin)){
+        room.drill=false;checkpoint(room,p,room.returnStep);
+        result.done=true;room.training.flankResult=result;
+      }
+      return;
+    }
     if(t.flanks.length===2){
       const chosen=t.flanks.find(path=>inside(path.gate));
       if(chosen){t.flanks=[chosen];result.side=chosen.side;}
     }else if(inside(path.ring)){
+      if(t.returnTrip){
+        const metres=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+        const reach=metres(path.origin,path.gate)/6;
+        const runner=metres(path.ring,path.gate)/Math.max(1,p.maxSpeed||8);
+        Object.assign(result,{returning:true,back:0,meet:reach<=runner?1:.58,sentry:path.origin,tagged:false,passed:false});
+        return;
+      }
       room.drill=false;
       checkpoint(room,p,room.returnStep);
       result.done=true;
@@ -102,7 +133,7 @@ function advance(room,p,map){
 module.exports={install,advance};
 
 // A drill cannot advance the mandatory training checkpoints.
-function repeat(room,p,step,map){
+function repeat(room,p,step,map,returnTrip=false){
  if(step===-1&&room.drill&&!room.finished){
    room.drill=false;checkpoint(room,p,room.returnStep);return;
  }
@@ -115,6 +146,7 @@ function repeat(room,p,step,map){
    room.drill=true;
    checkpoint(room,p,5);
    room.training.flanks=flanks;
+   room.training.returnTrip=returnTrip;
    room.training.last=room.elapsed||0;
    room.training.flankResult={seconds:0,exposed:0,side:false,visible:false,done:false};
    return;

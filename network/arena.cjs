@@ -134,7 +134,7 @@ function attachArena(server,options={}){
    if(m.type==='skill'&&player){if(room.atlas===8)require('./mobility.cjs').use(room,player,contextFor(room),m.skill);return;}
    if(m.type==='pass'&&player){if(room.atlas===8)require('./rebirth.cjs').pass(room,player,contextFor(room));return;}
    if(m.type==='developer'&&player&&room.atlas!==8){const result=developer.command(ws.account,room,player,m,maps.get(room.map).map,now);send(ws,{type:'developer-result',...result});return;}
-   if(m.type==='repeat-step'&&player&&room.solo===7){training.repeat(room,player,m.step,contextFor(room).map);return;}
+   if(m.type==='repeat-step'&&player&&room.solo===7){training.repeat(room,player,m.step,contextFor(room).map,m.returnTrip===true);return;}
    if(m.type==='module'&&player&&Number.isInteger(m.slot)&&m.slot>=0&&m.slot<4){const id=player.moduleSlots?.[m.slot];
     if(contextFor(room).sim.activate(room,player,m.slot))player.moduleActivations=(player.moduleActivations||0)+1;
     else{

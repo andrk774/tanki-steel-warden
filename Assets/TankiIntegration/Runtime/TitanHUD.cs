@@ -136,6 +136,10 @@ namespace TankiIntegration
                 Box(x-23,76,46,33,panel);Mid(Letters[i],x,92,20,beaconTints[i]);
                 var f=match.points[i];
                 Box(x-23,108,46*Abs(f.progress),3,f.progress>0?Ice:Red);
+                if(f.contested&&!s.Down && (Me.p-flags[i]).sqrMagnitude<=TitanMatch.Radius*TitanMatch.Radius){
+                    Box(mid-157,118,314,31,panel);
+                    Mid(Letters[i]+"   "+f.allies+" : "+f.opponents+"   ·   УБЕРИТЕ ВРАГА",mid,133,16,Amber,312);
+                }
             }
             Fill(PauseBtn,panel);Box(width-68,42,6,22,Paper);Box(width-56,42,6,22,Paper);
             Txt(rate,width-216,29,114,45,16,Paper,TextAnchor.MiddleCenter);
@@ -158,6 +162,10 @@ namespace TankiIntegration
             Fill(Round(StickCentre,98),new Color(.83f,.95f,1,.63f),stroke);
             Fill(Round(StickCentre+new Vector2(stick.x,-stick.y)*69,32),new Color(.86f,.96f,1,.76f),disk);
             Pad(Trigger,77,"ОГОНЬ","ПУШКА",firing?Flame:Amber);
+            if(blockedPorts>0){
+                Box(mid-141,401,282,31,panel);
+                Mid("ПРЕГРАДА НА СТАРТЕ   "+blockedPorts+" / 6",mid,416,16,Amber,280);
+            }
             Pad(Salvo,59,"ЗАЛП",s.pod<=0?"СЛОМАН":Me.rack>0?CeilToInt(Me.rack)+" с":Me.lockTime>=1?"ГОТОВ":"ЗАХВАТ",s.pod<=0?Red:Me.lockTime>=1 && Me.rack<=0?Amber:Muted);
             Pad(Heal,54,"РЕМОНТ",Me.repair>0?CeilToInt(Me.repair)+" с":"+110",Me.repair>0?Muted:Ice);
             if(s.protect>0)Mid("ЗАЩИТА",mid,653,17,Ice);

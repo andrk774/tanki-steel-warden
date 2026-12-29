@@ -13,7 +13,9 @@ namespace TankiIntegration
         [System.Serializable] public class FlankResult
         {
             public float seconds,exposed;
-            public bool visible,side,done;
+            public bool visible,side,done,returning,passed,tagged;
+            public float back,meet;
+            public Vector3 sentry;
         }
         FlankPath[] flanks;
         FlankResult flankResult;
@@ -62,7 +64,20 @@ namespace TankiIntegration
             Vector3 v=at-goal;
             return Mathf.Abs(v.y)<2 && v.x*v.x+v.z*v.z<=9;
         }
-        // A simulated sentry watches a six-metre lane. No live shots, no damage.
+        // Two virtual houses break the sentry's sight without adding colliders to the arena.
+        static Vector3 House(FlankPath path,int k){
+            return (path.gate+path.fire)*.5f-(path.fire-path.origin).normalized*(k*3.6f);
+        }
+        static bool Sheltered(Vector3 at,FlankPath path){
+            Vector3 ray=at-path.fire;ray.y=0;
+            for(int k=0;k<2;k++){
+                Vector3 d=House(path,k)-path.fire;d.y=0;
+                float t=Vector3.Dot(d,ray)/Mathf.Max(.001f,ray.sqrMagnitude);
+                if(t>0&&t<1&&(d-ray*t).sqrMagnitude<2.25f)return true;
+            }
+            return false;
+        }
+        // The sentry can sweep the side lane. The houses screen its gate.
         static bool FlankSight(Vector3 at,FlankPath path)
         {
             Vector3 v=at-path.origin,lane=path.fire-path.origin;
@@ -70,7 +85,7 @@ namespace TankiIntegration
             float distance=lane.magnitude;
             lane.Normalize();
             float along=Vector3.Dot(v,lane);
-            return along>=0 && along<=distance+3 && Mathf.Abs(v.x*lane.z-v.z*lane.x)<=3
+            return along>=0 && along<=distance+3 && (path.side?!Sheltered(at,path):Mathf.Abs(v.x*lane.z-v.z*lane.x)<=3)
                 && !Physics.Linecast(path.fire+Vector3.up,at+Vector3.up,1<<WorldLayer);
         }
         void UpdateFlanks()
@@ -84,6 +99,18 @@ namespace TankiIntegration
                 flankResult.visible=FlankSight(at,path);
                 if(flankResult.visible)flankResult.exposed+=Time.deltaTime;
             }
+            var result=flankResult;
+            if(result.returning){
+                result.back+=Time.deltaTime;
+                float ratio=result.back*6/Mathf.Max(.1f,Vector3.Distance(path.origin,path.gate));
+                result.sentry=Vector3.Lerp(path.origin,path.gate,Mathf.Min(result.meet,ratio));
+                if(Vector3.Distance(at,result.sentry)<2.5f)result.tagged=true;
+                if(InGate(at,path.gate))result.passed=true;
+                if(result.passed && InGate(at,path.origin)){
+                    TrainingCheckpoint(3);result.done=true;flankResult=result;
+                }
+                return;
+            }
             if(flanks.Length==2){
                 foreach(var route in flanks)
                     if(InGate(at,route.gate)){
@@ -92,10 +119,10 @@ namespace TankiIntegration
                         return;
                     }
             }else if(InGate(at,path.ring)){
-                var result=flankResult;
-                TrainingCheckpoint(3);
-                result.done=true;
-                flankResult=result;
+                result.returning=true;
+                result.sentry=path.origin;
+                float eta=Vector3.Distance(path.ring,path.gate)/Mathf.Max(1,playerTank.speed);
+                result.meet=Vector3.Distance(path.origin,path.gate)/6<=eta?1:.58f;
             }
         }
         string FlankTimes(FlankResult result)
@@ -119,6 +146,18 @@ namespace TankiIntegration
             Stroke(a,b,8,new Color(.01f,.04f,.08f,.78f));
             Stroke(a,b,4,tint);
         }
+        // Project the two training houses between the routes. As with the
+        // flag and interceptor these are training markers, never live colliders.
+        void ShelterOutline(FlankPath path){
+            Vector3 along=(path.fire-path.origin).normalized;
+            for(int k=0;k<2;k++){
+                var foot=House(path,k);
+                var top=foot+Vector3.up*3;
+                Vector3 a=FlankScreen(foot-along*1.5f),b=FlankScreen(foot+along*1.5f),
+                    c=FlankScreen(top+along*1.5f),d=FlankScreen(top-along*1.5f),e=FlankScreen(top+Vector3.up);
+                FlankLine(a,b,Mint);FlankLine(b,c,Mint);FlankLine(c,e,Mint);FlankLine(e,d,Mint);FlankLine(d,a,Mint);
+            }
+        }
         void DrawCarrier(FlankPath path)
         {
             // A projected ally and flag mark the waiting runner. The simulation
@@ -137,7 +176,8 @@ namespace TankiIntegration
             flankRequestUntil=0;
             bool fork=flanks.Length==2;
             var first=flanks[0];
-            Text(WardenText("ПРИКРОЙ НОСИТЕЛЯ","COVER THE CARRIER"),453,164,480,35);
+            bool home=flankResult?.returning==true;
+            Text(home?WardenText("ФЛАГ ВЗЯТ   /   ДОМОЙ","FLAG TAKEN   /   RETURN"):WardenText("ПРИКРОЙ НОСИТЕЛЯ","COVER THE CARRIER"),453,164,480,35);
             if(Command(new Rect(951,165,289,46),WardenText("К УРОКУ","BACK TO LESSON"))){
                 if(networkActive)ArenaSend("{\"type\":\"repeat-step\",\"step\":-1}");
                 else TrainingCheckpoint(3);
@@ -149,15 +189,23 @@ namespace TankiIntegration
                 Text(status+" · "+FlankTimes(flankResult),472,197,475,32,smallStyle);
             }
             if(Event.current.type!=EventType.Repaint)return;
-            DrawCarrier(first);
+            if(!home)DrawCarrier(first);
+            else {
+                var bot=FlankScreen(flankResult.sentry+Vector3.up*1.6f);
+                if(bot.z>0&&bot.y>300&&bot.y<780&&((Vector2)bot-HudPointer).sqrMagnitude>4000){
+                    Paint(new Rect(bot.x-17,bot.y-10,34,20),Coral);
+                    Paint(new Rect(bot.x-5,bot.y-24,10,22),Coral);
+                }
+            }
             for(int i=0;i<flanks.Length;i++){
                 var path=flanks[i];
-                Vector3 goal=fork?path.gate:path.ring;
+                Vector3 goal=home?(flankResult.passed?path.origin:path.gate):fork?path.gate:path.ring;
+                if(path.side)ShelterOutline(path);
                 Vector3 delta=goal-playerTank.transform.position;
                 var heading=Quaternion.Euler(0,-cameraRig.transform.eulerAngles.y,0)*delta;
                 string arrow=Mathf.Abs(heading.x)>Mathf.Abs(heading.z)*.45f?
                     (heading.x>0?"→":"←"):(heading.z>0?"↑":"↓");
-                string target=fork?(path.side?WardenText("B · ОБХОД","B · FLANK"):WardenText("A · ПОД ОГНЁМ","A · UNDER FIRE")):
+                string target=home?(flankResult.passed?WardenText("НА БАЗУ","BASE"):WardenText("К ВОРОТАМ","GATE")):fork?(path.side?WardenText("B · ОБХОД","B · FLANK"):WardenText("A · ПОД ОГНЁМ","A · UNDER FIRE")):
                     WardenText("К НОСИТЕЛЮ","TO CARRIER");
                 Color tint=fork&&!path.side?Amber:Mint;
                 Paint(new Rect(455+390*i,238,8,20),tint);

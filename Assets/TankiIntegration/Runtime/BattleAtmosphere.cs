@@ -505,7 +505,9 @@ namespace TankiIntegration
         [System.Serializable] public class CupFlag {public Vector3 home,pos;public string bearer;public float reset;}
         [System.Serializable] public class CupWall {public Vector3 p,size;}
         [System.Serializable] public class CupDrop {public Vector3 p;public float high;public int kind;}
+        [System.Serializable] public class RepairSpot {public bool live;public int id;public Vector3 pos;public float wait;}
         [System.Serializable] public class CupFrame {
+            public RepairSpot station;
             public string passTo,zoneBlock;
             public bool caravan,underAttack;
             public int stage,blueInside,redInside;

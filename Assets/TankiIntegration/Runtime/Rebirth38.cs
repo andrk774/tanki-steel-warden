@@ -25,6 +25,17 @@ namespace TankiIntegration
     }
     public sealed partial class SandboxBattle
     {
+        public static Vector2 PassEdge(Vector3 p,float right,out string arrow)
+        {
+            if(p.z<=0||p.x<=.065f||p.x>=.935f){
+                bool left=p.z<=0?right<0:p.x<.5f;
+                arrow=left?"◀":"▶";
+                return new Vector2(left?118:1482,p.z<=0?440:Mathf.Clamp((1-p.y)*900,290,610));
+            }
+            arrow=p.y>=.70f?"▲":"▼";
+            return new Vector2(Mathf.Clamp(p.x*1600,390,1210),p.y>=.70f?269:720);
+        }
+
         readonly Transform[] goals38=new Transform[3];
         readonly Transform[] previews40=new Transform[2];
         bool alarm40;
@@ -139,7 +150,8 @@ namespace TankiIntegration
             if(!watching&&!string.IsNullOrEmpty(cup.passTo)&&peers.TryGetValue(cup.passTo,out var mate)
                 &&mate&&!mate.dead&&mate.team==playerTank.team){
                 var p=cameraRig.WorldToViewportPoint(mate.Target+Vector3.up*1.6f);
-                if(p.z>0&&p.x>.065f&&p.x<.935f&&p.y>.16f&&p.y<.70f){
+                float range=Vector3.ProjectOnPlane(mate.transform.position-playerTank.transform.position,Vector3.up).magnitude;
+                if(range<=24 && p.z>0&&p.x>.065f&&p.x<.935f&&p.y>.16f&&p.y<.70f){
                     var anchor=new Vector2(p.x*1600,(1-p.y)*900);
                     var last=anchor+new Vector2(-45,0);
                     for(int i=1;i<=12;i++){
@@ -148,9 +160,14 @@ namespace TankiIntegration
                         Stroke(last,next,8,new Color(.02f,.04f,.06f,.94f));
                         Stroke(last,next,4,Mint);last=next;
                     }
-                    float range=Vector3.ProjectOnPlane(mate.transform.position-playerTank.transform.position,Vector3.up).magnitude;
                     HudPanel(new Rect(anchor.x-78,anchor.y-60,156,36),Mint);
                     Text(WardenText("ПАС · ","PASS · ")+Mathf.RoundToInt(range)+WardenText(" м"," m"),anchor.x-60,anchor.y-58,144,32,smallStyle);
+                }else if(range<=24){
+                    var local=cameraRig.transform.InverseTransformDirection(mate.Target-playerTank.transform.position);
+                    Vector2 at=PassEdge(p,local.x,out string arrow);
+                    HudPanel(new Rect(at.x-77,at.y-18,154,36),Mint);
+                    Text(arrow+WardenText(" ПАС "," PASS ")+Mathf.RoundToInt(range)+WardenText(" м"," m"),
+                        at.x-65,at.y-16,142,32,smallStyle);
                 }
             }
             if(cup.sport!=2)return;
@@ -159,11 +176,23 @@ namespace TankiIntegration
             float fraction=Mathf.Clamp(cup.progress,-1,1)*(blue?-1:1);
             bool defend=cup.owner==(blue?0:1);
             bool moving=cup.caravan&&cup.moveIn>0;
+            if(cup.caravan&&cup.station!=null&&cup.station.live){
+                var post=cup.station;
+                string code=(post.pos.x<0?"W":"E")+(post.pos.z<0?"S":"N");
+                string eta=post.wait>0?Mathf.CeilToInt(post.wait)+" s":"+35%";
+                Text(WardenText("РЕМОНТ ","REPAIR ")+code+"   "+eta,650,145,300,30,smallStyle);
+                var pin=FlankScreen(post.pos+Vector3.up*2.8f);
+                if(pin.z>0&&pin.y>190&&pin.y<780&&((Vector2)pin-HudPointer).sqrMagnitude>2500){
+                    Paint(new Rect(pin.x-14,pin.y-4,28,8),Mint);
+                    Paint(new Rect(pin.x-4,pin.y-14,8,28),Mint);
+                }
+            }
             string phase=moving?WardenText("Следующая зона","Next zone")+" "+(cup.stage+1)+"   "+Mathf.CeilToInt(cup.moveIn)+" s":
                 cup.zoneBlock=="wall"?WardenText("Нет видимости","Sight blocked"):
                 cup.zoneBlock=="height"?WardenText("Другой ярус","Wrong level"):
                 cup.zoneBlock=="air"?WardenText("Приземлитесь","Land first"):
-                cup.contested?WardenText("Захват остановлен","Capture stalled"):
+                cup.contested?(cup.caravan?WardenText("Уберите врага","Clear enemies"):WardenText("Нужен перевес","Need majority")):
+                allies>0&&enemies>0&&!cup.caravan?(allies>enemies?WardenText("Наш перевес","Our majority"):WardenText("Их перевес","Enemy majority")):
                 allies+enemies==0&&cup.owner<0?WardenText("Точка свободна","Unoccupied"):
                 cup.underAttack?WardenText("Точка под атакой","Under attack"):
                 defend?WardenText("Оборона","Defend"):

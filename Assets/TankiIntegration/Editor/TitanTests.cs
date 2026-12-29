@@ -20,12 +20,81 @@ namespace TankiIntegration.Editor
         {
             assertions=routes=0;
             Capture();
+            Feedback();
+            var sample=new RangeTrace();
+            sample.Hit(11,1);sample.Hit(12,1.5f);sample.Hit(25,2);
+            Check(sample.first==1&&sample.hits[0]==1&&sample.hits[1]==1&&sample.hits[2]==1,"range split");
+            float light=RangeTrace.Settle("Wasp"),heavy=RangeTrace.Settle("Mammoth");
+            for(int n=0;n<5;n++)Check(light>0&&heavy>light&&RangeTrace.Settle("Wasp")==light&&RangeTrace.Settle("Mammoth")==heavy,"stable aim");
+            Debug.Log("BENCH 5x Wasp="+light+" Mammoth="+heavy);
+            for(int n=0;n<3;n++){
+                float hold=0,d=BattleCamera.ObserverDistance(11,4,4,.05f,ref hold);
+                Check(d<=4 && BattleCamera.ObserverDistance(d,11,11,.15f,ref hold)==d,"wall");
+                Check(BattleCamera.ObserverDistance(d,11,11,.16f,ref hold)>d,"release");
+            }
+            Check(TitanOps.TrailLife(true,4)<TitanOps.TrailLife(false,4)&&TitanOps.TrailLife(false,4)<TitanOps.TrailLife(false,12),"short trail");
+            Check(TitanRoutes.Cost(40,4.6f,false,4)>TitanRoutes.Cost(40,8.3f,false,4)&&TitanRoutes.Cost(40,8.3f,true,.5f)>40,"drive and switch");
+            CameraValidation.Validate();
             Scoring();
             Damage();
             for(int map=0;map<2;map++)Navigation(map);
             Geometry();
             Debug.Log("TITAN40 PASS | "+assertions+" assertions | "+routes+
                 " spawn-beacon routes | capture, scoring, damage, respawn, maps, rig, LOD");
+        }
+
+        static void Feedback()
+        {
+            var stats=new TitanOps.FrameStats();
+            for(int i=1;i<=100;i++)stats.Add(i*.001);
+            Check(stats.Percentile(95)==95&&stats.Percentile(99)==99&&stats.ToString().EndsWith("=50"),"frame histogram");
+            stats.Clear();Check(stats.ToString()=="n/a","unavailable timings");
+            Check(SandboxBattle.PassEdge(new Vector3(.5f,.5f,-1),-1,out _).x<200,"pass behind left");
+            Check(SandboxBattle.PassEdge(new Vector3(.5f,.5f,-1),1,out _).x>1400,"pass behind right");
+            Check(SandboxBattle.PassEdge(new Vector3(.5f,.8f,1),1,out _).y<300,"high pass");
+            Check(SandboxBattle.PassEdge(new Vector3(.5f,.1f,1),1,out _).y>650,"low pass");
+            for(int trial=0;trial<20;trial++){
+                int own=trial%3,enemy=(own+1)%3;
+                var match=new TitanMatch();var cover=new int[3];
+                match.points[own].Advance(1,0,5);
+                match.points[enemy].Advance(2,1,1);
+                int duties=0;
+                for(int bot=0;bot<5;bot++){
+                    var dist=new float[]{24+trial,34+bot,48-trial};
+                    int goal=match.Assign(0,0,cover,dist,out var duty);
+                    cover[goal]++;duties|=1<<(int)duty;
+                }
+                Check(duties==7&&cover[own]>0,"three roles including guard "+trial);
+                Check(match.Assign(0,own,new int[3],new float[]{float.PositiveInfinity,10,5},out _)!=0,"skip unreachable goal");
+            }
+            // Test actual city colliders and a low artificial ceiling on the same physics layer.
+            for(int map=0;map<2;map++){
+                var root=new GameObject("QA skywalk");
+                try{
+                    TitanCity.Build(root.transform,map);
+                    Physics.SyncTransforms();
+                    float z=map==0?18:19;
+                    foreach(float offset in new[]{-6f,-2f,0f}){
+                        var floor=new Vector3(0,0,z+offset);
+                        for(int i=0;i<6;i++){
+                            Vector3 body=floor+Vector3.up*1.65f,port=floor+new Vector3((i%2==0?-1:1)*1.5f,3.2f,1);
+                            Vector3 speed=TitanOps.LaunchVelocity(Vector3.forward*32,Vector3.right,i);
+                            Check(!TitanOps.LaunchBlocked(body,port,speed,floor+Vector3.forward*32,Vector3.zero),"tall skywalk shouldn't block "+map+"/"+offset+"/"+i);
+                        }
+                    }
+                    var beam=new GameObject("QA beam");beam.transform.SetParent(root.transform);
+                    beam.layer=SandboxBattle.WorldLayer;
+                    beam.transform.position=new Vector3(-1.5f,4.25f,z);
+                    beam.AddComponent<BoxCollider>().size=new Vector3(2,.12f,4);
+                    Physics.SyncTransforms();
+                    for(int i=0;i<6;i++){
+                        var body=new Vector3(0,1.65f,z);
+                        var port=new Vector3((i%2==0?-1:1)*1.5f,3.2f,z);
+                        var speed=TitanOps.LaunchVelocity(Vector3.forward*32,Vector3.right,i);
+                        Check(TitanOps.LaunchBlocked(body,port,speed,new Vector3(0,0,z+32),Vector3.zero)==(i%2==0),"partial launch obstruction");
+                    }
+                }finally{UnityEngine.Object.DestroyImmediate(root);}
+            }
         }
 
         static void Capture()

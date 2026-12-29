@@ -11,9 +11,10 @@ namespace TankiIntegration
             public float progress;
             public int owner=-1;
             public bool contested;
+            public int allies,opponents;
             public int Advance(int blue,int red,float dt)
             {
-                contested=blue>0 && red>0;
+                allies=blue;opponents=red;contested=blue>0 && red>0;
                 if(contested || blue+red==0)return -1;
                 int sign=blue>0?1:-1;
                 progress=Mathf.MoveTowards(progress,sign,dt*(.25f+.075f*Mathf.Min(2,blue+red-1)));
@@ -61,6 +62,25 @@ namespace TankiIntegration
         public float remaining=TimeLimit;
         public bool Finished=>remaining<=0 || score[0]>=Limit || score[1]>=Limit;
         public int Result=>score[0]==score[1]?-1:score[0]>score[1]?0:1;
+        // Re-evaluate assignments against the other live pilots. The last
+        // defender of an owned beacon stays until another defender can take it.
+        public enum Duty { Guard, Intercept, Flank }
+        public int Assign(int team,int current,int[] others,float[] metres,out Duty duty)
+        {
+            int chosen=current;float best=float.NegativeInfinity;
+            for(int i=0;i<points.Length;i++){
+                var p=points[i];
+                if(float.IsInfinity(metres[i]))continue;
+                float score=(p.owner==team?0:36)+(p.contested?62:0);
+                if(others[i]==0)score+=p.owner==team?135:85;
+                score-=others[i]*25+metres[i]*.32f;
+                if(current==i)score+=14;
+                if(score>best){chosen=i;best=score;}
+            }
+            var point=points[chosen];
+            duty=point.contested?Duty.Intercept:point.owner==team?Duty.Guard:Duty.Flank;
+            return chosen;
+        }
         float tick;
         public void Step(float dt)
         {
@@ -80,6 +100,7 @@ namespace TankiIntegration
     {
         const int W=60,H=48, N=W*H;
         readonly int[,] next=new int[3,N];
+        readonly int[,] hops=new int[3,N];
         readonly int[] steps={-W,W,-1,1};
         readonly int map;
         public TitanRoutes(int variant,Vector3[] goals)
@@ -97,13 +118,22 @@ namespace TankiIntegration
                     foreach(int d in steps){
                         int k=i+d;
                         if(k<0 || k>=N || Mathf.Abs(i%W-k%W)>1 || !open[k] || next[n,k]>=0)continue;
-                        next[n,k]=i;queue[end++]=k;
+                        hops[n,k]=hops[n,i]+1;next[n,k]=i;queue[end++]=k;
                     }
                 }
             }
         }
         static Vector3 Pos(int i)=>new Vector3((i%W)*2-59,0,(i/W)*2-47);
         static int Cell(Vector3 p)=>Mathf.Clamp(Mathf.FloorToInt((p.z+48)*.5f),0,H-1)*W+Mathf.Clamp(Mathf.FloorToInt((p.x+60)*.5f),0,W-1);
+        public float Metres(Vector3 p,int goal,Vector3 end){
+            int cell=Cell(p);
+            if(next[goal,cell]<0)return float.PositiveInfinity;
+            if(cell==Cell(end))return Vector3.Distance(p,end);
+            return Vector3.Distance(p,Pos(cell))+2*hops[goal,cell]+Vector3.Distance(Pos(Cell(end)),end);
+        }
+        public static float Cost(float path,float speed,bool switching,float sinceChange){
+            return path*8.3f/Mathf.Max(1,speed)+(switching?Mathf.Clamp01(1-sinceChange/3)*30:0);
+        }
         public bool Connected(Vector3 p,int goal)=>next[goal,Cell(p)]>=0;
         public Vector3 Steer(Vector3 p,int goal,Vector3 target)
         {

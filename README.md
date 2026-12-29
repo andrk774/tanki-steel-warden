@@ -2,6 +2,8 @@
 
 [Скачать APK для Android](https://github.com/andrk774/tanki-steel-warden/releases/tag/v40.0.0) · [Управление и сборка](docs/TITANS_V40.md) · [Проверки](docs/TITANS_V40_QA.md)
 
+[Изменения в исходниках «Титанов» и сетевых режимов](docs/GAMEPLAY-REVIEW.ru.md)
+
 **Android ARM64 · Офлайн · 6×6.** Пилотируйте шагающий «Бастион», захватывайте три маяка и защищайте пусковую установку от ракет. В команде с вами пять ботов. Выберите «Каскад» или «Лазурную линию» в ангаре.
 
 [![Ангар в контрольной сборке Unity для Linux](docs/screenshots/Titans40.png)](docs/TITANS_V40.md)
