@@ -7,7 +7,12 @@ namespace TankiIntegration
     // The third UV coordinate indexes the shared armour palette.
     internal static class TitanForge
     {
-        internal enum Piece { Walker,Heavy,Thigh,Shin,Foot,Drone,Ray,WalkerFar,HeavyFar,Crown,CrownFar,TurretFar }
+        internal enum Piece
+        {
+            Walker,Heavy,Thigh,Shin,Foot,Drone,Ray,WalkerFar,HeavyFar,Crown,CrownFar,TurretFar,
+            CrownGun,CrownWreck,CrownGunWreck,CrownFarWreck,WalkerBreach,WalkerFarBreach,
+            ExposedShin,Strut,Jack
+        }
         static readonly Dictionary<Piece,Mesh> cache=new Dictionary<Piece,Mesh>();
         const int Armour=0, Rubber=-3, Iron=1, Silver=2, Stripe=3, Eye=4, Brake=5;
         static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
@@ -175,35 +180,138 @@ namespace TankiIntegration
             }
         }
 
+        // Four cells per shoulder. The launch and modelling code share these centres:
+        // odd shots use starboard, changing row after each pair.
+        internal static Vector3 Port(int index)
+        {
+            float side=(index&1)==0?-1:1;
+            return V(side*(1.65f+((index&4)==0?-.178f:.178f)),
+                     1.565f+((index&2)==0?.172f:-.172f),.967f);
+        }
+
+        static void Battery(Die m,bool near,bool broken)
+        {
+            for(int s=-1;s<=1;s+=2){
+                float x=s*1.65f;
+                // Lower saddle remains when the cell bank shears away.
+                m.Plate(Iron,s*1.483f,1.129f,-.137f,.728f,.26f,1.365f,near?.1f:0,1,0,s*.139f);
+                if(broken){
+                    m.Plate(Rubber,x,1.302f,-.138f,.672f,.168f,1.211f,0,.79f);
+                    m.Plate(Brake,x,1.376f,-.568f,.303f,.075f,.22f);
+                    if(near){
+                        for(int j=-1;j<=1;j+=2){
+                            m.Plate(Silver,x+j*.247f,1.421f,-.142f,.062f,.103f,.88f,0,.83f,.096f,s*.046f);
+                            m.Plate(Iron,x+j*.164f,1.49f,.482f,.22f,j>0?.47f:.321f,.155f,0,.43f,-.147f,j*.059f);
+                        }
+                        for(int j=0;j<3;j++)m.Plate(Brake,x,1.39f,-.25f+.171f*j,.319f,.034f,.049f);
+                    }
+                    continue;
+                }
+                m.Plate(Armour,x,1.566f,-.119f,.924f,.851f,1.984f,near?.131f:0,.905f,-.175f);
+                m.Plate(Stripe,x,1.994f,-.692f,.797f,.045f,.214f);
+                m.Plate(Rubber,x,1.557f,.823f,.849f,.827f,.165f,0,.956f);
+                if(!near){
+                    m.Plate(Eye,x,1.572f,-1.227f,.447f,.117f,.119f);
+                    continue;
+                }
+                // Ceramic outer cheek, a roof service hatch and a ribbed rear plenum.
+                m.Plate(Iron,x+s*.456f,1.582f,-.161f,.106f,.427f,1.302f,.026f,.913f,-.203f);
+                m.Plate(Stripe,x+s*.508f,1.59f,-.491f,.057f,.401f,.195f,0,.86f,-.186f);
+                m.Plate(Iron,x,2.017f,-.015f,.679f,.096f,.921f,.096f,.845f,-.097f);
+                m.Plate(Armour,x,2.084f,-.056f,.527f,.065f,.762f,.069f,.936f);
+                for(int j=0;j<3;j++)m.Tab(Stripe,x+j*.135f-.134f,2.118f,-.079f,.071f,.365f,s*.102f,true);
+                m.Plate(Iron,x,1.575f,-1.185f,.798f,.744f,.257f,.057f,.843f,-.161f);
+                m.Plate(Rubber,x,1.57f,-1.347f,.632f,.422f,.155f,0,.912f,-.078f);
+                m.Plate(Eye,x,1.838f,-1.426f,.482f,.062f,.072f);
+                for(int j=0;j<3;j++)m.Plate(Silver,x,1.438f+j*.132f,-1.445f-j*.025f,.549f,.045f,.102f,0,.972f,.049f);
+                for(int j=0;j<2;j++){
+                    float z=j*.906f-.555f;
+                    m.Plate(Silver,x+s*.472f,1.278f,z,.086f,.179f,.136f,.019f);
+                }
+            }
+            if(!near||broken)return;
+            for(int i=0;i<8;i++){
+                var p=Port(i);
+                // Distinct annuli facing +Z, with a dark well around the launch cap.
+                m.Rim(Iron,p.x,p.y,.9f,.165f,.957f,.165f,8);
+                m.Rim(Silver,p.x,p.y,.957f,.117f,.957f,.166f,8);
+                m.Rim(Rubber,p.x,p.y,.957f,.071f,.957f,.117f,8);
+                m.Rim(Stripe,p.x,p.y,.965f,0,.957f,.071f,8);
+            }
+        }
+
+        static void Gun(Die m,bool near)
+        {
+            m.Plate(Iron,0,.5f,1.65f,.206f,.209f,2.703f);
+            m.Plate(Armour,0,.5f,1.119f,.38f,.383f,.83f);
+            m.Plate(Silver,0,.5f,2.803f,.242f,.239f,.358f);
+            if(!near)return;
+            m.Plate(Rubber,0,.488f,1.11f,.416f,.427f,.623f,.036f,.94f,-.044f);
+            m.Plate(Armour,0,.605f,1.176f,.431f,.323f,.677f,.052f,.844f,-.111f);
+            for(int i=0;i<4;i++)m.Plate(Iron,0,.5f,1.58f+i*.097f,.31f,.312f,.052f,.022f);
+            m.Plate(Stripe,0,.502f,2.507f,.253f,.247f,.128f);
+            m.Plate(Iron,0,.5f,2.84f,.341f,.336f,.35f,.048f,.918f,-.042f);
+            m.Rim(Silver,0,.5f,3.025f,.109f,3.025f,.148f);
+            m.Rim(Rubber,0,.5f,3.025f,0,3.025f,.11f);
+            for(int s=-1;s<=1;s+=2)m.Plate(Eye,s*.169f,.5f,2.846f,.031f,.062f,.168f);
+        }
+
         internal static Mesh Cast(Piece id)
         {
             if(cache.TryGetValue(id,out var mesh) && mesh)return mesh;
             var m=new Die();
             switch(id){
-                case Piece.Crown:
-                case Piece.CrownFar:
                 case Piece.TurretFar:
-                    if(id==Piece.TurretFar){
-                        m.Plate(Armour,0,.41f,-.15f,1.766f,.887f,2.08f,.298f,.747f,-.149f);
-                        m.Plate(Iron,0,.837f,-.169f,1.12f,.186f,.961f,.143f,.853f);
-                        m.Plate(Eye,0,.423f,-1.185f,.533f,.096f,.088f);
-                    }else Citadel(m,id==Piece.Crown);
-                    if(id!=Piece.Crown){
-                        m.Plate(Iron,0,.5f,1.65f,.206f,.209f,2.703f);
-                        m.Plate(Armour,0,.5f,1.119f,.38f,.383f,.83f);
-                        m.Plate(Silver,0,.5f,2.803f,.242f,.239f,.358f);
-                    }
+                    m.Plate(Armour,0,.41f,-.15f,1.766f,.887f,2.08f,.298f,.747f,-.149f);
+                    m.Plate(Iron,0,.837f,-.169f,1.12f,.186f,.961f,.143f,.853f);
+                    m.Plate(Eye,0,.423f,-1.185f,.533f,.096f,.088f);
+                    Gun(m,false);
+                    break;
+                case Piece.Crown:
+                case Piece.CrownGun:
+                case Piece.CrownFar:
+                case Piece.CrownWreck:
+                case Piece.CrownGunWreck:
+                case Piece.CrownFarWreck:
+                    bool close=id!=Piece.CrownFar&&id!=Piece.CrownFarWreck;
+                    Citadel(m,close);
+                    Battery(m,close,id==Piece.CrownWreck||id==Piece.CrownGunWreck||id==Piece.CrownFarWreck);
+                    if(!close||id==Piece.CrownGun||id==Piece.CrownGunWreck)Gun(m,close);
                     break;
                 case Piece.Walker:
                 case Piece.WalkerFar:
-                    bool near=id==Piece.Walker;
+                case Piece.WalkerBreach:
+                case Piece.WalkerFarBreach:
+                    bool near=id==Piece.Walker||id==Piece.WalkerBreach;
+                    bool cracked=id==Piece.WalkerBreach||id==Piece.WalkerFarBreach;
                     m.Plate(Iron,0,1.18f,-.11f,1.7f,.39f,1.27f,.2f,1.15f);
                     m.Plate(Armour,0,1.37f,.18f,2,.32f,2.05f,.4f,.92f,-.25f);
                     if(near)m.Drum(Rubber,0,1.51f,-.18f,.84f,.135f,false,14);
                     m.Plate(Iron,0,1.39f,1.12f,1.25f,.23f,.23f,.08f,.9f,-.22f);
-                    m.Plate(Eye,0,1.4f,1.144f,.84f,.062f,.08f,0,1,-.09f);
+                    // Visible frontal plate above the hip links. The centreline stays
+                    // below the gun cradle through the entire aiming arc.
+                    if(cracked){
+                        m.Plate(Rubber,0,1.214f,1.129f,1.202f,.408f,.214f,0,.892f,-.088f);
+                        m.Plate(Brake,0,1.149f,1.251f,.776f,.133f,.061f);
+                        if(near)for(int j=-2;j<=2;j++)
+                            m.Plate(Iron,.146f*j,1.149f,1.29f,.07f,.212f,.046f,0,.81f,-.071f,.05f);
+                    }else{
+                        m.Plate(Armour,0,1.231f,1.218f,1.522f,.471f,.272f,near?.109f:0,.839f,-.114f);
+                        m.Plate(Eye,0,1.315f,1.274f,.756f,.058f,.108f,0,1,-.023f);
+                        if(near)for(int j=-1;j<=1;j+=2)
+                            m.Plate(Stripe,j*.554f,1.217f,1.306f,.107f,.403f,.072f,0,.84f,-.107f,-.119f*j);
+                    }
                     m.Plate(Rubber,0,1.48f,-1.08f,1.28f,.52f,.46f,.12f);
                     m.Plate(Stripe,0,1.74f,-1.08f,.44f,.04f,.44f);
+                    // A replaceable rear heat shield opens to reveal glowing vanes.
+                    if(cracked){
+                        m.Plate(Brake,0,1.43f,-1.322f,.892f,.305f,.034f);
+                        for(int j=-2;j<=2;j++)m.Plate(Iron,j*.174f,1.43f,-1.355f,.062f,.374f,.106f,0,.817f,0,-.075f);
+                    }else{
+                        m.Plate(Armour,0,1.402f,-1.367f,1.094f,.581f,.181f,near?.074f:0,.906f,-.046f);
+                        m.Plate(Stripe,0,1.445f,-1.489f,.981f,.072f,.038f);
+                        if(near)for(int j=0;j<4;j++)m.Tab(Rubber,-.248f+j*.144f,1.44f,-1.513f,.083f,.078f,.046f);
+                    }
                     for(int s=-1;s<=1;s+=2){
                         if(!near){
                             m.Plate(Iron,s*.93f,.79f,-.42f,.56f,.78f,.51f,0,1,.39f);
@@ -216,9 +324,10 @@ namespace TankiIntegration
                         m.Drum(Rubber,s*1.318f,1.17f,-.13f,.265f,.17f,true);
                         m.Drum(Stripe,s*1.415f,1.17f,-.13f,.19f,.045f,true);
                         m.Drum(Iron,s*1.45f,1.17f,-.13f,.13f,.06f,true,6);
-                        m.Plate(Armour,s*.874f,1.267f,-.852f,.487f,.42f,.684f,.097f,.78f,.07f,s*.073f);
+                        if(!cracked)m.Plate(Armour,s*.874f,1.267f,-.852f,.487f,.42f,.684f,.097f,.78f,.07f,s*.073f);
+                        else m.Drum(Rubber,s*.874f,1.214f,-.84f,.199f,.388f,false,6);
                         m.Plate(Brake,s*.885f,1.176f,-1.187f,.251f,.062f,.069f,0,1,.022f);
-                        for(int i=0;i<5;i++)m.Plate(Silver,s*.316f,1.283f+i*.077f,-1.316f,.442f,.032f,.059f);
+                        if(near)m.Plate(Silver,s*.864f,1.205f,-1.144f,.379f,.189f,.148f,.042f);
                     }
                     break;
                 case Piece.Thigh:
@@ -232,12 +341,27 @@ namespace TankiIntegration
                         m.Drum(Rubber,s*.215f,.42f,-.166f,.087f,.48f,false,6);
                     }
                     break;
+                case Piece.Strut:
+                    m.Drum(Iron,0,.485f,0,.093f,.97f,false,8);
+                    m.Drum(Stripe,0,.157f,0,.105f,.191f,false,8);
+                    m.Drum(Silver,0,.91f,0,.104f,.132f,false,8);
+                    m.Drum(Rubber,0,.986f,0,.081f,.084f,false,8);
+                    break;
+                case Piece.Jack:
+                    m.Drum(Silver,0,.5f,0,.05f,1,false,8);
+                    break;
                 case Piece.Shin:
+                case Piece.ExposedShin:
                     // Twin guide rails and a slotted knee shield. In local link
                     // coordinates +Y points down the shin, +Z towards its back.
-                    m.Plate(Armour,0,.172f,.253f,.583f,.453f,.255f,.064f,.82f,-.044f);
-                    for(int i=0;i<3;i++)m.Plate(Rubber,0,.062f+i*.088f,.368f-i*.009f,.319f,.044f,.063f);
-                    m.Plate(Eye,0,.286f,.359f,.209f,.033f,.037f);
+                    if(id==Piece.Shin){
+                        m.Plate(Armour,0,.172f,.253f,.583f,.453f,.255f,.064f,.82f,-.044f);
+                        for(int i=0;i<3;i++)m.Plate(Rubber,0,.062f+i*.088f,.368f-i*.009f,.319f,.044f,.063f);
+                        m.Plate(Eye,0,.286f,.359f,.209f,.033f,.037f);
+                    }else{
+                        m.Plate(Brake,0,.156f,.256f,.394f,.203f,.11f);
+                        m.Plate(Rubber,0,.158f,.319f,.061f,.289f,.062f,0,.82f,.077f,.064f);
+                    }
                     m.Drum(Iron,0,0,0,.268f,.66f,true);
                     for(int s=-1;s<=1;s+=2){
                         m.Drum(Silver,s*.34f,0,0,.18f,.06f,true);
@@ -245,9 +369,9 @@ namespace TankiIntegration
                         m.Drum(Silver,s*.184f,.605f,-.112f,.066f,.64f,false,6);
                     }
                     m.Plate(Iron,0,.53f,.058f,.28f,.96f,.3f,.05f);
-                    m.Plate(Armour,0,.34f,.065f,.554f,.49f,.526f,.09f,.78f);
+                    if(id==Piece.Shin)m.Plate(Armour,0,.34f,.065f,.554f,.49f,.526f,.09f,.78f);
                     m.Plate(Stripe,0,.467f,.069f,.506f,.066f,.477f,.077f);
-                    m.Drum(Iron,0,1,0,.15f,.49f,true,8);
+                    m.Drum(Iron,0,1,0,.15f,.731f,true,8);
                     m.Plate(Rubber,0,.683f,.071f,.336f,.123f,.33f,.049f);
                     break;
                 case Piece.Foot:

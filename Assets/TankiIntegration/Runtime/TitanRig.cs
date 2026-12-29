@@ -29,9 +29,19 @@ namespace TankiIntegration
         readonly Transform[] thigh=new Transform[2],shin=new Transform[2],foot=new Transform[2];
         readonly List<GameObject> hidden=new List<GameObject>();
         readonly List<Renderer> panels=new List<Renderer>(),hiddenShells=new List<Renderer>();
-        readonly MaterialPropertyBlock portrait38=new MaterialPropertyBlock();
-        readonly MaterialPropertyBlock paint=new MaterialPropertyBlock();
-        bool walker,far,repairing;
+        MaterialPropertyBlock portrait38;
+        MaterialPropertyBlock paint;
+        // The dedicated v40 arena supplies motion without a NavMesh or tank suspension.
+        // Raycasts, movement and damage remain the responsibility of the caller.
+        readonly Transform[] sleeve=new Transform[2],rod=new Transform[2];
+        readonly MeshFilter[] shinMesh=new MeshFilter[2];
+        bool walker,far,repairing,arena,hydraulics;
+        bool breached,disarmed,limping;
+        float forward40,turn40;
+        int team=-1;
+        static int cameraFrame=-1;
+        static Camera arenaCamera;
+        static Vector3 eye40;
         float phase,weight,seed,rideHeight;
         int condition=-1;
         static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
@@ -52,6 +62,60 @@ namespace TankiIntegration
             unit.Wear();
         }
 
+        internal static void Stride(BattleTank tank,float velocity,float turnDeg)
+        {
+            if(tank&&tank.TryGetComponent<TitanRig>(out var unit)){
+                unit.forward40=velocity;
+                unit.turn40=turnDeg;
+            }
+        }
+
+        internal static Vector3 RocketPort(BattleTank tank,int index)
+        {
+            if(!tank||!tank.turret)return tank?tank.transform.position:Vector3.zero;
+            if(tank.TryGetComponent<TitanRig>(out var unit)&&unit.walker&&unit.baseFrame&&unit.pivot){
+                // Imported pivots can be centimetre-scaled. Port centres are in metres.
+                Vector3 offset=unit.body.localPosition;
+                offset.y*=.6f;
+                return unit.pivot.position+unit.baseFrame.TransformVector(offset)+unit.pivot.rotation*TitanForge.Port(index);
+            }
+            return tank.Muzzle;
+        }
+
+        internal static void Damage(BattleTank tank,bool armourBroken,bool launcherBroken,bool legsBroken)
+        {
+            if(!tank||!tank.TryGetComponent<TitanRig>(out var unit)||!unit.walker||!unit.baseFrame)return;
+            if(unit.breached==armourBroken&&unit.disarmed==launcherBroken&&unit.limping==legsBroken)return;
+            unit.breached=armourBroken;
+            unit.disarmed=launcherBroken;
+            unit.limping=legsBroken;
+            unit.FitPanels();
+        }
+
+        Piece Head()
+        {
+            if(far)return disarmed?Piece.CrownFarWreck:Piece.CrownFar;
+            if(arena)return disarmed?Piece.CrownGunWreck:Piece.CrownGun;
+            return disarmed?Piece.CrownWreck:Piece.Crown;
+        }
+
+        // Swap cached meshes only when the damage state or distance tier changes.
+        // The live weapon transform and skin property blocks survive each swap.
+        void FitPanels()
+        {
+            if(!walker){
+                plate.sharedMesh=TitanForge.Cast(far?Piece.HeavyFar:Piece.Heavy);
+                crown.gameObject.SetActive(far);
+                return;
+            }
+            var intact=far?Piece.WalkerFar:Piece.Walker;
+            var open=far?Piece.WalkerFarBreach:Piece.WalkerBreach;
+            plate.sharedMesh=TitanForge.Cast(breached?open:intact);
+            crown.sharedMesh=TitanForge.Cast(Head());
+            if(!far)shinMesh[0].sharedMesh=TitanForge.Cast(limping?Piece.ExposedShin:Piece.Shin);
+            legs.gameObject.SetActive(!far);
+        }
+
         void Clear()
         {
             if(far && visual)visual.gameObject.SetActive(true);
@@ -59,7 +123,9 @@ namespace TankiIntegration
             foreach(var obj in hidden)if(obj)obj.SetActive(true);
             foreach(var shell in hiddenShells)if(shell)shell.enabled=true;
             hiddenShells.Clear();hidden.Clear();panels.Clear();
-            baseFrame=null;far=false;condition=-1;phase=weight=0;
+            baseFrame=null;far=false;team=condition=-1;phase=weight=0;
+            breached=disarmed=limping=hydraulics=false;
+            forward40=turn40=0;
             enabled=false;
         }
 
@@ -85,7 +151,8 @@ namespace TankiIntegration
 
         void Build(BattleTank owner,bool biped)
         {
-            tank=owner;walker=biped;enabled=true;
+            if(paint==null){paint=new MaterialPropertyBlock();portrait38=new MaterialPropertyBlock();}
+            tank=owner;walker=biped;arena=!owner.battle&&biped;enabled=true;
             visual=transform.Find("Detailed tank");
             pivot=tank.TitanTop;
             if(walker){
@@ -113,16 +180,26 @@ namespace TankiIntegration
             body.localScale=V(1,rideHeight,1);
             // A sibling of the visual hull keeps imported centimetre-scale pivots
             // from changing the dimensions of the rotating armour.
-            crown=Part(baseFrame,walker?Piece.Crown:Piece.TurretFar,walker).GetComponent<MeshFilter>();
+            crown=Part(baseFrame,walker?Head():Piece.TurretFar,walker).GetComponent<MeshFilter>();
+            if(pivot)crown.transform.SetPositionAndRotation(pivot.position,pivot.rotation);
             if(!walker)crown.gameObject.SetActive(false);
             if(walker){
+                // Only the controlled machine gets separate moving shock absorbers.
+                // Other walkers have guide rods moulded into the shared leg meshes.
+                hydraulics=tank.player;
                 legs=new GameObject("Articulated chassis").transform;legs.SetParent(baseFrame,false);
                 for(int i=0;i<2;i++){
                     thigh[i]=Part(legs,Piece.Thigh);
                     shin[i]=Part(legs,Piece.Shin,tank.player);
+                    shinMesh[i]=shin[i].GetComponent<MeshFilter>();
                     foot[i]=Part(legs,Piece.Foot);
+                    if(hydraulics){
+                        sleeve[i]=Part(legs,Piece.Strut);
+                        rod[i]=Part(legs,Piece.Jack);
+                    }
                 }
             }
+            if(arena)return;
             drone=Part(baseFrame,Piece.Drone);
             beam=Part(baseFrame,Piece.Ray);
             beam.gameObject.SetActive(false);
@@ -131,13 +208,20 @@ namespace TankiIntegration
         void Wear()
         {
             int step=tank.dead?9:Mathf.RoundToInt(8*Mathf.Clamp01(1-tank.health/Mathf.Max(1,tank.maxHealth)));
-            if(condition==step && style38==tank.Finish)return;
+            if(condition==step && style38==tank.Finish && team==tank.team)return;
+            team=tank.team;
             style38=tank.Finish;
             condition=step;
             paint.Clear();paint.SetFloat("_Series",1);
             paint.SetColor("_FinishColor",walker?new Color(.32f,.445f,.525f):new Color(.29f,.35f,.27f));
             paint.SetColor("_StripeColor",walker?new Color(1,.45f,.069f):new Color(.89f,.73f,.38f));
             paint.SetColor("_LensColor",tank.team==0?new Color(.12f,.87f,1):new Color(1,.12f,.04f));
+            if(arena){
+                bool blue=team==0;
+                paint.SetColor("_FinishColor",blue?new Color(.12f,.44f,.77f):new Color(.89f,.185f,.098f));
+                paint.SetColor("_StripeColor",blue?new Color(.96f,.835f,.39f):new Color(1,.814f,.609f));
+                paint.SetColor("_LensColor",blue?new Color(.113f,.942f,1):new Color(1,.313f,.059f));
+            }
             paint.SetFloat("_BattleWear",Mathf.Min(8,step)*.125f);
             paint.SetFloat("_Wreck",tank.dead?1:0);
             foreach(var part in panels){
@@ -152,35 +236,53 @@ namespace TankiIntegration
             }
         }
 
+        bool Distant()
+        {
+            if(tank.player)return false;
+            float limit=(PilotControls.Busy?12:PilotControls.Compact||BrowserGraphics.Level==0?18:arena?27:42)+(far?-2:2);
+            if(!arena)return tank.battle.ViewDistanceSquared(transform.position)>limit*limit;
+            if(cameraFrame!=Time.frameCount){
+                cameraFrame=Time.frameCount;
+                if(!arenaCamera||!arenaCamera.isActiveAndEnabled)arenaCamera=Camera.main;
+                if(arenaCamera)eye40=arenaCamera.transform.position;
+            }
+            return arenaCamera&&(transform.position-eye40).sqrMagnitude>limit*limit;
+        }
+
         void LateUpdate()
         {
-            if(!baseFrame || !tank || !tank.battle || !visual)return;
-            float limit=(PilotControls.Busy?12:PilotControls.Compact||BrowserGraphics.Level==0?18:42)+(far?-2:2);
-            bool distant=!tank.player && tank.battle.ViewDistanceSquared(transform.position)>limit*limit;
+            if(!baseFrame||!tank||(!arena&&!tank.battle)||!visual)return;
+            bool distant=Distant();
             if(far!=distant){
                 far=distant;
-                plate.sharedMesh=TitanForge.Cast(walker?(far?Piece.WalkerFar:Piece.Walker):(far?Piece.HeavyFar:Piece.Heavy));
-                // The original render tree contains dozens of fittings per vehicle.
-                // Server physics, aim and muzzle are driven by the parent BattleTank.
-                visual.gameObject.SetActive(!far);
-                if(walker){
-                    crown.sharedMesh=TitanForge.Cast(far?Piece.CrownFar:Piece.Crown);
-                    legs.gameObject.SetActive(!far);
-                }else crown.gameObject.SetActive(far);
+                // The v40 aim pivot stays active at all distances.
+                if(!arena)visual.gameObject.SetActive(!far);
+                FitPanels();
             }
-            baseFrame.localRotation=visual.localRotation;
-            baseFrame.localPosition=Vector3.up*tank.chassis.lift38;
-            bool show=!tank.dead && (!far || repairing);
-            if(drone.gameObject.activeSelf!=show)drone.gameObject.SetActive(show);
-            if(beam.gameObject.activeSelf!=(show&&repairing))beam.gameObject.SetActive(show&&repairing);
+            if(!arena){
+                baseFrame.localRotation=visual.localRotation;
+                baseFrame.localPosition=Vector3.up*(tank.chassis?tank.chassis.lift38:0f);
+            }
             if(walker&&!far)Walk();
-            else {body.localPosition=Vector3.zero;body.localRotation=Quaternion.identity;}
+            else if(walker&&arena&&!tank.dead){
+                // Two draws for distant machines. No IK, but carry the gait cadence
+                // through the distance change so the first visible step is continuous.
+                float pace=Mathf.Max(Mathf.Abs(forward40),Mathf.Abs(turn40)*Mathf.Deg2Rad);
+                phase=Mathf.Repeat(phase+Mathf.Min(3.35f,pace/2.54f)*Time.deltaTime,1);
+                float sway=Mathf.Clamp01(pace)*Mathf.Sin(phase*Mathf.PI*2);
+                body.localPosition=V(.071f*sway,0,0);
+                body.localRotation=Quaternion.Euler(0,-3.3f*sway,-2.5f*sway);
+            }else {body.localPosition=Vector3.zero;body.localRotation=Quaternion.identity;}
             if((walker||far)&&pivot){
                 // Honour recoil and the ejected turret on destruction.
                 Vector3 sway=body.localPosition;
                 if(walker&&!far&&!tank.dead)sway.y*=.6f;
                 crown.transform.SetPositionAndRotation(pivot.position+baseFrame.TransformVector(sway),pivot.rotation);
             }
+            if(arena)return;
+            bool show=!tank.dead && (!far || repairing);
+            if(drone.gameObject.activeSelf!=show)drone.gameObject.SetActive(show);
+            if(beam.gameObject.activeSelf!=(show&&repairing))beam.gameObject.SetActive(show&&repairing);
             if(!show)return;
             float t=Time.time+seed;
             drone.localPosition=V((walker?2.13f:1.57f)+.19f*Mathf.Cos(t),(walker?3.65f:3.06f)+.15f*Mathf.Sin(t*2.6f),
@@ -203,7 +305,8 @@ namespace TankiIntegration
 
         void Walk()
         {
-            float velocity=tank.chassis.ForwardSpeed,turn=tank.chassis.TurnRate*Mathf.Deg2Rad;
+            float velocity=arena?forward40:tank.chassis.ForwardSpeed;
+            float turn=(arena?turn40:tank.chassis.TurnRate)*Mathf.Deg2Rad;
             float stride=Mathf.Max(Mathf.Abs(velocity),Mathf.Abs(turn));
             weight=Mathf.MoveTowards(weight,tank.dead?0:Mathf.Clamp01(stride*1.55f),Time.deltaTime*5);
             // Alternating stance and swing. A foot travels opposite to the chassis
@@ -211,13 +314,15 @@ namespace TankiIntegration
             if(!tank.dead)phase=Mathf.Repeat(phase+Mathf.Min(3.35f,stride/2.54f)*Time.deltaTime,1);
             float bob=-.064f*Mathf.Abs(Mathf.Sin(phase*Mathf.PI*2))*weight;
             float transfer=Mathf.Sin(phase*2*Mathf.PI)*weight;
+            if(limping)bob-=.095f*(1+transfer*.45f);
             body.localPosition=V(.071f*transfer,bob,0);
-            body.localRotation=Quaternion.Euler(1.8f*weight,-3.3f*transfer,-2.5f*transfer);
+            body.localRotation=Quaternion.Euler(1.8f*weight,-3.3f*transfer,(limping?5:0)-2.5f*transfer);
             for(int i=0;i<2;i++){
                 float s=i*2-1,f=Mathf.Repeat(phase+i*.5f,1);
                 float direction=Mathf.Clamp((velocity-turn*s)/Mathf.Max(1,stride),-1,1);
                 float arc=f<.5f?0:Mathf.Sin((f-.5f)*Mathf.PI*2);
                 float reach=f<.5f?1-4*f:-Mathf.Cos((f-.5f)*Mathf.PI*2);
+                if(limping&&i==0)arc*=.5f;
                 Vector3 toe=V(s*1.015f,.285f*arc*arc*weight,reach*.625f*weight*direction-.12f+s*.14f*(1-weight));
                 Vector3 hip=V(s*.97f,rideHeight*1.17f,-.13f)+body.localPosition;
                 Vector3 ankle=toe+Vector3.up*.2f;
@@ -226,6 +331,16 @@ namespace TankiIntegration
                 float bend=Mathf.Sqrt(Mathf.Max(0,.77f*.77f-axis.sqrMagnitude*.25f));
                 Vector3 knee=(hip+ankle)*.5f+Vector3.ProjectOnPlane(Vector3.back,axis).normalized*bend;
                 Link(thigh[i],hip,knee);Link(shin[i],knee,ankle);
+                if(hydraulics){
+                    // Anchor each piston outside the knee, between the hip spindle and
+                    // ankle trunnion. The sleeve length stays fixed as the rod retracts.
+                    Vector3 top=hip+Vector3.right*(s*.423f);
+                    Vector3 bottom=ankle+Vector3.right*(s*.341f);
+                    Vector3 line=bottom-top;
+                    Vector3 join=top+line.normalized*Mathf.Min(.431f,line.magnitude*.85f);
+                    Link(sleeve[i],top,join);
+                    Link(rod[i],join,bottom);
+                }
                 foot[i].localPosition=toe;
                 foot[i].localRotation=Quaternion.Euler(arc*weight*direction*12,s*6,0);
             }
