@@ -1,0 +1,27 @@
+{
+  "package": "com.steelwarden.titans",
+  "versionName": "40.0.0",
+  "versionCode": 40000,
+  "minSdk": 24,
+  "targetSdk": 33,
+  "debuggable": false,
+  "unityActivityExported": true,
+  "permissions": [],
+  "gles": "0x30000",
+  "nativeArm64ElfAlignment": {
+    "libil2cpp.so": 4096,
+    "libmain.so": 4096,
+    "libunity.so": 4096
+  },
+  "zipCRC": true,
+  "entries": 30,
+  "verifiedSignatures": [
+    "v2",
+    "v3"
+  ],
+  "signerSha256": "355ce55645605cd1302d7dedce3a6207bf1cb30f51f3115fabc6c7190a3f3813",
+  "certificate": "Android Debug",
+  "zipAligned": true,
+  "bytes": 20429126,
+  "sha256": "9cba42b61582e1cfa5517f6191050d01d0ef5e0b0a523110d03d7737598595c8"
+}
