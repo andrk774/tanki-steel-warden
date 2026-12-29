@@ -1,0 +1,7 @@
+gradle.beforeProject { project ->
+    [project.repositories, project.buildscript.repositories].each { repoList ->
+        repoList.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repo ->
+            if (repo.url.toString().contains('jcenter.bintray.com')) repo.url = project.uri('https://repo.maven.apache.org/maven2/')
+        }
+    }
+}

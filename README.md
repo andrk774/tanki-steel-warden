@@ -1,4 +1,12 @@
-# Steel Warden · Unity WebGL 39.0.1
+# Steel Warden v40 · Титаны
+
+[Скачать APK для Android](https://github.com/andrk774/tanki-steel-warden/releases/tag/v40.0.0) · [Управление и сборка](docs/TITANS_V40.md) · [Проверки](docs/TITANS_V40_QA.md)
+
+**Android ARM64 · Офлайн · 6×6.** Пилотируйте шагающий «Бастион», захватывайте три маяка и защищайте пусковую установку от ракет. В команде с вами пять ботов. Выберите «Каскад» или «Лазурную линию» в ангаре.
+
+[![Ангар в контрольной сборке Unity для Linux](docs/screenshots/Titans40.png)](docs/TITANS_V40.md)
+
+## Браузерная версия · Unity WebGL 39.0.1
 
 **[Играть в браузере](https://andrk774.github.io/tanki-steel-warden/?v=39.0.1)** · [Скачать WebGL 39.0.1 с сервером для Wi-Fi](https://github.com/andrk774/tanki-steel-warden/archive/refs/tags/v39.0.1.zip) · [Карты, управление и скины](docs/REBIRTH_V38.md)
 
