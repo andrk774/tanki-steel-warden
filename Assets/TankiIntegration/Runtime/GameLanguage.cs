@@ -8,7 +8,12 @@ namespace TankiIntegration
 {
     public sealed class GameLanguage:MonoBehaviour
     {
+        // Only the browser player links the JavaScript locale bridge.
+#if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern string TankiLocaleGet();
+#else
+        static string TankiLocaleGet()=>PlayerPrefs.GetString("Game.Language","ru");
+#endif
         static string language;
         static Dictionary<string,string> translations;
         static KeyValuePair<string,string>[] phrases;
@@ -16,7 +21,11 @@ namespace TankiIntegration
         readonly Dictionary<Text,Label> labels=new Dictionary<Text,Label>();float next;
         public static string Current
         {
-            get{if(language==null){language=PlayerPrefs.GetString("Game.Language","ru");if(Application.platform==RuntimePlatform.WebGLPlayer)language=TankiLocaleGet();}return language=="en"?"en":"ru";}
+            get
+            {
+                if(language==null)language=TankiLocaleGet();
+                return language=="en"?"en":"ru";
+            }
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Install(){var go=new GameObject("Game language");DontDestroyOnLoad(go);go.AddComponent<GameLanguage>();}
